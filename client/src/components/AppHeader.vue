@@ -42,6 +42,8 @@ import ThemePicker from '@/components/ThemePicker.vue'
 import SurfaceBrightnessPicker from '@/components/SurfaceBrightnessPicker.vue'
 import SurfacePicker from '@/components/SurfacePicker.vue'
 import { useGlobalSearch, type GlobalSearchResult } from '@/features/book/composables/useGlobalSearch'
+import ContentSearchResults from '@/features/content-search/components/ContentSearchResults.vue'
+import { buildContentHitRoute } from '@/features/content-search/lib/navigation'
 import BookCoverImage from '@/features/book/components/BookCoverImage.vue'
 import { useAuth } from '@/features/auth/composables/useAuth'
 import { useChangePasswordDialog } from '@/composables/useChangePasswordDialog'
@@ -51,7 +53,7 @@ import { useLibraryUploadEvents } from '@/features/library/composables/useLibrar
 import NotificationSheet from '@/features/notifications/components/NotificationSheet.vue'
 import { useNotifications } from '@/features/notifications/composables/useNotifications'
 import UserAvatar from '@/components/UserAvatar.vue'
-import { DEFAULT_FORMAT_PRIORITY, LOCALE_LABELS, Permission, type Locale } from '@bookorbit/types'
+import { DEFAULT_FORMAT_PRIORITY, LOCALE_LABELS, Permission, type ContentSearchHit, type ContentSearchItem, type Locale } from '@bookorbit/types'
 import { useThemeStore } from '@/stores/theme'
 import { useLocaleStore } from '@/stores/locale'
 import { getFormatColor } from '@/features/book/lib/format-colors'
@@ -137,8 +139,10 @@ const mobileSearchInput = ref<HTMLInputElement | null>(null)
 const searchDropdownRef = ref<HTMLElement | null>(null)
 const searchDropdownScrollTop = ref(0)
 const selectedIndex = ref(-1)
+const searchTab = ref<'books' | 'content'>('books')
 
 const globalSearchQuery = ref('')
+const bookSearchQuery = ref('')
 const {
   results: globalResults,
   total: globalSearchTotal,
@@ -148,14 +152,17 @@ const {
   hasMore: globalSearchHasMore,
   loadMore: loadMoreGlobalSearch,
   clear: clearGlobalSearch,
-} = useGlobalSearch(globalSearchQuery)
+} = useGlobalSearch(bookSearchQuery)
 
-const showDropdown = computed(
-  () =>
-    (searchFocused.value || mobileSearchOpen.value) &&
-    globalSearchQuery.value.trim().length >= 2 &&
-    (globalResults.value.length > 0 || globalSearchLoading.value || globalSearchSettled.value),
+watch(
+  [globalSearchQuery, searchTab],
+  ([query, tab]) => {
+    bookSearchQuery.value = tab === 'books' ? query : ''
+  },
+  { immediate: true },
 )
+
+const showDropdown = computed(() => (searchFocused.value || mobileSearchOpen.value) && globalSearchQuery.value.trim().length >= 2)
 
 const globalSearchLoadMoreLabel = computed(() =>
   globalSearchLoadingMore.value
@@ -220,8 +227,24 @@ watch(selectedIndex, (index) => {
   searchDropdownScrollTop.value = el.scrollTop
 })
 
+function selectBookSearchTab() {
+  searchTab.value = 'books'
+}
+
+function selectContentSearchTab() {
+  searchTab.value = 'content'
+  selectedIndex.value = -1
+}
+
+function navigateToContentHit(item: ContentSearchItem, hit: ContentSearchHit) {
+  clearSearch()
+  mobileSearchOpen.value = false
+  router.push(buildContentHitRoute(item, hit))
+}
+
 function clearSearch() {
   globalSearchQuery.value = ''
+  searchTab.value = 'books'
   clearGlobalSearch()
 }
 
@@ -241,6 +264,7 @@ function handleSearchKeydown(e: KeyboardEvent) {
     clearSearch()
     return
   }
+  if (searchTab.value !== 'books') return
   if (e.key === 'Enter') {
     e.preventDefault()
     const result = selectedIndex.value >= 0 ? globalResults.value[selectedIndex.value] : undefined
@@ -261,7 +285,7 @@ function handleSearchDropdownScroll(event: Event) {
   const el = event.currentTarget as HTMLElement | null
   if (!el) return
   searchDropdownScrollTop.value = el.scrollTop
-  if (!globalSearchHasMore.value || globalSearchLoading.value || globalSearchLoadingMore.value) return
+  if (searchTab.value !== 'books' || !globalSearchHasMore.value || globalSearchLoading.value || globalSearchLoadingMore.value) return
 
   const remaining = el.scrollHeight - el.scrollTop - el.clientHeight
   if (remaining <= 96) void loadMoreGlobalSearch()
@@ -382,16 +406,46 @@ function formatBadgeStyle(fmt: string, result?: GlobalSearchResult) {
             @scroll.passive="handleSearchDropdownScroll"
             class="absolute top-full left-0 right-0 mt-1 max-h-[min(32rem,calc(100dvh-5rem))] overflow-y-auto overflow-x-hidden rounded-md border border-border bg-background shadow-lg z-50"
           >
-            <div v-if="globalSearchLoading && globalResults.length === 0" class="p-3 text-[13px] text-muted-foreground text-center">
+            <div
+              class="sticky top-0 z-10 grid grid-cols-2 gap-1 border-b border-border bg-background p-1.5"
+              role="tablist"
+              :aria-label="t('contentSearch.tabs.label')"
+            >
+              <button
+                type="button"
+                role="tab"
+                :aria-selected="searchTab === 'books'"
+                class="rounded-md px-2 py-1.5 text-xs font-medium transition-colors"
+                :class="searchTab === 'books' ? 'bg-accent text-foreground' : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground'"
+                @click="selectBookSearchTab"
+              >
+                {{ t('contentSearch.tabs.books') }}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                :aria-selected="searchTab === 'content'"
+                class="rounded-md px-2 py-1.5 text-xs font-medium transition-colors"
+                :class="searchTab === 'content' ? 'bg-accent text-foreground' : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground'"
+                @click="selectContentSearchTab"
+              >
+                {{ t('contentSearch.tabs.content') }}
+              </button>
+            </div>
+            <ContentSearchResults v-if="searchTab === 'content'" :query="globalSearchQuery" @open-hit="navigateToContentHit" />
+            <div
+              v-if="searchTab === 'books' && globalSearchLoading && globalResults.length === 0"
+              class="p-3 text-[13px] text-muted-foreground text-center"
+            >
               {{ t('components.appHeader.searching') }}
             </div>
             <div
-              v-else-if="globalSearchSettled && !globalSearchLoading && globalResults.length === 0"
+              v-else-if="searchTab === 'books' && globalSearchSettled && !globalSearchLoading && globalResults.length === 0"
               class="p-3 text-[13px] text-muted-foreground text-center"
             >
               {{ t('components.appHeader.noResults') }}
             </div>
-            <div v-if="globalResults.length > 0" class="relative" :style="globalSearchVirtualHeightStyle">
+            <div v-if="searchTab === 'books' && globalResults.length > 0" class="relative" :style="globalSearchVirtualHeightStyle">
               <button
                 v-for="row in globalSearchVirtualRows"
                 :key="row.result.id"
@@ -445,7 +499,10 @@ function formatBadgeStyle(fmt: string, result?: GlobalSearchResult) {
                 </div>
               </button>
             </div>
-            <div v-if="globalResults.length > 0" class="border-t border-border px-3 py-2 text-center text-[13px] text-muted-foreground">
+            <div
+              v-if="searchTab === 'books' && globalResults.length > 0"
+              class="border-t border-border px-3 py-2 text-center text-[13px] text-muted-foreground"
+            >
               <button
                 v-if="globalSearchHasMore"
                 type="button"
@@ -511,16 +568,46 @@ function formatBadgeStyle(fmt: string, result?: GlobalSearchResult) {
             @scroll.passive="handleSearchDropdownScroll"
             class="absolute top-full left-0 right-0 mt-1 max-h-[min(32rem,calc(100dvh-5rem))] overflow-y-auto overflow-x-hidden rounded-md border border-border bg-background shadow-lg z-50"
           >
-            <div v-if="globalSearchLoading && globalResults.length === 0" class="p-3 text-[13px] text-muted-foreground text-center">
+            <div
+              class="sticky top-0 z-10 grid grid-cols-2 gap-1 border-b border-border bg-background p-1.5"
+              role="tablist"
+              :aria-label="t('contentSearch.tabs.label')"
+            >
+              <button
+                type="button"
+                role="tab"
+                :aria-selected="searchTab === 'books'"
+                class="rounded-md px-2 py-1.5 text-xs font-medium transition-colors"
+                :class="searchTab === 'books' ? 'bg-accent text-foreground' : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground'"
+                @click="selectBookSearchTab"
+              >
+                {{ t('contentSearch.tabs.books') }}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                :aria-selected="searchTab === 'content'"
+                class="rounded-md px-2 py-1.5 text-xs font-medium transition-colors"
+                :class="searchTab === 'content' ? 'bg-accent text-foreground' : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground'"
+                @click="selectContentSearchTab"
+              >
+                {{ t('contentSearch.tabs.content') }}
+              </button>
+            </div>
+            <ContentSearchResults v-if="searchTab === 'content'" :query="globalSearchQuery" @open-hit="navigateToContentHit" />
+            <div
+              v-if="searchTab === 'books' && globalSearchLoading && globalResults.length === 0"
+              class="p-3 text-[13px] text-muted-foreground text-center"
+            >
               {{ t('components.appHeader.searching') }}
             </div>
             <div
-              v-else-if="globalSearchSettled && !globalSearchLoading && globalResults.length === 0"
+              v-else-if="searchTab === 'books' && globalSearchSettled && !globalSearchLoading && globalResults.length === 0"
               class="p-3 text-[13px] text-muted-foreground text-center"
             >
               {{ t('components.appHeader.noResults') }}
             </div>
-            <div v-if="globalResults.length > 0" class="relative" :style="globalSearchVirtualHeightStyle">
+            <div v-if="searchTab === 'books' && globalResults.length > 0" class="relative" :style="globalSearchVirtualHeightStyle">
               <button
                 v-for="row in globalSearchVirtualRows"
                 :key="row.result.id"
@@ -574,7 +661,10 @@ function formatBadgeStyle(fmt: string, result?: GlobalSearchResult) {
                 </div>
               </button>
             </div>
-            <div v-if="globalResults.length > 0" class="border-t border-border px-3 py-2 text-center text-[13px] text-muted-foreground">
+            <div
+              v-if="searchTab === 'books' && globalResults.length > 0"
+              class="border-t border-border px-3 py-2 text-center text-[13px] text-muted-foreground"
+            >
               <button
                 v-if="globalSearchHasMore"
                 type="button"

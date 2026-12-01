@@ -499,6 +499,15 @@ export const SETTINGS_NAV: readonly SettingsNavGroup[] = [
         isVisible: anyPermission(Permission.ManageAppSettings),
       },
       {
+        id: 'content-index',
+        routeName: 'settings-admin-content-index',
+        labelKey: 'settings.admin.tabs.content-index',
+        descriptionKey: 'settings.nav.descriptions.contentIndex',
+        icon: Database,
+        keywords: 'content search index full text epub pdf embedding backfill',
+        isVisible: anyPermission(Permission.ManageLibraries),
+      },
+      {
         id: 'admin-tts',
         routeName: 'settings-admin-tts',
         labelKey: 'settings.admin.tabs.tts',

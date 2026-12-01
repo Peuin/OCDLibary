@@ -1,4 +1,4 @@
-import { onMounted, onUnmounted, ref } from 'vue'
+import { onMounted, onUnmounted, ref, toValue, type MaybeRefOrGetter } from 'vue'
 
 export interface ShortcutHandlers {
   toggleSidebar: () => void
@@ -11,12 +11,21 @@ export interface ShortcutHandlers {
   goToEnd: () => void
 }
 
+export interface ReaderKeyboardShortcutsOptions {
+  /**
+   * When false the EPUB shortcuts ignore every key. Readers with their own key handling (PDF)
+   * turn it off so one key press never runs two handlers. Defaults to true.
+   */
+  enabled?: MaybeRefOrGetter<boolean>
+}
+
 const INTERACTIVE_TAGS = new Set(['INPUT', 'TEXTAREA', 'SELECT'])
 
-export function useReaderKeyboardShortcuts(handlers: ShortcutHandlers) {
+export function useReaderKeyboardShortcuts(handlers: ShortcutHandlers, options: ReaderKeyboardShortcutsOptions = {}) {
   const showHelpModal = ref(false)
 
   function onKeyDown(e: KeyboardEvent) {
+    if (options.enabled !== undefined && !toValue(options.enabled)) return
     const target = (e.composedPath?.()[0] || e.target) as HTMLElement | null
     if (target && (INTERACTIVE_TAGS.has(target.tagName) || target.isContentEditable)) return
 

@@ -7,37 +7,48 @@ import { useLegalNotices } from '@/components/legal/useLegalNotices'
 const { t } = useI18n()
 const { openLegalNotices } = useLegalNotices()
 
+interface ShortcutGroup {
+  title: string
+  shortcuts: { key: string; description: string }[]
+}
+
+// Other readers (PDF) pass their own list; without it the EPUB list below is shown unchanged.
+const props = defineProps<{ groups?: ShortcutGroup[] }>()
+
 const emit = defineEmits<{
   close: []
 }>()
 
-const shortcutGroups = computed(() => [
-  {
-    title: t('reader.shortcuts.groups.panels'),
-    shortcuts: [
-      { key: 't', description: t('reader.shortcuts.toggleToc') },
-      { key: 's', description: t('reader.shortcuts.toggleSearch') },
-      { key: '?', description: t('reader.shortcuts.toggleHelp') },
-      { key: 'Esc', description: t('reader.shortcuts.closePanel') },
+const shortcutGroups = computed<ShortcutGroup[]>(
+  () =>
+    props.groups ?? [
+      {
+        title: t('reader.shortcuts.groups.panels'),
+        shortcuts: [
+          { key: 't', description: t('reader.shortcuts.toggleToc') },
+          { key: 's', description: t('reader.shortcuts.toggleSearch') },
+          { key: '?', description: t('reader.shortcuts.toggleHelp') },
+          { key: 'Esc', description: t('reader.shortcuts.closePanel') },
+        ],
+      },
+      {
+        title: t('reader.shortcuts.groups.reading'),
+        shortcuts: [
+          { key: '← →', description: t('reader.shortcuts.prevNextPage') },
+          { key: 'Home', description: t('reader.shortcuts.goToStart') },
+          { key: 'End', description: t('reader.shortcuts.goToEnd') },
+        ],
+      },
+      {
+        title: t('reader.shortcuts.groups.actions'),
+        shortcuts: [
+          { key: 'b', description: t('reader.shortcuts.toggleBookmark') },
+          { key: 'f', description: t('reader.shortcuts.toggleFullscreen') },
+          { key: 'm', description: t('reader.shortcuts.cycleFooterMode') },
+        ],
+      },
     ],
-  },
-  {
-    title: t('reader.shortcuts.groups.reading'),
-    shortcuts: [
-      { key: '← →', description: t('reader.shortcuts.prevNextPage') },
-      { key: 'Home', description: t('reader.shortcuts.goToStart') },
-      { key: 'End', description: t('reader.shortcuts.goToEnd') },
-    ],
-  },
-  {
-    title: t('reader.shortcuts.groups.actions'),
-    shortcuts: [
-      { key: 'b', description: t('reader.shortcuts.toggleBookmark') },
-      { key: 'f', description: t('reader.shortcuts.toggleFullscreen') },
-      { key: 'm', description: t('reader.shortcuts.cycleFooterMode') },
-    ],
-  },
-])
+)
 
 function onKeyDown(e: KeyboardEvent) {
   if (e.key === 'Escape') {

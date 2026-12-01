@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { nextTick, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { BookOpen, FileText, Highlighter, Search } from '@lucide/vue'
+import { BookOpen, Bookmark, FileText, Highlighter, Search } from '@lucide/vue'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { PDF_SIDEBAR_TABS, type PdfSidebarTab } from '../composables/usePdfSidebarLayout'
 
@@ -24,13 +24,15 @@ const railEl = ref<HTMLElement | null>(null)
 const TAB_ICONS = {
   thumbnails: FileText,
   contents: BookOpen,
+  bookmarks: Bookmark,
   search: Search,
   highlights: Highlighter,
 } as const
 
 const TAB_LABEL_KEYS = {
   thumbnails: 'reader.pdf.sidebar.pages',
-  contents: 'reader.pdf.sidebar.contents',
+  contents: 'reader.pdf.sidebar.outline',
+  bookmarks: 'reader.pdf.bookmarks.tab',
   search: 'reader.pdf.sidebar.search',
   highlights: 'reader.sidebar.tabs.notesShort',
 } as const

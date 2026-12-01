@@ -154,6 +154,7 @@ const mockMetadata = {
 function makeService(
   repo: ReturnType<typeof makeRepo>,
   autoFetchOrchestrator?: { scheduleImportedBooksIfEligible: (...args: unknown[]) => Promise<number> },
+  contentIndex?: { enqueue: (...args: unknown[]) => Promise<number> },
 ) {
   const jobStore = new ScanJobStore();
   const notificationService = { notify: vi.fn().mockResolvedValue(undefined) };
@@ -168,9 +169,31 @@ function makeService(
     selfWriteRegistry,
     autoFetchOrchestrator as any,
     achievementEvents as any,
+    contentIndex as any,
   );
   return { service, jobStore, notificationService, achievementEvents, selfWriteRegistry };
 }
+
+describe('content index scan hook', () => {
+  it('schedules content indexing without awaiting the queue promise', async () => {
+    const repo = makeRepo();
+    let finishEnqueue!: (value: number) => void;
+    const contentIndex = {
+      enqueue: vi.fn(
+        () =>
+          new Promise<number>((resolve) => {
+            finishEnqueue = resolve;
+          }),
+      ),
+    };
+    const autoFetch = { scheduleImportedBooksIfEligible: vi.fn().mockResolvedValue(0) };
+    const { service } = makeService(repo, autoFetch, contentIndex);
+
+    await (service as any).scheduleImportedBookMetadataFetch(1, [12]);
+    expect(contentIndex.enqueue).toHaveBeenCalledWith([12], 'scan');
+    finishEnqueue(1);
+  });
+});
 
 /**
  * Await the async scan by hooking into completeScanJob/failScanJob.

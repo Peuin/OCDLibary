@@ -3,16 +3,17 @@ import { ADMIN_TABS, ADMIN_TAB_INFO, normalizeAdminTab } from '../lib/admin-tabs
 
 describe('admin-tabs', () => {
   describe('ADMIN_TABS', () => {
-    it('contains exactly users, account activity, oidc, magic-links, server-fonts, and tts', () => {
-      expect(ADMIN_TABS).toEqual(['users', 'account-activity', 'oidc', 'magic-links', 'server-fonts', 'tts'])
+    it('contains the expected admin tabs', () => {
+      expect(ADMIN_TABS).toEqual(['users', 'account-activity', 'oidc', 'magic-links', 'server-fonts', 'content-index', 'tts'])
     })
 
-    it('has length 6', () => {
-      expect(ADMIN_TABS.length).toBe(6)
+    it('has length 7', () => {
+      expect(ADMIN_TABS.length).toBe(7)
     })
 
     it('places server-fonts immediately after magic-links', () => {
       expect(ADMIN_TABS.indexOf('server-fonts')).toBe(ADMIN_TABS.indexOf('magic-links') + 1)
+      expect(ADMIN_TABS.indexOf('content-index')).toBe(ADMIN_TABS.indexOf('server-fonts') + 1)
     })
   })
 
@@ -50,6 +51,11 @@ describe('admin-tabs', () => {
     it('server-fonts entry has manage_app_settings permission', () => {
       expect(ADMIN_TAB_INFO['server-fonts'].permission).toBe('manage_app_settings')
       expect(ADMIN_TAB_INFO['server-fonts'].titleKey).toBe('titles.admin.server-fonts')
+    })
+
+    it('content-index entry has manage_libraries permission', () => {
+      expect(ADMIN_TAB_INFO['content-index'].permission).toBe('manage_libraries')
+      expect(ADMIN_TAB_INFO['content-index'].titleKey).toBe('titles.admin.content-index')
     })
 
     it('tts entry has manage_app_settings permission', () => {

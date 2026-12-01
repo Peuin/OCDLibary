@@ -10,6 +10,8 @@ import {
   bookFiles,
   bookMetadata,
   bookMoveJobs,
+  bookContentChunks,
+  contentIndexState,
   bookNarrators,
   books,
   koboDevices,
@@ -393,6 +395,9 @@ export class BookMoveRepository {
           })
           .where(eq(bookFiles.id, update.fileId));
       }
+
+      await tx.update(bookContentChunks).set({ libraryId: input.targetLibraryId }).where(eq(bookContentChunks.bookId, input.bookId));
+      await tx.update(contentIndexState).set({ libraryId: input.targetLibraryId, updatedAt: now }).where(eq(contentIndexState.bookId, input.bookId));
 
       return { moved: true, mergedBookId };
     });

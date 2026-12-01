@@ -26,6 +26,7 @@ import { ZoomPluginPackage } from '@embedpdf/plugin-zoom/vue'
 import { LoaderCircle } from '@lucide/vue'
 import type { PdfReaderSettings } from '@bookorbit/types'
 import { api } from '@/lib/api'
+import { useBookDetail } from '@/features/book/composables/useBookDetail'
 import { useReaderProgress } from '../shared/composables/useReaderProgress'
 import { useReadingSession } from '../shared/composables/useReadingSession'
 import { useReaderSettings } from '../shared/composables/useReaderSettings'
@@ -38,6 +39,8 @@ const props = defineProps<{ bookId: number; fileId: number; peekMode?: boolean }
 const route = useRoute()
 const router = useRouter()
 const trackingEnabled = computed(() => !props.peekMode)
+const bookDetail = useBookDetail()
+const bookTitle = computed(() => bookDetail.detail.value?.title ?? '')
 
 const bookSettings = useReaderSettings(props.fileId, 'pdf')
 const effectiveSettings = computed(() => bookSettings.effective.value as PdfReaderSettings)
@@ -84,6 +87,21 @@ function parseDeepLinkPage(): number | null {
   const parsed = Number.parseInt(value, 10)
   return Number.isFinite(parsed) && parsed >= 1 ? parsed : null
 }
+
+function parseNonNegativeInteger(value: unknown): number | null {
+  const raw = Array.isArray(value) ? value[0] : value
+  if (typeof raw !== 'string') return null
+  const parsed = Number.parseInt(raw, 10)
+  return Number.isInteger(parsed) && parsed >= 0 ? parsed : null
+}
+
+const contentHit = computed(() => {
+  const page = parseDeepLinkPage()
+  const charIndex = parseNonNegativeInteger(route.query.contentCharIndex)
+  const charCount = parseNonNegativeInteger(route.query.contentCharCount)
+  if (page === null || charIndex === null || charCount === null || charCount <= 0) return null
+  return { pageIndex: page - 1, charIndex, charCount }
+})
 
 function buildPlugins(settings: PdfReaderSettings): PluginBatchRegistrations {
   return [
@@ -257,7 +275,11 @@ function handleRetry() {
   void loadReader()
 }
 
-onMounted(loadReader)
+onMounted(() => {
+  void loadReader()
+  // Header fallback title; a failure only leaves the title empty.
+  void bookDetail.fetch(props.bookId).catch(() => undefined)
+})
 
 onUnmounted(() => {
   loadSequence += 1
@@ -308,8 +330,10 @@ onUnmounted(() => {
           :book-id="props.bookId"
           :file-id="props.fileId"
           :initial-page="initialPage"
+          :content-hit="contentHit"
           :settings="effectiveSettings"
           :peek-mode="props.peekMode"
+          :book-title="bookTitle"
           @back="handleBack"
           @page-change="handlePageChange"
           @retry="handleRetry"

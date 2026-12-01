@@ -167,6 +167,59 @@ const { chapters, expandedHrefs, activeHref, setChapters, toggleExpand } = toc
 const search = useSearch()
 const { results: searchResults, isSearching, search: doSearch, clear: clearSearch } = search
 
+function integerQueryParam(value: unknown): number | null {
+  const raw = Array.isArray(value) ? value[0] : value
+  if (typeof raw !== 'string') return null
+  const parsed = Number.parseInt(raw, 10)
+  return Number.isInteger(parsed) && parsed >= 0 ? parsed : null
+}
+
+function textQueryParam(value: unknown): string | null {
+  const raw = Array.isArray(value) ? value[0] : value
+  if (typeof raw !== 'string') return null
+  const trimmed = raw.trim()
+  return trimmed.length > 0 ? trimmed : null
+}
+
+const epubContentSpineIndex = integerQueryParam(route.query.contentSpineIndex)
+const epubContentQuote = textQueryParam(route.query.contentQuote)
+const hasEpubContentHit = getFormatGroup(fileFormat) === 'epub' && epubContentSpineIndex !== null
+
+async function openEpubContentHit() {
+  if (!hasEpubContentHit || epubContentSpineIndex === null) return
+  try {
+    await goToSection(epubContentSpineIndex)
+  } catch {
+    return
+  }
+  if (!epubContentQuote || epubContentQuote.length < 2 || !foliateView.value) return
+  try {
+    let targetCfi: string | null = null
+    const view = foliateView.value as FoliateView
+    const generator = view.search({ query: epubContentQuote })
+    let passedTargetSpine = false
+    for await (const section of generator) {
+      if (!section || typeof section !== 'object' || !('subitems' in section)) continue
+      for (const item of section.subitems ?? []) {
+        if (!item.cfi) continue
+        const sectionIndex = await getSectionIndexForTarget(item.cfi)
+        if (sectionIndex === epubContentSpineIndex) {
+          targetCfi = item.cfi
+          break
+        }
+        if (sectionIndex !== null && sectionIndex > epubContentSpineIndex) {
+          passedTargetSpine = true
+          break
+        }
+      }
+      if (targetCfi || passedTargetSpine) break
+    }
+    if (targetCfi) await goTo(targetCfi)
+  } catch {
+    // The chapter is already open; a failed quote lookup should not close the reader.
+  }
+}
+
 const selection = useReaderSelection()
 const { isSidebarPinned, toggleSidebarPinned, shouldCloseAfterNavigation } = useReaderSidebarPin(fileId)
 
@@ -189,20 +242,23 @@ function closeAnyPanel() {
   }
 }
 
-const { showHelpModal } = useReaderKeyboardShortcuts({
-  toggleSidebar: () => {
-    showSidebar.value = !showSidebar.value
+const { showHelpModal } = useReaderKeyboardShortcuts(
+  {
+    toggleSidebar: () => {
+      showSidebar.value = !showSidebar.value
+    },
+    toggleSearch: toggleSearchPanel,
+    toggleBookmark: () => {
+      bookmarks.toggle(bookId, cfi.value ?? '', chapterTitle.value)
+    },
+    toggleFullscreen,
+    cycleFooterMode,
+    closePanel: closeAnyPanel,
+    goToStart: () => navigateToFraction(0),
+    goToEnd: () => navigateToFraction(1),
   },
-  toggleSearch: toggleSearchPanel,
-  toggleBookmark: () => {
-    bookmarks.toggle(bookId, cfi.value ?? '', chapterTitle.value)
-  },
-  toggleFullscreen,
-  cycleFooterMode,
-  closePanel: closeAnyPanel,
-  goToStart: () => navigateToFraction(0),
-  goToEnd: () => navigateToFraction(1),
-})
+  { enabled: computed(() => !isPdfFormat) },
+)
 
 function toggleHelpModal() {
   showHelpModal.value = !showHelpModal.value
@@ -985,7 +1041,9 @@ onMounted(async () => {
 
   const deepLinkCfi = typeof route.query.cfi === 'string' ? route.query.cfi : null
   const hadProgress = progress.percentage.value > 0
-  const resumeTarget = resolveReaderResumeTarget(deepLinkCfi ? undefined : route.query.checkpoint, progress.cfi.value, progress.percentage.value)
+  const resumeTarget = hasEpubContentHit
+    ? { checkpointPercentage: null, cfi: null, fraction: undefined }
+    : resolveReaderResumeTarget(deepLinkCfi ? undefined : route.query.checkpoint, progress.cfi.value, progress.percentage.value)
   const savedNarration = await resolveSavedNarrationPos()
   await open(bookId, fileId, fileFormat, {
     cfi: resumeTarget.cfi,
@@ -1020,7 +1078,9 @@ onMounted(async () => {
     }
   }
 
-  const resumedPercentage = resumeTarget.checkpointPercentage ?? (hadProgress ? progress.percentage.value : null)
+  await openEpubContentHit()
+
+  const resumedPercentage = hasEpubContentHit ? null : (resumeTarget.checkpointPercentage ?? (hadProgress ? progress.percentage.value : null))
   if (resumedPercentage !== null) {
     const pct = Math.round(resumedPercentage)
     const label = chapterTitle.value || t('reader.chapterNumber', { number: sectionIndex.value + 1 })

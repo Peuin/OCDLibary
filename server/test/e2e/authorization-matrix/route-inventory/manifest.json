@@ -1,13 +1,13 @@
 {
-  "totalRoutes": 615,
+  "totalRoutes": 623,
   "byPermission": {
-    "(none)": 263,
+    "(none)": 264,
     "Permission.ManageMetadataConfig": 34,
     "Permission.EmailSend": 30,
     "Permission.LibraryEditMetadata": 35,
     "Permission.BookDockAccess": 17,
     "Permission.ManageAppSettings": 62,
-    "Permission.ManageLibraries": 22,
+    "Permission.ManageLibraries": 29,
     "Permission.ManageUsers": 13,
     "Permission.ManageEmail": 8,
     "Permission.KoboSync": 7,
@@ -49,6 +49,7 @@
     "routes-07.json",
     "routes-08.json",
     "routes-09.json",
-    "routes-10.json"
+    "routes-10.json",
+    "routes-11.json"
   ]
 }

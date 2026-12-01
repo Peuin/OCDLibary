@@ -94,6 +94,7 @@ import { TtsModule } from './modules/tts/tts.module';
 import { SearchModule } from './modules/search/search.module';
 import { WatchDownloadModule } from './modules/watch-download/watch-download.module';
 import { PodcastModule } from './modules/podcast/podcast.module';
+import { ContentIndexModule } from './modules/content-index/content-index.module';
 
 @Module({
   imports: [
@@ -195,6 +196,7 @@ import { PodcastModule } from './modules/podcast/podcast.module';
     SearchModule,
     WatchDownloadModule,
     PodcastModule,
+    ContentIndexModule,
   ],
   providers: [
     { provide: APP_INTERCEPTOR, useClass: AuditInterceptor },

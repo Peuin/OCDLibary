@@ -14,6 +14,7 @@ import { BookMetadataFetchOrchestratorService } from '../book-metadata-fetch/boo
 import { MetadataService } from '../metadata/metadata.service';
 import { computeFileHash } from '../scanner/lib/hash';
 import { inspectEpubMediaOverlayFields } from '../reader/epub/epub-media-overlay-capability';
+import { ContentIndexOrchestrator } from '../content-index/content-index-orchestrator.service';
 
 type Db = NodePgDatabase<typeof schema>;
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
@@ -77,6 +78,7 @@ export class UploadProcessorService {
     @Inject(DB) private readonly db: Db,
     private readonly metadataService: MetadataService,
     @Optional() private readonly autoFetchOrchestrator?: BookMetadataFetchOrchestratorService,
+    @Optional() private readonly contentIndex?: ContentIndexOrchestrator,
   ) {}
 
   private async inspectMediaOverlayFields(absolutePath: string, format: string | null) {
@@ -304,6 +306,10 @@ export class UploadProcessorService {
     const event = 'upload.process_new_book_import';
     const startedAt = Date.now();
     this.logger.debug(`[${event}] [start] libraryId=${libraryId} bookId=${bookId} format=${format} - new book import processing started`);
+
+    void this.contentIndex?.enqueue([bookId], 'event_import').catch(() => {
+      this.logger.warn(`[content_index.enqueue] [fail] bookId=${bookId} status=failed - upload indexing enqueue failed`);
+    });
 
     if (METADATA_FORMATS.has(format)) {
       await this.runMetadataExtraction(bookId, absolutePath, format, 'upload.extract_metadata', startedAt);

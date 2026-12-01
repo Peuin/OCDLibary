@@ -24,6 +24,7 @@ __exportStar(require("./language"), exports);
 __exportStar(require("./locale"), exports);
 __exportStar(require("./permissions"), exports);
 __exportStar(require("./content-filter"), exports);
+__exportStar(require("./content-search"), exports);
 __exportStar(require("./metadata-preferences"), exports);
 __exportStar(require("./custom-metadata"), exports);
 __exportStar(require("./custom-icon"), exports);

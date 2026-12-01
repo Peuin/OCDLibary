@@ -134,6 +134,16 @@ vi.mock('@/features/library/components/BookUploadModal.vue', () => ({ default: {
 vi.mock('@/features/notifications/components/NotificationSheet.vue', () => ({ default: { name: 'NotificationSheet', template: '<div />' } }))
 vi.mock('@/components/UserAvatar.vue', () => ({ default: { name: 'UserAvatar', template: '<div />' } }))
 
+vi.mock('@/features/content-search/components/ContentSearchResults.vue', () => ({
+  default: {
+    name: 'ContentSearchResults',
+    props: ['query'],
+    emits: ['open-hit'],
+    template:
+      "<button type=\"button\" data-testid=\"mock-content-hit\" @click=\"$emit('open-hit', { bookId: 77, bookFileId: 88, title: 'Hit book', authors: [], format: 'pdf', score: 1, hits: [] }, { chunkId: 1, snippet: '', location: { type: 'pdf', pageIndex: 2, charIndex: 40, charCount: 12 } })\">hit</button>",
+  },
+}))
+
 function makeResult(id: number, title = 'Prey'): GlobalSearchResult {
   return {
     id,
@@ -214,6 +224,25 @@ describe('AppHeader global search', () => {
     await input.trigger('keydown', { key: 'Enter' })
 
     expect(mocks.routerPush).toHaveBeenCalledWith({ name: 'book-detail', params: { bookId: 101 } })
+  })
+
+  it('opens a PDF content hit at the one-based reader page with the character range', async () => {
+    const wrapper = mountHeader()
+    const input = wrapper.get('input[placeholder="Search all books..."]')
+
+    await input.trigger('focus')
+    await input.setValue('grace')
+    const contentTab = wrapper.findAll('button').find((button) => button.text() === 'In content')
+    expect(contentTab).toBeDefined()
+    if (!contentTab) throw new Error('Expected content search tab')
+    await contentTab.trigger('click')
+    await wrapper.get('[data-testid="mock-content-hit"]').trigger('click')
+
+    expect(mocks.routerPush).toHaveBeenCalledWith({
+      name: 'reader',
+      params: { bookId: 77, fileId: 88 },
+      query: { format: 'pdf', page: '3', contentCharIndex: '40', contentCharCount: '12' },
+    })
   })
 
   it('loads more results from the dropdown footer', async () => {
