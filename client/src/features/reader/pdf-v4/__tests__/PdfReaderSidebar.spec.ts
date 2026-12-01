@@ -69,6 +69,7 @@ vi.mock('@embedpdf/plugin-annotation/vue', () => ({
 
 vi.mock('@embedpdf/core/vue', () => ({
   useDocumentState: () => mocks.documentState,
+  useRegistry: () => ({ registry: { value: null } }),
 }))
 
 vi.mock('@embedpdf/plugin-thumbnail/vue', async () => {
@@ -369,10 +370,10 @@ describe('PdfReaderSidebar', () => {
     const wrapper = mountSidebar()
 
     const tabs = wrapper.findAll('[role="tab"]')
-    expect(tabs).toHaveLength(4)
-    expect(tabs.map((tab) => tab.attributes('aria-label'))).toEqual(['Pages', 'Contents', 'Search', 'Notes'])
+    expect(tabs).toHaveLength(5)
+    expect(tabs.map((tab) => tab.attributes('aria-label'))).toEqual(['Pages', 'Table of contents', 'Bookmarks', 'Search', 'Notes'])
 
-    const active = tabs[2]!
+    const active = tabs[3]!
     expect(active.attributes('aria-selected')).toBe('true')
     expect(active.attributes('tabindex')).toBe('0')
     expect(tabs[0]!.attributes('tabindex')).toBe('-1')
@@ -390,7 +391,7 @@ describe('PdfReaderSidebar', () => {
     expect(wrapper.emitted('update:activeTab')?.at(-1)).toEqual(['highlights'])
 
     await tabList.trigger('keydown', { key: 'ArrowUp' })
-    expect(wrapper.emitted('update:activeTab')?.at(-1)).toEqual(['contents'])
+    expect(wrapper.emitted('update:activeTab')?.at(-1)).toEqual(['bookmarks'])
 
     await tabList.trigger('keydown', { key: 'Home' })
     expect(wrapper.emitted('update:activeTab')?.at(-1)).toEqual(['thumbnails'])
@@ -405,7 +406,7 @@ describe('PdfReaderSidebar', () => {
   it('keeps the rail available while the panel is closed', () => {
     const wrapper = mountSidebar({ open: false })
 
-    expect(wrapper.findAll('[role="tab"]')).toHaveLength(4)
+    expect(wrapper.findAll('[role="tab"]')).toHaveLength(5)
     expect(wrapper.find('aside').exists()).toBe(false)
     expect(wrapper.get('[role="tab"][aria-label="Search"]').attributes('aria-selected')).toBe('false')
   })
@@ -421,7 +422,7 @@ describe('PdfReaderSidebar', () => {
 
     expect(wrapper.find('aside').exists()).toBe(false)
     expect(wrapper.find('[data-testid="bottom-sheet"]').exists()).toBe(true)
-    expect(wrapper.findAll('[role="tab"]').map((tab) => tab.text())).toEqual(['Pages', 'Contents', 'Search', 'Notes'])
+    expect(wrapper.findAll('[role="tab"]').map((tab) => tab.text())).toEqual(['Pages', 'Contents', 'Bookmarks', 'Search', 'Notes'])
   })
 
   it('resizes the docked panel with the keyboard within its bounds', async () => {
@@ -502,6 +503,47 @@ describe('PdfReaderSidebar', () => {
     const wrapper = mountSidebar({ activeTab: 'thumbnails' })
 
     expect(wrapper.find('input[aria-label="Jump to page"]').exists()).toBe(true)
+  })
+
+  it('lists personal page bookmarks after the outline and marks out-of-range pages', async () => {
+    mocks.scrollState.value = { currentPage: 3, totalPages: 10 }
+    const wrapper = mountSidebar({
+      activeTab: 'bookmarks',
+      pageBookmarksStatus: 'ready',
+      pageBookmarks: [
+        { id: 1, bookId: 7, bookFileId: 70, pageNumber: 3, title: 'Page 3', createdAt: '2026-11-28T00:00:00Z' },
+        { id: 2, bookId: 7, bookFileId: 70, pageNumber: 42, title: 'Page 42', createdAt: '2026-11-28T00:00:00Z' },
+      ],
+    })
+
+    expect(wrapper.get('aside h2').text()).toContain('Bookmarks')
+    expect(wrapper.get('aside h2').text()).toContain('2')
+    const rows = wrapper.findAll('[data-pdf-bookmarks-panel] li')
+    expect(rows).toHaveLength(2)
+    expect(rows[0]!.get('button').attributes('aria-current')).toBe('location')
+    expect(rows[1]!.find('[data-out-of-range]').exists()).toBe(true)
+    expect(rows[1]!.text()).toContain('Page 42 is past the end of this file (10 pages).')
+
+    await rows[1]!.get('button').trigger('click')
+    expect(wrapper.emitted('navigatePageBookmark')).toBeUndefined()
+    await rows[0]!.get('button').trigger('click')
+    expect(wrapper.emitted('navigatePageBookmark')).toEqual([[3]])
+    await rows[0]!.get('button[aria-label="Remove bookmark on page 3"]').trigger('click')
+    expect(wrapper.emitted('removePageBookmark')).toEqual([[1]])
+  })
+
+  it('offers a retry when page bookmarks fail to load', async () => {
+    const wrapper = mountSidebar({ activeTab: 'bookmarks', pageBookmarksStatus: 'error', pageBookmarks: [] })
+
+    expect(wrapper.text()).toContain("Couldn't load your bookmarks for this PDF.")
+    await wrapper.get('[data-pdf-bookmarks-panel] button').trigger('click')
+    expect(wrapper.emitted('retryPageBookmarks')).toHaveLength(1)
+  })
+
+  it('names the outline tab as the table of contents in the panel heading', () => {
+    const wrapper = mountSidebar({ activeTab: 'contents' })
+
+    expect(wrapper.get('aside h2').text()).toBe('Table of contents')
   })
 
   it('prompts for a query instead of showing an empty search list', () => {

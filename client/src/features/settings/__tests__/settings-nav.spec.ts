@@ -92,6 +92,11 @@ describe('visibleSettingsNav', () => {
     expect(metadataChildren).not.toContain('metadata-providers')
   })
 
+  it('shows content index to users who manage libraries', () => {
+    const server = visibleSettingsNav({ ...NOBODY, permissions: [Permission.ManageLibraries] }).find((group) => group.id === 'server')
+    expect(server?.items.map((item) => item.id)).toContain('content-index')
+  })
+
   it('drops a grouping row once every child behind it is hidden', () => {
     const library = visibleSettingsNav({ ...NOBODY, permissions: ['manage_app_settings'] }).find((group) => group.id === 'library')
     expect(library?.items.map((item) => item.id)).not.toContain('metadata')

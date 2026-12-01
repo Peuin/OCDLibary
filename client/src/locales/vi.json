@@ -1363,7 +1363,8 @@
         "magic-links": "Liên kết đăng nhập",
         "oidc": "OIDC / SSO",
         "tts": "Chuyển văn bản thành giọng nói",
-        "server-fonts": "Phông chữ máy chủ"
+        "server-fonts": "Phông chữ máy chủ",
+        "content-index": "Chỉ mục nội dung"
       },
       "tts": {
         "title": "Nhà cung cấp",
@@ -9712,6 +9713,7 @@
       "sidebar": {
         "pages": "Trang",
         "contents": "Mục lục",
+        "outline": "Mục lục",
         "search": "Tìm kiếm",
         "tabsLabel": "Điều hướng PDF",
         "closeNavigation": "Đóng điều hướng",
@@ -9755,6 +9757,59 @@
         "unpinHeaderShort": "Bỏ ghim tiêu đề",
         "moreTools": "Thêm công cụ PDF",
         "settings": "Cài đặt PDF"
+      },
+      "header": {
+        "navigation": "Điều hướng và mục lục",
+        "addBookmark": "Đánh dấu trang này",
+        "removeBookmark": "Bỏ dấu trang này",
+        "pinControls": "Ghim thanh điều khiển",
+        "unpinControls": "Bỏ ghim thanh điều khiển"
+      },
+      "footer": {
+        "pageLabel": "Trang {page}/{total} · {percent}%",
+        "progress": "Tiến độ đọc",
+        "progressValue": "Trang {page} trên {total}, {percent}%",
+        "jumpToPage": "Đi tới trang",
+        "pagePlaceholder": "Trang"
+      },
+      "settings": {
+        "zoom": "Thu phóng",
+        "fitPage": "Vừa trang",
+        "fitWidth": "Vừa chiều rộng",
+        "automatic": "Tự động",
+        "customZoom": "Thu phóng tùy chỉnh",
+        "layout": "Bố cục",
+        "page": "Lật trang",
+        "verticalScroll": "Cuộn dọc",
+        "horizontalScroll": "Cuộn ngang",
+        "spread": "Trang đôi",
+        "single": "Một trang",
+        "odd": "Lẻ",
+        "even": "Chẵn",
+        "auto": "Tự động",
+        "rotation": "Xoay",
+        "rotateLeft": "Xoay trái",
+        "rotateRight": "Xoay phải",
+        "tool": "Công cụ con trỏ"
+      },
+      "bookmarks": {
+        "tab": "Dấu trang",
+        "loading": "Đang tải dấu trang",
+        "loadError": "Không tải được dấu trang của PDF này.",
+        "saveError": "Không lưu được dấu trang.",
+        "removeError": "Không xóa được dấu trang.",
+        "empty": "Chưa có dấu trang. Bấm nút dấu trang trên thanh tiêu đề để lưu trang đang đọc.",
+        "outOfRange": "Trang {page} nằm ngoài tệp này ({total} trang).",
+        "remove": "Xóa dấu trang ở trang {page}",
+        "defaultTitle": "Trang {page}",
+        "titleWithOutline": "Trang {page} · {title}"
+      },
+      "shortcuts": {
+        "toggleNavigation": "Bật/tắt bảng điều hướng",
+        "firstPage": "Về trang đầu",
+        "lastPage": "Tới trang cuối",
+        "zoom": "Phóng to / thu nhỏ",
+        "resetZoom": "Đặt lại thu phóng"
       }
     },
     "loadingBook": "Đang tải sách…",
@@ -12102,6 +12157,7 @@
       "magic-links": "Liên kết đăng nhập",
       "oidc": "OIDC / SSO",
       "server-fonts": "Phông chữ máy chủ",
+      "content-index": "Chỉ mục nội dung",
       "tts": "Chuyển văn bản thành giọng nói"
     },
     "system": {
@@ -12204,6 +12260,56 @@
     },
     "errors": {
       "generic": "Lỗi TTS"
+    }
+  },
+  "contentSearch": {
+    "tabs": {
+      "label": "Loại tìm kiếm",
+      "books": "Sách",
+      "content": "Trong nội dung"
+    },
+    "degraded": "Tìm kiếm ngữ nghĩa chưa sẵn sàng. Kết quả đang chỉ dùng từ khóa.",
+    "totalCapped": "Truy vấn rộng này đã chạm giới hạn an toàn. Hãy thêm từ khóa để có kết quả chính xác hơn.",
+    "loadError": "Không thể tải kết quả nội dung.",
+    "noResults": "Không tìm thấy nội dung phù hợp.",
+    "loadMore": "Tải thêm ({loaded}/{total})",
+    "allLoaded": "Đã tải tất cả {count} kết quả nội dung"
+  },
+  "contentIndex": {
+    "title": "Chỉ mục nội dung",
+    "description": "Theo dõi lập chỉ mục toàn văn, tệp lỗi và tiến trình xử lý nền.",
+    "refresh": "Làm mới",
+    "featureEnabled": "Tìm kiếm nội dung",
+    "featureEnabledDescription": "Bật tìm kiếm toàn văn trong thanh tìm kiếm chung.",
+    "featurePermissionHint": "Đổi cài đặt này cũng cần quyền quản lý cài đặt ứng dụng.",
+    "library": "Thư viện",
+    "allLibraries": "Tất cả thư viện",
+    "startBackfill": "Bắt đầu backfill",
+    "pause": "Tạm dừng",
+    "resume": "Tiếp tục",
+    "progress": "Tiến độ lập chỉ mục",
+    "problemFiles": "Tệp cần xử lý",
+    "problemFilesDescription": "Xem tệp lỗi hoặc không hỗ trợ và thử lập chỉ mục lại sau khi xử lý tệp nguồn.",
+    "loadingFiles": "Đang tải tệp...",
+    "noProblemFiles": "Không có tệp nào cần xử lý.",
+    "retry": "Thử lại",
+    "previous": "Trước",
+    "next": "Sau",
+    "pageInfo": "Trang {page} / {total} - {count} tệp",
+    "status": {
+      "pending": "Đang chờ",
+      "processing": "Đang xử lý",
+      "indexed": "Đã lập chỉ mục",
+      "failed": "Lỗi",
+      "unsupported": "Không hỗ trợ",
+      "skipped": "Đã bỏ qua"
+    },
+    "table": {
+      "book": "Sách",
+      "format": "Định dạng",
+      "status": "Trạng thái",
+      "reason": "Lý do",
+      "actions": "Thao tác"
     }
   },
   "onboarding": {

@@ -757,6 +757,13 @@
       "when": 1795840780452,
       "tag": "0107_dashboard_quotes",
       "breakpoints": true
+    },
+    {
+      "idx": 108,
+      "version": "7",
+      "when": 1796102462903,
+      "tag": "0108_content_search",
+      "breakpoints": true
     }
   ]
 }

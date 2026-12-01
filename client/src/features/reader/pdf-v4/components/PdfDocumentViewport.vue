@@ -9,8 +9,10 @@ import { TilingLayer } from '@embedpdf/plugin-tiling/vue'
 import { Viewport } from '@embedpdf/plugin-viewport/vue'
 import { ZoomGestureWrapper } from '@embedpdf/plugin-zoom/vue'
 import PdfSearchHighlightLayer from './PdfSearchHighlightLayer.vue'
+import PdfContentHitLayer from './PdfContentHitLayer.vue'
+import type { Rect } from '@embedpdf/models'
 
-defineProps<{ documentId: string }>()
+defineProps<{ documentId: string; contentHitRects?: Rect[]; contentHitPageIndex?: number | null }>()
 </script>
 
 <template>
@@ -24,6 +26,7 @@ defineProps<{ documentId: string }>()
                 <RenderLayer :document-id="documentId" :page-index="page.pageIndex" :scale="0.5" class="pointer-events-none" />
                 <TilingLayer :document-id="documentId" :page-index="page.pageIndex" class="pointer-events-none" />
                 <PdfSearchHighlightLayer :document-id="documentId" :page-index="page.pageIndex" />
+                <PdfContentHitLayer v-if="page.pageIndex === contentHitPageIndex" :document-id="documentId" :rects="contentHitRects ?? []" />
                 <SelectionLayer
                   :document-id="documentId"
                   :page-index="page.pageIndex"

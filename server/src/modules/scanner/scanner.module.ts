@@ -7,6 +7,7 @@ import { SelfWriteRegistryModule } from '../../common/self-write-registry.module
 import { AchievementModule } from '../achievement/achievement.module';
 import { AuthModule } from '../auth/auth.module';
 import { BookMetadataFetchModule } from '../book-metadata-fetch/book-metadata-fetch.module';
+import { ContentIndexModule } from '../content-index/content-index.module';
 import { MetadataModule } from '../metadata/metadata.module';
 import { NotificationModule } from '../notification/notification.module';
 import { FileEventProcessorService } from './file-event-processor.service';
@@ -25,6 +26,7 @@ import { ScannerService } from './scanner.service';
     SelfWriteRegistryModule,
     forwardRef(() => NotificationModule),
     forwardRef(() => BookMetadataFetchModule),
+    forwardRef(() => ContentIndexModule),
     JwtModule.registerAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService) => ({

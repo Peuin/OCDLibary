@@ -5,6 +5,7 @@ vi.mock('../library/library.module', () => ({ LibraryModule: class LibraryModule
 vi.mock('../metadata/metadata.module', () => ({ MetadataModule: class MetadataModule {} }));
 vi.mock('../file-write/file-write.module', () => ({ FileWriteModule: class FileWriteModule {} }));
 vi.mock('../book-metadata-fetch/book-metadata-fetch.module', () => ({ BookMetadataFetchModule: class BookMetadataFetchModule {} }));
+vi.mock('../content-index/content-index.module', () => ({ ContentIndexModule: class ContentIndexModule {} }));
 vi.mock('../path/path.module', () => ({ PathModule: class PathModule {} }));
 
 import { BookFileUploadController } from './book-file-upload.controller';

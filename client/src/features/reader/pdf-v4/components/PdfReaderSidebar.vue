@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { BookOpen, FileText, Highlighter, Search, X } from '@lucide/vue'
+import { BookOpen, Bookmark, FileText, Highlighter, Search, X } from '@lucide/vue'
 import { useAnnotationCapability } from '@embedpdf/plugin-annotation/vue'
 import { useBookmarkCapability } from '@embedpdf/plugin-bookmark/vue'
 import { useScroll } from '@embedpdf/plugin-scroll/vue'
@@ -9,6 +9,7 @@ import type { AnnotationItem } from '@bookorbit/types'
 import ReaderBottomSheet, { type ReaderSheetSnap } from '../../shared/components/ReaderBottomSheet.vue'
 import PdfNavRail from './PdfNavRail.vue'
 import PdfSidebarPanes from './PdfSidebarPanes.vue'
+import type { PdfBookmarksStatus, PdfPageBookmark } from '../composables/usePdfBookmarks'
 import { flattenPdfBookmarks, type FlatPdfBookmark } from '../pdf-viewer-utils'
 import {
   PDF_SIDEBAR_MAX_WIDTH,
@@ -30,6 +31,9 @@ const props = withDefaults(
     loading?: boolean
     loadingMore?: boolean
     hasMore?: boolean
+    pageBookmarks?: PdfPageBookmark[]
+    pageBookmarksStatus?: PdfBookmarksStatus
+    pageBookmarksBusy?: boolean
   }>(),
   { open: true, layout: 'dock', width: 304 },
 )
@@ -42,6 +46,9 @@ const emit = defineEmits<{
   deleteHighlight: [id: number]
   retryHighlights: []
   loadMoreHighlights: []
+  navigatePageBookmark: [page: number]
+  removePageBookmark: [id: number]
+  retryPageBookmarks: []
 }>()
 
 const { t } = useI18n()
@@ -56,27 +63,37 @@ const bookmarks = ref<FlatPdfBookmark[]>([])
 const bookmarksLoading = ref(false)
 const bookmarksLoaded = ref(false)
 
-const TAB_ICONS = { thumbnails: FileText, contents: BookOpen, search: Search, highlights: Highlighter } as const
+const TAB_ICONS = { thumbnails: FileText, contents: BookOpen, bookmarks: Bookmark, search: Search, highlights: Highlighter } as const
 
 const tabIds = computed(() => Object.fromEntries(PDF_SIDEBAR_TABS.map((tab) => [tab, `${sidebarId}-tab-${tab}`])) as Record<PdfSidebarTab, string>)
 const panelIds = computed(
   () => Object.fromEntries(PDF_SIDEBAR_TABS.map((tab) => [tab, `${sidebarId}-panel-${tab}`])) as Record<PdfSidebarTab, string>,
 )
 
+// Panel headings name the outline in full so it is not mistaken for personal bookmarks;
+// the phone sheet's tab strip keeps the short label.
 const TAB_LABEL_KEYS = {
   thumbnails: 'reader.pdf.sidebar.pages',
-  contents: 'reader.pdf.sidebar.contents',
+  contents: 'reader.pdf.sidebar.outline',
+  bookmarks: 'reader.pdf.bookmarks.tab',
   search: 'reader.pdf.sidebar.search',
   highlights: 'reader.sidebar.tabs.notesShort',
 } as const
+
+const SHORT_TAB_LABEL_KEYS = { ...TAB_LABEL_KEYS, contents: 'reader.pdf.sidebar.contents' } as const
 
 function tabLabel(tab: PdfSidebarTab) {
   return t(TAB_LABEL_KEYS[tab])
 }
 
+function shortTabLabel(tab: PdfSidebarTab) {
+  return t(SHORT_TAB_LABEL_KEYS[tab])
+}
+
 const panelCount = computed(() => {
   if (props.activeTab === 'thumbnails') return scrollState.value.totalPages ? String(scrollState.value.totalPages) : ''
   if (props.activeTab === 'highlights') return props.annotations.length ? String(props.annotations.length) : ''
+  if (props.activeTab === 'bookmarks') return props.pageBookmarks?.length ? String(props.pageBookmarks.length) : ''
   return ''
 })
 
@@ -134,6 +151,18 @@ function handleRetryHighlights() {
 
 function handleLoadMoreHighlights() {
   emit('loadMoreHighlights')
+}
+
+function handleNavigatePageBookmark(page: number) {
+  emit('navigatePageBookmark', page)
+}
+
+function handleRemovePageBookmark(id: number) {
+  emit('removePageBookmark', id)
+}
+
+function handleRetryPageBookmarks() {
+  emit('retryPageBookmarks')
 }
 
 function loadBookmarks() {
@@ -245,12 +274,18 @@ function handleResizeKeydown(event: KeyboardEvent) {
         :loading="props.loading"
         :loading-more="props.loadingMore"
         :has-more="props.hasMore"
+        :page-bookmarks="props.pageBookmarks"
+        :page-bookmarks-status="props.pageBookmarksStatus"
+        :page-bookmarks-busy="props.pageBookmarksBusy"
         @select-page="handleThumbnail"
         @navigate-bookmark="handleBookmark"
         @navigate-highlight="handleNavigateHighlight"
         @delete-highlight="handleDeleteHighlight"
         @retry-highlights="handleRetryHighlights"
         @load-more-highlights="handleLoadMoreHighlights"
+        @navigate-page-bookmark="handleNavigatePageBookmark"
+        @remove-page-bookmark="handleRemovePageBookmark"
+        @retry-page-bookmarks="handleRetryPageBookmarks"
       />
     </div>
 
@@ -301,7 +336,7 @@ function handleResizeKeydown(event: KeyboardEvent) {
           @click="selectTab(tab)"
         >
           <component :is="TAB_ICONS[tab]" :size="14" class="shrink-0" aria-hidden="true" />
-          <span class="truncate">{{ tabLabel(tab) }}</span>
+          <span class="truncate">{{ shortTabLabel(tab) }}</span>
         </button>
       </div>
       <button type="button" class="viewer-btn" :aria-label="t('reader.pdf.sidebar.closeNavigation')" @click="handleClose">
@@ -328,12 +363,18 @@ function handleResizeKeydown(event: KeyboardEvent) {
         :loading="props.loading"
         :loading-more="props.loadingMore"
         :has-more="props.hasMore"
+        :page-bookmarks="props.pageBookmarks"
+        :page-bookmarks-status="props.pageBookmarksStatus"
+        :page-bookmarks-busy="props.pageBookmarksBusy"
         @select-page="handleThumbnail"
         @navigate-bookmark="handleBookmark"
         @navigate-highlight="handleNavigateHighlight"
         @delete-highlight="handleDeleteHighlight"
         @retry-highlights="handleRetryHighlights"
         @load-more-highlights="handleLoadMoreHighlights"
+        @navigate-page-bookmark="handleNavigatePageBookmark"
+        @remove-page-bookmark="handleRemovePageBookmark"
+        @retry-page-bookmarks="handleRetryPageBookmarks"
       />
     </div>
   </ReaderBottomSheet>

@@ -90,6 +90,7 @@ const ADMIN_ROUTES: Record<AdminTab, string> = {
   'magic-links': 'settings-admin-magic-links',
   oidc: 'settings-admin-oidc',
   'server-fonts': 'settings-admin-server-fonts',
+  'content-index': 'settings-admin-content-index',
   tts: 'settings-admin-tts',
 }
 
@@ -501,6 +502,16 @@ export const routes: RouteRecordRaw[] = [
             component: () => import('@/features/settings/ServerFontsSettings.vue'),
             props: { embedded: true },
             meta: { maxWidth: 'max-w-3xl', title: () => t('titles.admin.server-fonts') },
+          },
+          {
+            path: 'admin/content-index',
+            name: 'settings-admin-content-index',
+            component: () => import('@/features/content-index/components/ContentIndexSettings.vue'),
+            meta: {
+              maxWidth: 'max-w-6xl',
+              title: () => t('titles.admin.content-index'),
+              requiredPermission: Permission.ManageLibraries,
+            },
           },
           {
             path: 'admin/tts',

@@ -1363,7 +1363,8 @@
         "magic-links": "Magic Links",
         "oidc": "OIDC / SSO",
         "tts": "Text-to-Speech",
-        "server-fonts": "Server Fonts"
+        "server-fonts": "Server Fonts",
+        "content-index": "Content Index"
       },
       "tts": {
         "title": "Providers",
@@ -9712,6 +9713,7 @@
       "sidebar": {
         "pages": "Pages",
         "contents": "Contents",
+        "outline": "Table of contents",
         "search": "Search",
         "tabsLabel": "PDF navigation",
         "closeNavigation": "Close navigation",
@@ -9755,6 +9757,59 @@
         "unpinHeaderShort": "Unpin header",
         "moreTools": "More PDF tools",
         "settings": "PDF settings"
+      },
+      "header": {
+        "navigation": "Navigation and contents",
+        "addBookmark": "Bookmark this page",
+        "removeBookmark": "Remove bookmark from this page",
+        "pinControls": "Pin reader controls",
+        "unpinControls": "Unpin reader controls"
+      },
+      "footer": {
+        "pageLabel": "Page {page}/{total} · {percent}%",
+        "progress": "Reading progress",
+        "progressValue": "Page {page} of {total}, {percent}%",
+        "jumpToPage": "Jump to page",
+        "pagePlaceholder": "Page"
+      },
+      "settings": {
+        "zoom": "Zoom",
+        "fitPage": "Fit page",
+        "fitWidth": "Fit width",
+        "automatic": "Automatic",
+        "customZoom": "Custom zoom",
+        "layout": "Layout",
+        "page": "Page",
+        "verticalScroll": "Vertical scroll",
+        "horizontalScroll": "Horizontal scroll",
+        "spread": "Page spread",
+        "single": "Single",
+        "odd": "Odd",
+        "even": "Even",
+        "auto": "Auto",
+        "rotation": "Rotation",
+        "rotateLeft": "Rotate left",
+        "rotateRight": "Rotate right",
+        "tool": "Pointer tool"
+      },
+      "bookmarks": {
+        "tab": "Bookmarks",
+        "loading": "Loading bookmarks",
+        "loadError": "Couldn't load your bookmarks for this PDF.",
+        "saveError": "Couldn't save the bookmark.",
+        "removeError": "Couldn't remove the bookmark.",
+        "empty": "No bookmarks yet. Use the bookmark button in the header to save the current page.",
+        "outOfRange": "Page {page} is past the end of this file ({total} pages).",
+        "remove": "Remove bookmark on page {page}",
+        "defaultTitle": "Page {page}",
+        "titleWithOutline": "Page {page} · {title}"
+      },
+      "shortcuts": {
+        "toggleNavigation": "Toggle navigation panel",
+        "firstPage": "Go to first page",
+        "lastPage": "Go to last page",
+        "zoom": "Zoom in / out",
+        "resetZoom": "Reset zoom"
       }
     },
     "loadingBook": "Loading book…",
@@ -12102,6 +12157,7 @@
       "magic-links": "Magic Links",
       "oidc": "OIDC / SSO",
       "server-fonts": "Server Fonts",
+      "content-index": "Content Index",
       "tts": "Text-to-Speech"
     },
     "system": {
@@ -12204,6 +12260,56 @@
     },
     "errors": {
       "generic": "TTS error"
+    }
+  },
+  "contentSearch": {
+    "tabs": {
+      "label": "Search type",
+      "books": "Books",
+      "content": "In content"
+    },
+    "degraded": "Semantic search is unavailable. Results are using keyword matching only.",
+    "totalCapped": "This broad search reached the safety limit. Refine the query for more precise results.",
+    "loadError": "Could not load content results.",
+    "noResults": "No matching content found.",
+    "loadMore": "Load more ({loaded}/{total})",
+    "allLoaded": "All {count} content results loaded"
+  },
+  "contentIndex": {
+    "title": "Content Index",
+    "description": "Monitor full-text indexing, indexing failures, and background processing.",
+    "refresh": "Refresh",
+    "featureEnabled": "Content search",
+    "featureEnabledDescription": "Enable full-text content search in the global search bar.",
+    "featurePermissionHint": "Changing this setting also requires application settings permission.",
+    "library": "Library",
+    "allLibraries": "All libraries",
+    "startBackfill": "Start backfill",
+    "pause": "Pause",
+    "resume": "Resume",
+    "progress": "Indexing progress",
+    "problemFiles": "Files needing attention",
+    "problemFilesDescription": "Review failed or unsupported files and retry indexing after fixing the source file.",
+    "loadingFiles": "Loading files...",
+    "noProblemFiles": "No files need attention.",
+    "retry": "Retry",
+    "previous": "Previous",
+    "next": "Next",
+    "pageInfo": "Page {page} of {total} - {count} files",
+    "status": {
+      "pending": "Pending",
+      "processing": "Processing",
+      "indexed": "Indexed",
+      "failed": "Failed",
+      "unsupported": "Unsupported",
+      "skipped": "Skipped"
+    },
+    "table": {
+      "book": "Book",
+      "format": "Format",
+      "status": "Status",
+      "reason": "Reason",
+      "actions": "Actions"
     }
   },
   "onboarding": {

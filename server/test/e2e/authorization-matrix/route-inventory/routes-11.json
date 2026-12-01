@@ -1,0 +1,98 @@
+[
+  {
+    "file": "server/src/modules/content-index/content-search.controller.ts",
+    "className": "ContentSearchController",
+    "methodName": "search",
+    "httpMethod": "GET",
+    "path": "/content-search",
+    "permissions": [],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": []
+  },
+  {
+    "file": "server/src/modules/content-index/content-index.controller.ts",
+    "className": "ContentIndexController",
+    "methodName": "status",
+    "httpMethod": "GET",
+    "path": "/content-index/status",
+    "permissions": ["Permission.ManageLibraries"],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": []
+  },
+  {
+    "file": "server/src/modules/content-index/content-index.controller.ts",
+    "className": "ContentIndexController",
+    "methodName": "files",
+    "httpMethod": "GET",
+    "path": "/content-index/files",
+    "permissions": ["Permission.ManageLibraries"],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": []
+  },
+  {
+    "file": "server/src/modules/content-index/content-index.controller.ts",
+    "className": "ContentIndexController",
+    "methodName": "backfill",
+    "httpMethod": "POST",
+    "path": "/content-index/backfill",
+    "permissions": ["Permission.ManageLibraries"],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": []
+  },
+  {
+    "file": "server/src/modules/content-index/content-index.controller.ts",
+    "className": "ContentIndexController",
+    "methodName": "pause",
+    "httpMethod": "POST",
+    "path": "/content-index/pause",
+    "permissions": ["Permission.ManageLibraries"],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": []
+  },
+  {
+    "file": "server/src/modules/content-index/content-index.controller.ts",
+    "className": "ContentIndexController",
+    "methodName": "resume",
+    "httpMethod": "POST",
+    "path": "/content-index/resume",
+    "permissions": ["Permission.ManageLibraries"],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": []
+  },
+  {
+    "file": "server/src/modules/content-index/content-index.controller.ts",
+    "className": "ContentIndexController",
+    "methodName": "setEnabled",
+    "httpMethod": "PUT",
+    "path": "/content-index/enabled",
+    "permissions": ["Permission.ManageLibraries"],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": []
+  },
+  {
+    "file": "server/src/modules/content-index/content-index.controller.ts",
+    "className": "ContentIndexController",
+    "methodName": "retry",
+    "httpMethod": "POST",
+    "path": "/content-index/files/:fileId/retry",
+    "permissions": ["Permission.ManageLibraries"],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": []
+  }
+]

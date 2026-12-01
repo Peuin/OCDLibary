@@ -97,6 +97,7 @@ async function handleCopy() {
 </script>
 
 <template>
+  <!-- Same buttons, order and states as the EPUB popup: Copy · Highlight · Note · Delete. PDF has no search/translate/define/TTS. -->
   <div
     v-if="visible"
     ref="rootElement"
@@ -114,7 +115,7 @@ async function handleCopy() {
           <TooltipTrigger as-child>
             <button
               class="flex h-8 w-8 items-center justify-center rounded-lg transition-colors hover:bg-muted"
-              :class="copied ? 'text-primary' : 'text-muted-foreground hover:text-foreground'"
+              :class="copied ? 'text-green-500' : 'text-muted-foreground hover:text-foreground'"
               :aria-label="copied ? t('reader.selection.copied') : t('reader.selection.copy')"
               :disabled="props.disabled"
               @click="handleCopy"
@@ -130,7 +131,7 @@ async function handleCopy() {
           <TooltipTrigger as-child>
             <button
               class="flex h-8 w-8 items-center justify-center rounded-lg transition-colors hover:bg-muted"
-              :class="showColorPicker ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground'"
+              :class="showColorPicker ? 'bg-yellow-100 text-yellow-600' : 'text-muted-foreground hover:text-foreground'"
               :aria-label="t('reader.selection.highlight')"
               :disabled="props.disabled"
               @click="handleHighlightClick"

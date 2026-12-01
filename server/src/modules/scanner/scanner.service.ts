@@ -23,6 +23,7 @@ import type {
 import { NotificationType } from '@bookorbit/types';
 import { AchievementEventsService, ACHIEVEMENT_EVENT_LIBRARY_CATALOG_CHANGED } from '../achievement/achievement-events.service';
 import { BookMetadataFetchOrchestratorService } from '../book-metadata-fetch/book-metadata-fetch-orchestrator.service';
+import { ContentIndexOrchestrator } from '../content-index/content-index-orchestrator.service';
 import { MetadataService } from '../metadata/metadata.service';
 import { NotificationService } from '../notification/notification.service';
 import { ScanGateway } from './scan.gateway';
@@ -231,6 +232,7 @@ export class ScannerService implements OnApplicationBootstrap {
     private readonly selfWriteRegistry: SelfWriteRegistry,
     @Optional() private readonly autoFetchOrchestrator?: BookMetadataFetchOrchestratorService,
     @Optional() private readonly achievementEvents?: AchievementEventsService,
+    @Optional() private readonly contentIndex?: ContentIndexOrchestrator,
   ) {}
 
   /**
@@ -2014,7 +2016,12 @@ export class ScannerService implements OnApplicationBootstrap {
 
   private async scheduleImportedBookMetadataFetch(libraryId: number, bookIds: readonly number[]): Promise<void> {
     const ids = [...new Set(bookIds)].filter((bookId) => Number.isInteger(bookId) && bookId > 0);
-    if (ids.length === 0 || !this.autoFetchOrchestrator) return;
+    if (ids.length === 0) return;
+
+    void this.contentIndex?.enqueue(ids, 'scan').catch(() => {
+      this.logger.warn(`[content_index.enqueue] [fail] libraryId=${libraryId} status=failed - scanner indexing enqueue failed`);
+    });
+    if (!this.autoFetchOrchestrator) return;
 
     const event = 'scanner.schedule_metadata_fetch';
     const startedAt = Date.now();

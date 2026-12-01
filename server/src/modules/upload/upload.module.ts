@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 
 import { AppSettingsModule } from '../app-settings/app-settings.module';
 import { BookMetadataFetchModule } from '../book-metadata-fetch/book-metadata-fetch.module';
+import { ContentIndexModule } from '../content-index/content-index.module';
 import { FileWriteModule } from '../file-write/file-write.module';
 import { LibraryModule } from '../library/library.module';
 import { MetadataModule } from '../metadata/metadata.module';
@@ -17,7 +18,7 @@ import { UploadSessionRepository } from './upload-session.repository';
 import { UploadSessionService } from './upload-session.service';
 
 @Module({
-  imports: [AppSettingsModule, LibraryModule, MetadataModule, BookMetadataFetchModule, FileWriteModule, PathModule],
+  imports: [AppSettingsModule, LibraryModule, MetadataModule, BookMetadataFetchModule, ContentIndexModule, FileWriteModule, PathModule],
   controllers: [UploadController, BookFileUploadController, UploadSessionController],
   providers: [UploadService, UploadValidatorService, UploadStorageService, UploadProcessorService, UploadSessionRepository, UploadSessionService],
   exports: [UploadValidatorService, UploadStorageService, UploadProcessorService, UploadService],

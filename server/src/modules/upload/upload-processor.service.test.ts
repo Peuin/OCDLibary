@@ -244,6 +244,13 @@ describe('UploadProcessorService', () => {
     expect(orchestrator.scheduleImportedBooksIfEligible).toHaveBeenCalledWith(1, [42]);
   });
 
+  it('enqueues content indexing without waiting for the indexing job', async () => {
+    const contentIndex = { enqueue: vi.fn().mockResolvedValue(1) };
+    service = new UploadProcessorService(db as any, metadataService as any, orchestrator as any, contentIndex as any);
+    await (service as any).runNewBookImport(42, 1, '/folder/book.epub', 'epub');
+    expect(contentIndex.enqueue).toHaveBeenCalledWith([42], 'event_import');
+  });
+
   it('logs but suppresses post-extraction scheduling failures', async () => {
     const warn = vi.spyOn((service as unknown as { logger: { warn: (m: string) => void } }).logger, 'warn').mockImplementation();
     orchestrator.scheduleImportedBooksIfEligible.mockRejectedValue(new Error('queue offline'));

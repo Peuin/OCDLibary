@@ -60,4 +60,19 @@ describe('PdfReaderSettingsPanel', () => {
     expect(wrapper.emitted('setZoom')).toEqual([['automatic']])
     expect(wrapper.emitted('setSpread')).toEqual([['auto']])
   })
+
+  it('offers the select/pan pointer tool when the reader passes its state', async () => {
+    const wrapper = mount(PdfReaderSettingsPanel, {
+      props: { scrollMode: 'vertical', spread: 'none', rotation: 0, zoomMode: 'fit-page', customScale: 1, panActive: true },
+    })
+    const pan = wrapper.findAll('button').find((button) => button.text() === 'Pan')!
+    const select = wrapper.findAll('button').find((button) => button.text() === 'Select text')!
+
+    expect(wrapper.text()).toContain('Pointer tool')
+    expect(pan.attributes('aria-pressed')).toBe('true')
+    await select.trigger('click')
+    await pan.trigger('click')
+
+    expect(wrapper.emitted('setInteraction')).toEqual([['select'], ['pan']])
+  })
 })

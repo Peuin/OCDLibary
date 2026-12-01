@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import type { AnnotationItem } from '@bookorbit/types'
+import PdfBookmarksPanel from './PdfBookmarksPanel.vue'
 import PdfNotesPanel from './PdfNotesPanel.vue'
 import PdfOutlineTree from './PdfOutlineTree.vue'
 import PdfSearchPanel from './PdfSearchPanel.vue'
 import PdfThumbnailGrid from './PdfThumbnailGrid.vue'
 import type { FlatPdfBookmark } from '../pdf-viewer-utils'
 import type { PdfSidebarTab } from '../composables/usePdfSidebarLayout'
+import type { PdfBookmarksStatus, PdfPageBookmark } from '../composables/usePdfBookmarks'
 
 defineProps<{
   documentId: string
@@ -20,6 +22,9 @@ defineProps<{
   loading?: boolean
   loadingMore?: boolean
   hasMore?: boolean
+  pageBookmarks?: PdfPageBookmark[]
+  pageBookmarksStatus?: PdfBookmarksStatus
+  pageBookmarksBusy?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -29,6 +34,9 @@ const emit = defineEmits<{
   deleteHighlight: [id: number]
   retryHighlights: []
   loadMoreHighlights: []
+  navigatePageBookmark: [page: number]
+  removePageBookmark: [id: number]
+  retryPageBookmarks: []
 }>()
 
 function handleSelectPage(pageIndex: number) {
@@ -54,6 +62,18 @@ function handleRetryHighlights() {
 function handleLoadMoreHighlights() {
   emit('loadMoreHighlights')
 }
+
+function handleNavigatePageBookmark(page: number) {
+  emit('navigatePageBookmark', page)
+}
+
+function handleRemovePageBookmark(id: number) {
+  emit('removePageBookmark', id)
+}
+
+function handleRetryPageBookmarks() {
+  emit('retryPageBookmarks')
+}
 </script>
 
 <template>
@@ -70,6 +90,17 @@ function handleLoadMoreHighlights() {
     :loading="bookmarksLoading"
     :current-page="currentPage"
     @navigate="handleNavigateBookmark"
+  />
+  <PdfBookmarksPanel
+    v-else-if="activeTab === 'bookmarks'"
+    :bookmarks="pageBookmarks ?? []"
+    :status="pageBookmarksStatus ?? 'idle'"
+    :busy="pageBookmarksBusy"
+    :current-page="currentPage"
+    :total-pages="totalPages"
+    @navigate="handleNavigatePageBookmark"
+    @remove="handleRemovePageBookmark"
+    @retry="handleRetryPageBookmarks"
   />
   <PdfSearchPanel v-else-if="activeTab === 'search'" :document-id="documentId" :active="active" />
   <PdfNotesPanel
