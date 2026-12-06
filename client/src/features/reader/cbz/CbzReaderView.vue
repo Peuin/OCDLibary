@@ -31,6 +31,8 @@ import { DEFAULT_WIDE_PAGE_RATIO_THRESHOLD, createCbzSpreadLayout } from './lib/
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import ReaderSettingsSheet from '@/features/reader/shared/components/ReaderSettingsSheet.vue'
+import PageFlipSheet from '@/features/reader/shared/components/PageFlipSheet.vue'
+import { usePageFlip } from '../shared/composables/usePageFlip'
 import CbzSettingsPanel from './components/CbzSettingsPanel.vue'
 import NextIssueCard from './components/NextIssueCard.vue'
 
@@ -73,6 +75,7 @@ const {
   widePageSingletonMode,
   bgColor,
   autoAdvance,
+  pageTransition,
   bgValue,
   imgFitClass,
 } = useCbzSettings()
@@ -110,6 +113,7 @@ const panelSettings = computed<CbxReaderSettings>(() => ({
   widePageSingletonMode: widePageSingletonMode.value,
   bgColor: bgColor.value,
   autoAdvance: autoAdvance.value,
+  pageTransition: pageTransition.value,
 }))
 
 // Persists here rather than via watches on the refs, so applySettings can restore
@@ -125,6 +129,7 @@ function applyPanelUpdate(partial: Partial<CbxReaderSettings>) {
   if (partial.widePageSingletonMode !== undefined) widePageSingletonMode.value = partial.widePageSingletonMode
   if (partial.bgColor !== undefined) bgColor.value = partial.bgColor
   if (partial.autoAdvance !== undefined) autoAdvance.value = partial.autoAdvance
+  if (partial.pageTransition !== undefined) pageTransition.value = partial.pageTransition
   bookSettings.updateBookSettings(partial)
 }
 
@@ -148,6 +153,7 @@ function applySettings(s: CbxReaderSettings) {
   widePageSingletonMode.value = s.widePageSingletonMode
   bgColor.value = s.bgColor
   autoAdvance.value = s.autoAdvance
+  pageTransition.value = s.pageTransition
 }
 
 function resetBookViewSettings() {
@@ -453,20 +459,111 @@ function nextPage() {
     if (shouldAutoAdvance()) void openNextBook()
     return
   }
-  if (isTwoPageEffective.value) {
-    goToPage(spreadLayout.value.nextAnchor(currentPage.value))
+  const target = isTwoPageEffective.value
+    ? spreadLayout.value.nextAnchor(currentPage.value)
+    : currentPage.value + 1
+  if (flipEnabled.value && target !== currentPage.value) {
+    void flipTurn(1, target)
     return
   }
-  goToPage(currentPage.value + 1)
+  goToPage(target)
 }
 
 function prevPage() {
   if (pageCount.value <= 0) return
-  if (isTwoPageEffective.value) {
-    goToPage(spreadLayout.value.prevAnchor(currentPage.value))
+  const target = isTwoPageEffective.value
+    ? spreadLayout.value.prevAnchor(currentPage.value)
+    : currentPage.value - 1
+  if (flipEnabled.value && target !== currentPage.value) {
+    void flipTurn(-1, target)
     return
   }
-  goToPage(currentPage.value - 1)
+  goToPage(target)
+}
+
+// ── Paper flip ───────────────────────────────────────────────────────────────
+const pageFlip = usePageFlip()
+const flipSheetComp = ref<{ el?: HTMLElement } | null>(null)
+const paginatedPagesEl = ref<HTMLElement | null>(null)
+const flipOverlay = ref<{
+  dir: 1 | -1
+  half: boolean
+  front: number | null
+  back: number | null
+  underLeft: number | null
+  underRight: number | null
+} | null>(null)
+
+const flipEnabled = computed(
+  () =>
+    scrollMode.value === 'paginated' &&
+    pageTransition.value === 'flip' &&
+    zoomScale.value <= 1 &&
+    currentImageLoaded.value,
+)
+
+function sidePages(spread: { kind: string; leftPage?: number | null; rightPage?: number | null; singlePage?: number | null }) {
+  return {
+    left: spread.kind === 'spread' ? (spread.leftPage ?? null) : (spread.singlePage ?? null),
+    right: spread.kind === 'spread' ? (spread.rightPage ?? null) : null,
+    single: spread.kind === 'single' ? (spread.singlePage ?? null) : null,
+  }
+}
+
+async function flipTurn(rawDir: 1 | -1, targetAnchor: number) {
+  const layout = spreadLayout.value
+  const cur = layout.spreadForPage(currentPage.value)
+  const nxt = layout.spreadForPage(targetAnchor)
+  if (!cur || !nxt) {
+    goToPage(targetAnchor)
+    return
+  }
+  // RTL mirrors the sheet so "next" always lifts the page under the reader's eye.
+  const dir = (direction.value === 'rtl' ? -rawDir : rawDir) as 1 | -1
+  const half = isTwoPageEffective.value
+  const c = sidePages(cur)
+  const n = sidePages(nxt)
+  const faces =
+    dir === 1
+      ? { front: half ? (c.right ?? c.single) : c.single, back: half ? (n.left ?? n.single) : n.single, underLeft: c.left, underRight: n.right }
+      : { front: half ? (c.left ?? c.single) : c.single, back: half ? (n.right ?? n.single) : n.single, underLeft: n.left, underRight: c.right }
+  const ok = await pageFlip.flip(dir, () => flipSheetComp.value?.el, {
+    prepare: async () => {
+      flipOverlay.value = { dir, half, ...faces }
+      await nextTick()
+      const urls = [faces.front, faces.back, faces.underLeft, faces.underRight]
+        .filter((n): n is number => n !== null && n >= 0)
+        .map(pageUrl)
+      await Promise.race([
+        Promise.all(
+          urls.map(
+            (u) =>
+              new Promise<void>((resolve) => {
+                const img = new Image()
+                img.onload = () => resolve()
+                img.onerror = () => resolve()
+                img.src = u
+              }),
+          ),
+        ),
+        new Promise((r) => setTimeout(r, 150)),
+      ])
+      return flipSheetComp.value?.el != null
+    },
+    commit: () => {
+      currentPage.value = targetAnchor
+    },
+    cleanup: () => {
+      flipOverlay.value = null
+    },
+  })
+  if (ok) return
+  const slid = await pageFlip.slide(dir, paginatedPagesEl.value, {
+    commit: () => {
+      currentPage.value = targetAnchor
+    },
+  })
+  if (!slid) goToPage(targetAnchor)
 }
 
 // ── Click zones (left / middle / right) ───────────────────────────────────────
@@ -919,8 +1016,9 @@ onUnmounted(() => {
 
       <div class="flex min-h-full min-w-full items-center justify-center" :style="paginatedStageStyle">
         <div
+          ref="paginatedPagesEl"
           data-testid="cbz-paginated-pages"
-          class="flex shrink-0 items-center justify-center px-1 origin-center"
+          class="relative flex shrink-0 items-center justify-center px-1 origin-center"
           :style="[paginatedContentStyle, renderSpread ? spreadContainerStyle : undefined]"
         >
           <template v-if="renderSpread">
@@ -958,6 +1056,68 @@ onUnmounted(() => {
             draggable="false"
             @load="onPaginatedImageLoad(renderSinglePage, $event)"
           />
+
+          <!-- Paper-flip overlay: underlay halves plus the turning sheet -->
+          <div
+            v-if="flipOverlay"
+            class="absolute inset-y-0 inset-x-1 z-20"
+            :style="[flipOverlay.half ? spreadContainerStyle : undefined, { perspective: '2800px' }]"
+          >
+            <div v-if="flipOverlay.half" class="absolute inset-0 flex">
+              <div class="flex h-full min-w-0 flex-1 items-center justify-end">
+                <img
+                  v-if="flipOverlay.underLeft !== null"
+                  :src="pageUrl(flipOverlay.underLeft)"
+                  :class="[imgFitClass, 'pointer-events-none']"
+                  :style="{ maxWidth: '100%', maxHeight: '100%' }"
+                  alt=""
+                  draggable="false"
+                />
+              </div>
+              <div class="flex h-full min-w-0 flex-1 items-center justify-start">
+                <img
+                  v-if="flipOverlay.underRight !== null"
+                  :src="pageUrl(flipOverlay.underRight)"
+                  :class="[imgFitClass, 'pointer-events-none']"
+                  :style="{ maxWidth: '100%', maxHeight: '100%' }"
+                  alt=""
+                  draggable="false"
+                />
+              </div>
+            </div>
+            <PageFlipSheet ref="flipSheetComp" :dir="flipOverlay.dir" :half="flipOverlay.half">
+              <template #front>
+                <div
+                  class="flex h-full items-center"
+                  :class="!flipOverlay.half ? 'justify-center' : flipOverlay.dir === 1 ? 'justify-start' : 'justify-end'"
+                >
+                  <img
+                    v-if="flipOverlay.front !== null"
+                    :src="pageUrl(flipOverlay.front)"
+                    :class="[imgFitClass, 'pointer-events-none']"
+                    :style="{ maxWidth: '100%', maxHeight: '100%' }"
+                    alt=""
+                    draggable="false"
+                  />
+                </div>
+              </template>
+              <template #back>
+                <div
+                  class="flex h-full items-center"
+                  :class="!flipOverlay.half ? 'justify-center' : flipOverlay.dir === 1 ? 'justify-end' : 'justify-start'"
+                >
+                  <img
+                    v-if="flipOverlay.back !== null"
+                    :src="pageUrl(flipOverlay.back)"
+                    :class="[imgFitClass, 'pointer-events-none']"
+                    :style="{ maxWidth: '100%', maxHeight: '100%' }"
+                    alt=""
+                    draggable="false"
+                  />
+                </div>
+              </template>
+            </PageFlipSheet>
+          </div>
         </div>
       </div>
     </div>

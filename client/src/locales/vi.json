@@ -9690,6 +9690,10 @@
   },
   "reader": {
     "retry": "Thử lại",
+    "stage": {
+      "previousPage": "Trang trước",
+      "nextPage": "Trang sau"
+    },
     "pdf": {
       "openError": "Không thể mở PDF này",
       "preparing": "Đang chuẩn bị trình đọc PDF",
@@ -9893,6 +9897,12 @@
         "paginated": "Lật trang",
         "scrolled": "Cuộn"
       },
+      "pageTransition": "Hiệu ứng chuyển trang",
+      "transition": {
+        "flip": "Lật giấy",
+        "slide": "Trượt",
+        "none": "Không"
+      },
       "pageSpreads": "Trang đôi",
       "pageSpreadsHint": "Chọn cách ghép trang cho EPUB dạng hình ảnh này.",
       "spread": {
@@ -10031,6 +10041,11 @@
       "autoAdvance": "Tự chuyển tập",
       "autoAdvanceHint": "Lật qua trang cuối sẽ mở cuốn tiếp theo trong bộ sách.",
       "autoAdvancePagedOnly": "Tự chuyển tập chỉ áp dụng ở chế độ lật trang.",
+      "pageTransition": "Hiệu ứng chuyển trang",
+      "pageTransitionHint": "Chuyển động giữa các trang ở chế độ lật trang.",
+      "transitionFlip": "Lật giấy",
+      "transitionSlide": "Trượt",
+      "transitionNone": "Không",
       "pageView": "Kiểu xem trang",
       "twoPagePagedOnly": "Chỉ hiển thị hai trang ở chế độ lật trang.",
       "spreadSection": "Trang đôi",

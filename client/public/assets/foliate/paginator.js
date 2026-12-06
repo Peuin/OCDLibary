@@ -251,7 +251,7 @@ const hasActiveTextSelection = (doc) => {
   return Boolean(selection && selection.rangeCount > 0 && !selection.isCollapsed)
 }
 
-class View {
+export class View {
   #observer = new ResizeObserver(() => this.#scheduleExpand())
   #expandFrame
   #destroyed = false

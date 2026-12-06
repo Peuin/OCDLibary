@@ -46,3 +46,4 @@ export * from './dashboard-featured-shelves';
 export * from './dashboard-shelf-books';
 export * from './dashboard-quotes';
 export * from './content-index';
+export * from './pdf-conversion';

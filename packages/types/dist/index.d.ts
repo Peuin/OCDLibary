@@ -82,4 +82,5 @@ export * from "./cron";
 export * from "./tts";
 export * from "./watch-download";
 export * from "./podcast";
+export * from "./pdf-conversion";
 //# sourceMappingURL=index.d.ts.map

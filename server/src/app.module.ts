@@ -10,6 +10,7 @@ import {
   audiolessEpubConfig,
   authConfig,
   bookRequestConfig,
+  converterConfig,
   dbConfig,
   emailConfig,
   fileWriteConfig,
@@ -95,6 +96,7 @@ import { SearchModule } from './modules/search/search.module';
 import { WatchDownloadModule } from './modules/watch-download/watch-download.module';
 import { PodcastModule } from './modules/podcast/podcast.module';
 import { ContentIndexModule } from './modules/content-index/content-index.module';
+import { PdfConversionModule } from './modules/pdf-conversion/pdf-conversion.module';
 
 @Module({
   imports: [
@@ -114,6 +116,7 @@ import { ContentIndexModule } from './modules/content-index/content-index.module
         oidcRuntimeConfig,
         podcastConfig,
         audiolessEpubConfig,
+        converterConfig,
       ],
     }),
     ScheduleModule.forRoot(),
@@ -197,6 +200,7 @@ import { ContentIndexModule } from './modules/content-index/content-index.module
     WatchDownloadModule,
     PodcastModule,
     ContentIndexModule,
+    PdfConversionModule,
   ],
   providers: [
     { provide: APP_INTERCEPTOR, useClass: AuditInterceptor },

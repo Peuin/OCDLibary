@@ -55,6 +55,13 @@ export const audiolessEpubConfig = registerAs('audiolessEpub', () => ({
   maxOutputBytes: parsePositiveInteger(process.env.AUDIOLESS_EPUB_MAX_OUTPUT_BYTES, 2 * 1024 * 1024 * 1024),
 }));
 
+export const converterConfig = registerAs('converter', () => ({
+  url: process.env.CONVERTER_URL?.trim().replace(/\/+$/, '') || undefined,
+  // Longer than the converter's own limit so its timeout answer arrives before this one fires.
+  timeoutMs: parsePositiveInteger(process.env.CONVERTER_TIMEOUT_MS, 11 * 60_000),
+  maxSourceBytes: parsePositiveInteger(process.env.CONVERTER_MAX_SOURCE_BYTES, 1024 * 1024 * 1024),
+}));
+
 export const emailConfig = registerAs('email', () => ({
   encryptionKey: process.env.EMAIL_ENCRYPTION_KEY ?? '',
 }));

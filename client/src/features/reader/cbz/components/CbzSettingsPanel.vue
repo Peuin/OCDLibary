@@ -7,6 +7,7 @@ import {
   ArrowLeft,
   ArrowLeftRight,
   ArrowRight,
+  Ban,
   BookOpen,
   Image as ImageIcon,
   Layers,
@@ -126,6 +127,16 @@ function setForceTwoPage(value: boolean) {
 
 function setAutoAdvance(value: boolean) {
   emit('update', { autoAdvance: value })
+}
+
+const transitionOptions = computed<{ value: string; label: string; icon: Component }[]>(() => [
+  { value: 'flip', label: t('reader.cbz.transitionFlip'), icon: BookOpen },
+  { value: 'slide', label: t('reader.cbz.transitionSlide'), icon: ArrowRight },
+  { value: 'none', label: t('reader.cbz.transitionNone'), icon: Ban },
+])
+
+function setPageTransition(value: string) {
+  emit('update', { pageTransition: value as CbxReaderSettings['pageTransition'] })
 }
 
 function selectBackground(value: BgColor) {
@@ -260,6 +271,17 @@ const groupLabelClass = 'mb-2 block text-[11px] font-semibold uppercase tracking
         <p class="mt-2 text-xs leading-snug text-muted-foreground">
           {{ autoAdvanceHint }}
         </p>
+      </div>
+
+      <div class="border-b border-border px-4 py-3.5">
+        <p :class="groupLabelClass">{{ t('reader.cbz.pageTransition') }}</p>
+        <ReaderSegmentedControl
+          :options="transitionOptions"
+          :model-value="settings.pageTransition"
+          :aria-label="t('reader.cbz.pageTransition')"
+          @update:model-value="setPageTransition"
+        />
+        <p class="mt-2 text-xs leading-snug text-muted-foreground">{{ t('reader.cbz.pageTransitionHint') }}</p>
       </div>
 
       <div class="px-4 py-3.5">

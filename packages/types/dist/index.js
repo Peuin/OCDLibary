@@ -98,3 +98,4 @@ __exportStar(require("./cron"), exports);
 __exportStar(require("./tts"), exports);
 __exportStar(require("./watch-download"), exports);
 __exportStar(require("./podcast"), exports);
+__exportStar(require("./pdf-conversion"), exports);

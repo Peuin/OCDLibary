@@ -100,6 +100,7 @@ export interface EpubReaderSettings {
   footerDisplayMode: 0 | 1 | 2;
   // Fixed-layout EPUB spread handling. auto = respect book metadata; none = force one spine item per page.
   fixedLayoutSpread: "auto" | "none";
+  pageTransition: PageTransition;
 }
 
 export interface PdfReaderSettings {
@@ -108,7 +109,11 @@ export interface PdfReaderSettings {
   zoomMode: "fit-width" | "fit-page" | "automatic" | "custom";
   customScale: number; // 0.25-4.0, used when zoomMode is 'custom'
   rotation: 0 | 90 | 180 | 270;
+  pageTransition: PageTransition;
 }
+
+// Paginated page-turn animation: paper flip, slide+fade, or no motion.
+export type PageTransition = "flip" | "slide" | "none";
 
 export interface CbxReaderSettings {
   fitMode: "fit-page" | "fit-width" | "fit-height" | "actual";
@@ -122,6 +127,7 @@ export interface CbxReaderSettings {
   bgColor: "black" | "gray" | "white";
   // Turning past the last page opens the next book in the series instead of stopping.
   autoAdvance: boolean;
+  pageTransition: PageTransition;
 }
 
 export interface AudioReaderSettings {
@@ -166,6 +172,7 @@ export const EPUB_READER_DEFAULTS: EpubReaderSettings = {
   overrideBookFormatting: true,
   footerDisplayMode: 0,
   fixedLayoutSpread: "auto",
+  pageTransition: "flip",
 };
 
 export const PDF_READER_DEFAULTS: PdfReaderSettings = {
@@ -174,6 +181,7 @@ export const PDF_READER_DEFAULTS: PdfReaderSettings = {
   zoomMode: "fit-page",
   customScale: 1.0,
   rotation: 0,
+  pageTransition: "flip",
 };
 
 export const CBX_READER_DEFAULTS: CbxReaderSettings = {
@@ -187,6 +195,7 @@ export const CBX_READER_DEFAULTS: CbxReaderSettings = {
   widePageSingletonMode: "auto",
   bgColor: "black",
   autoAdvance: false,
+  pageTransition: "flip",
 };
 
 export const AUDIO_READER_DEFAULTS: AudioReaderSettings = {

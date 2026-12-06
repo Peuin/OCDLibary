@@ -504,3 +504,33 @@
   --pill-format-ogg: oklch(0.78 0.15 130);
   --pill-format-flac: oklch(0.75 0.13 165);
 }
+
+/* Reader book stage: the paper-flip frame around paginated content. These are
+   defaults only; readers whose themes live outside CSS (epub themeName, cbx
+   bgColor) override --reader-paper on the stage element so the frame always
+   matches the page surface the engine renders. */
+:root {
+  --reader-paper: oklch(0.945 0.028 92);
+  --reader-paper-back: oklch(0.885 0.032 90);
+  --reader-spine-shade: oklch(0.32 0.025 80);
+  --reader-backdrop: oklch(0.17 0.03 65);
+  --reader-backdrop-glow: oklch(0.32 0.05 70);
+  --reader-book-shadow: 0 40px 80px -20px oklch(0 0 0 / 0.5);
+}
+
+.dark {
+  --reader-paper: oklch(0.28 0.02 75);
+  --reader-paper-back: oklch(0.34 0.02 75);
+  --reader-spine-shade: oklch(0.1 0.01 75);
+  --reader-backdrop: oklch(0.12 0.02 65);
+  --reader-backdrop-glow: oklch(0.24 0.035 70);
+  --reader-book-shadow: 0 40px 80px -20px oklch(0 0 0 / 0.65);
+}
+
+[data-reader-paper='sepia'] {
+  --reader-paper: oklch(0.9 0.055 85);
+  --reader-paper-back: oklch(0.83 0.06 83);
+  --reader-spine-shade: oklch(0.38 0.05 75);
+  --reader-backdrop: oklch(0.2 0.045 65);
+  --reader-backdrop-glow: oklch(0.36 0.07 75);
+}

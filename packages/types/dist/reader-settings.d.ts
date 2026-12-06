@@ -39,6 +39,7 @@ export interface EpubReaderSettings {
     overrideBookFormatting: boolean;
     footerDisplayMode: 0 | 1 | 2;
     fixedLayoutSpread: "auto" | "none";
+    pageTransition: PageTransition;
 }
 export interface PdfReaderSettings {
     scrollMode: "vertical" | "horizontal" | "page";
@@ -46,7 +47,9 @@ export interface PdfReaderSettings {
     zoomMode: "fit-width" | "fit-page" | "automatic" | "custom";
     customScale: number;
     rotation: 0 | 90 | 180 | 270;
+    pageTransition: PageTransition;
 }
+export type PageTransition = "flip" | "slide" | "none";
 export interface CbxReaderSettings {
     fitMode: "fit-page" | "fit-width" | "fit-height" | "actual";
     viewMode: "single" | "two-page";
@@ -58,6 +61,7 @@ export interface CbxReaderSettings {
     widePageSingletonMode: "auto" | "disable";
     bgColor: "black" | "gray" | "white";
     autoAdvance: boolean;
+    pageTransition: PageTransition;
 }
 export interface AudioReaderSettings {
     playbackSpeed: number;

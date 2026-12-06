@@ -87,6 +87,7 @@ exports.EPUB_READER_DEFAULTS = {
     overrideBookFormatting: true,
     footerDisplayMode: 0,
     fixedLayoutSpread: "auto",
+    pageTransition: "flip",
 };
 exports.PDF_READER_DEFAULTS = {
     scrollMode: "page",
@@ -94,6 +95,7 @@ exports.PDF_READER_DEFAULTS = {
     zoomMode: "fit-page",
     customScale: 1.0,
     rotation: 0,
+    pageTransition: "flip",
 };
 exports.CBX_READER_DEFAULTS = {
     fitMode: "fit-page",
@@ -106,6 +108,7 @@ exports.CBX_READER_DEFAULTS = {
     widePageSingletonMode: "auto",
     bgColor: "black",
     autoAdvance: false,
+    pageTransition: "flip",
 };
 exports.AUDIO_READER_DEFAULTS = {
     playbackSpeed: 1.0,

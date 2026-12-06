@@ -7,6 +7,7 @@ export type Direction = 'ltr' | 'rtl'
 export type SpreadAlignment = 'normal' | 'shifted'
 export type WidePageSingletonMode = 'auto' | 'disable'
 export type BgColor = 'black' | 'gray' | 'white'
+export type PageTransition = 'flip' | 'slide' | 'none'
 
 export const CBZ_BG_VALUES: Record<BgColor, string> = {
   black: '#0a0a0a',
@@ -25,6 +26,7 @@ export function useCbzSettings() {
   const widePageSingletonMode = ref<WidePageSingletonMode>('auto')
   const bgColor = ref<BgColor>('black')
   const autoAdvance = ref(false)
+  const pageTransition = ref<PageTransition>('flip')
 
   const bgValue = computed(() => CBZ_BG_VALUES[bgColor.value])
 
@@ -54,6 +56,7 @@ export function useCbzSettings() {
     widePageSingletonMode,
     bgColor,
     autoAdvance,
+    pageTransition,
     bgValue,
     isTwoPage,
     imgFitClass,

@@ -17,6 +17,8 @@ import {
   type FontVariant,
 } from '@bookorbit/types'
 import {
+  ArrowRight,
+  Ban,
   BookOpen,
   ChevronDown,
   LayoutGrid,
@@ -84,6 +86,12 @@ const flowOptions = computed(() => [
     label: t('reader.settings.flow.scrolled'),
     icon: ScrollText,
   },
+])
+
+const transitionOptions = computed(() => [
+  { value: 'flip', label: t('reader.settings.transition.flip'), icon: BookOpen },
+  { value: 'slide', label: t('reader.settings.transition.slide'), icon: ArrowRight },
+  { value: 'none', label: t('reader.settings.transition.none'), icon: Ban },
 ])
 
 const spreadOptions = computed(() => [
@@ -220,6 +228,10 @@ function setPageWidth(value: number) {
 
 function setFlow(value: string) {
   emit('update', { flow: value as ReaderState['flow'] })
+}
+
+function setPageTransition(value: string) {
+  emit('update', { pageTransition: value as ReaderState['pageTransition'] })
 }
 
 function setFixedLayoutSpread(value: string) {
@@ -602,6 +614,16 @@ const cardBaseClass =
             :model-value="state.flow"
             :aria-label="t('reader.settings.readingFlow')"
             @update:model-value="setFlow"
+          />
+        </div>
+
+        <div v-if="state.flow === 'paginated'" class="border-b border-border px-4 py-3.5">
+          <p :class="groupLabelClass">{{ t('reader.settings.pageTransition') }}</p>
+          <ReaderSegmentedControl
+            :options="transitionOptions"
+            :model-value="state.pageTransition"
+            :aria-label="t('reader.settings.pageTransition')"
+            @update:model-value="setPageTransition"
           />
         </div>
 

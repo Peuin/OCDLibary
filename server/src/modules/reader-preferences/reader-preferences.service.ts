@@ -50,6 +50,8 @@ const EPUB_SETTINGS_SCHEMA = z
     overrideBookFormatting: z.boolean(),
     footerDisplayMode: z.union([z.literal(0), z.literal(1), z.literal(2)]),
     fixedLayoutSpread: z.enum(['auto', 'none']),
+    // Optional, not defaulted: same per-book delta pinning concern as autoAdvance.
+    pageTransition: z.enum(['flip', 'slide', 'none']).optional(),
   })
   .strict();
 
@@ -60,6 +62,7 @@ const PDF_SETTINGS_SCHEMA = z
     zoomMode: z.enum(['fit-width', 'fit-page', 'automatic', 'custom']),
     customScale: z.number().min(0.25).max(4),
     rotation: z.union([z.literal(0), z.literal(90), z.literal(180), z.literal(270)]),
+    pageTransition: z.enum(['flip', 'slide', 'none']).optional(),
   })
   .strict();
 
@@ -77,6 +80,7 @@ const CBX_SETTINGS_SCHEMA = z
     // Optional, not defaulted: a default here is injected into per-book deltas too, which would
     // pin every book the reader touches to the default and override the user's cbx default.
     autoAdvance: z.boolean().optional(),
+    pageTransition: z.enum(['flip', 'slide', 'none']).optional(),
   })
   .strict();
 

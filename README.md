@@ -133,7 +133,7 @@ cp .env.example .env
 pnpm run docker:local:up
 ```
 
-The local stack uses `docker-compose.yml` plus `docker-compose.local.yml`, builds `bookorbit:local`, starts PostgreSQL, and serves BookOrbit at `http://localhost:3000`.
+The local stack builds `bookorbit:local` and the PDF converter from `docker-compose.yml`, starts PostgreSQL, and serves BookOrbit at `http://localhost:3000`.
 
 For the full installation guide including reverse proxy setup, file permissions on NAS, secrets from mounted files, external databases, OIDC hardening, and environment variable reference, see **[bookorbit.app/installation](https://bookorbit.app/installation)**.
 

@@ -4,6 +4,12 @@ services:
   app:
     container_name: bookorbit-app
     image: ${APP_IMAGE?required}
+    # Used only when building from a checkout (`pnpm docker:local:up`); deployments pull APP_IMAGE.
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        APP_VERSION: ${APP_VERSION:-local}
     restart: unless-stopped
     init: true
     env_file:
@@ -31,6 +37,10 @@ services:
       BOOK_DOCK_PATH: ${BOOK_DOCK_PATH:-}
       LIBRARY_BROWSE_ROOT: ${LIBRARY_BROWSE_ROOT:-}
       DISABLE_LOCAL_AUTH: ${DISABLE_LOCAL_AUTH:-false}
+      CONVERTER_URL: ${CONVERTER_URL:-}
+    networks:
+      - default
+      - converter
     depends_on:
       postgres:
         condition: service_healthy
@@ -76,6 +86,26 @@ services:
       retries: 5
       start_period: 60s
 
+  # Opt-in: add `--profile convert` and set CONVERTER_URL=http://converter:8090. It parses untrusted
+  # book files, so it sits on an internal network with no route out.
+  converter:
+    container_name: bookorbit-converter
+    image: ${CONVERTER_IMAGE:-bookorbit-converter:local}
+    build: ./docker/converter
+    profiles: ["convert"]
+    restart: unless-stopped
+    init: true
+    networks:
+      - converter
+    read_only: true
+    tmpfs:
+      - /tmp:size=${CONVERTER_TMP_SIZE:-2g}
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: ${CONVERTER_MEM_LIMIT:-4g}
+
   postgres:
     container_name: bookorbit-db
     image: pgvector/pgvector:pg18
@@ -117,3 +147,7 @@ services:
 
 volumes:
   embeddings-models:
+
+networks:
+  converter:
+    internal: true

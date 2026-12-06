@@ -43,5 +43,16 @@ services:
       retries: 12
       start_period: 60s
 
+  # Opt-in: `docker compose -f docker-compose.dev.yml --profile convert up -d --build`, then set
+  # CONVERTER_URL=http://localhost:8090 in server/.env.
+  converter:
+    container_name: bookorbit-dev-converter
+    build: ./docker/converter
+    profiles: ["convert"]
+    restart: unless-stopped
+    init: true
+    ports:
+      - "127.0.0.1:${DEV_CONVERTER_PORT:-8090}:8090"
+
 volumes:
   postgres_data:

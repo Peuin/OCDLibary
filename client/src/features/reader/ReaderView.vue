@@ -129,6 +129,7 @@ const {
   setThemeName,
   setFlow,
   setFixedLayoutSpread,
+  setPageTransition,
   setFontFaceCSS,
 } = readerState
 
@@ -1117,6 +1118,7 @@ const epubSetters: Record<string, (v: unknown) => void> = {
   themeName: (v) => setThemeName(v as string),
   flow: (v) => setFlow(v as 'paginated' | 'scrolled'),
   fixedLayoutSpread: (v) => setFixedLayoutSpread(v as EpubReaderSettings['fixedLayoutSpread']),
+  pageTransition: (v) => setPageTransition(v as EpubReaderSettings['pageTransition']),
 }
 
 // Applies settings to reactive refs (and renderer if open) without touching the delta.

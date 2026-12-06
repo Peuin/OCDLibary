@@ -9690,6 +9690,10 @@
   },
   "reader": {
     "retry": "Retry",
+    "stage": {
+      "previousPage": "Previous page",
+      "nextPage": "Next page"
+    },
     "pdf": {
       "openError": "Unable to open this PDF",
       "preparing": "Preparing PDF reader",
@@ -9893,6 +9897,12 @@
         "paginated": "Pages",
         "scrolled": "Scroll"
       },
+      "pageTransition": "Page transition",
+      "transition": {
+        "flip": "Paper flip",
+        "slide": "Slide",
+        "none": "None"
+      },
       "pageSpreads": "Page spreads",
       "pageSpreadsHint": "Choose how this image-based EPUB pairs pages.",
       "spread": {
@@ -10031,6 +10041,11 @@
       "autoAdvance": "Auto-advance",
       "autoAdvanceHint": "Turning past the last page opens the next book in the series.",
       "autoAdvancePagedOnly": "Auto-advance applies in paged mode only.",
+      "pageTransition": "Page transition",
+      "pageTransitionHint": "Animation between pages in paged mode.",
+      "transitionFlip": "Paper flip",
+      "transitionSlide": "Slide",
+      "transitionNone": "None",
       "pageView": "Page view",
       "twoPagePagedOnly": "Two pages are shown only in paged mode.",
       "spreadSection": "Two-page spread",
