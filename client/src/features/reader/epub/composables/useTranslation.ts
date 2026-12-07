@@ -1,4 +1,7 @@
-import { ref } from 'vue'
+import { computed, onScopeDispose, ref } from 'vue'
+import { i18n } from '@/i18n'
+import { errorMessage } from '@/lib/api-json'
+import { translateBatch, type TranslationLanguage } from '../../parallel/api/translation.api'
 import { translateWithGoogle } from '../services/google-translate'
 import { translateWithAzure } from '../services/azure-translate'
 import { SUPPORTED_LANGUAGES, TRANSLATION_CHAR_LIMIT } from '../services/translation.types'
@@ -27,15 +30,23 @@ function persistLang(code: string): void {
   }
 }
 
-export function useTranslation() {
-  const targetLang = ref<string>(loadPersistedLang())
+export interface BatchSelectionOptions {
+  bookFileId: number
+  targetLang: string
+  languages: TranslationLanguage[]
+}
+
+export function useTranslation(getBatchOptions?: () => BatchSelectionOptions | undefined) {
+  const targetLang = ref(getBatchOptions?.()?.targetLang ?? loadPersistedLang())
+  const supportedLanguages = computed(() => getBatchOptions?.()?.languages ?? SUPPORTED_LANGUAGES)
+  let request: AbortController | undefined
   const loading = ref(false)
   const error = ref<string | null>(null)
   const result = ref<TranslationResult | null>(null)
 
   function setTargetLang(code: string): void {
     targetLang.value = code
-    persistLang(code)
+    if (!getBatchOptions?.()) persistLang(code)
   }
 
   async function translate(text: string, lang: string): Promise<void> {
@@ -57,6 +68,30 @@ export function useTranslation() {
     error.value = null
     result.value = null
 
+    const batch = getBatchOptions?.()
+    if (batch) {
+      const controller = new AbortController()
+      request = controller
+      try {
+        const response = await translateBatch(
+          { bookFileId: batch.bookFileId, targetLang: lang, segments: [{ id: 'selection', text: trimmed }] },
+          controller.signal,
+        )
+        const translatedText = response.segments.find(({ id }) => id === 'selection')?.text
+        if (controller.signal.aborted) return
+        if (translatedText?.trim()) result.value = { translatedText, detectedSourceLang: '', provider: 'AI' }
+        else error.value = i18n.global.t('reader.parallel.errors.translateFailed')
+      } catch (reason) {
+        if (!controller.signal.aborted) error.value = errorMessage(reason, 'reader.parallel.errors.translateFailed')
+      } finally {
+        if (request === controller) {
+          request = undefined
+          loading.value = false
+        }
+      }
+      return
+    }
+
     try {
       const res = await translateWithGoogle(trimmed, lang)
       result.value = res
@@ -73,13 +108,17 @@ export function useTranslation() {
   }
 
   function reset(): void {
+    request?.abort()
+    request = undefined
     loading.value = false
     error.value = null
     result.value = null
   }
 
+  onScopeDispose(reset)
+
   return {
-    supportedLanguages: SUPPORTED_LANGUAGES,
+    supportedLanguages,
     targetLang,
     loading,
     error,

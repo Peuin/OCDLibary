@@ -22,6 +22,7 @@ const settings: PdfReaderSettings = {
   zoomMode: 'fit-page',
   customScale: 1,
   rotation: 0,
+  pageTransition: 'flip',
 }
 
 function destination(pageIndex: number): PdfDestinationObject {

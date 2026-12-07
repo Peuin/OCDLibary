@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import TranslationPanel from './TranslationPanel.vue'
-import { useTranslation } from '../composables/useTranslation'
+import { useTranslation, type BatchSelectionOptions } from '../composables/useTranslation'
 import { copyToClipboard } from '@/lib/clipboard'
 
 const props = defineProps<{
   text: string
+  batch?: BatchSelectionOptions
   position: { x: number; y: number; showBelow: boolean }
 }>()
 
@@ -13,7 +14,7 @@ const emit = defineEmits<{
   close: []
 }>()
 
-const { supportedLanguages, targetLang, loading, error, result, setTargetLang, translate, reset } = useTranslation()
+const { supportedLanguages, targetLang, loading, error, result, setTargetLang, translate, reset } = useTranslation(() => props.batch)
 
 const popoverRef = ref<HTMLElement | null>(null)
 const popoverStyle = ref({ left: '0px', top: '0px' })

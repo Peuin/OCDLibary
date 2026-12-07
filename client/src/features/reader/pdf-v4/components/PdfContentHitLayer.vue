@@ -23,11 +23,6 @@ function rectStyle(rect: Rect) {
 
 <template>
   <div v-if="rects.length > 0" class="pointer-events-none" data-testid="pdf-content-hit-layer">
-    <div
-      v-for="(rect, index) in rects"
-      :key="index"
-      class="absolute rounded-[2px] bg-[var(--reader-search-hit-active)] outline outline-1 outline-[var(--reader-search-hit-active-outline)]"
-      :style="rectStyle(rect)"
-    />
+    <div v-for="(rect, index) in rects" :key="index" class="absolute rounded-[2px] bg-[var(--reader-search-hit)]" :style="rectStyle(rect)" />
   </div>
 </template>

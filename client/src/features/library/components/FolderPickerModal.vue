@@ -26,6 +26,7 @@ const emit = defineEmits<{
 const panel = ref<HTMLElement | null>(null)
 const {
   currentPath,
+  browseRoot,
   loading,
   search,
   error,
@@ -111,6 +112,10 @@ useModal({
             <X :size="18" />
           </button>
         </header>
+
+        <p class="break-words border-b border-border px-3 py-2 text-xs text-muted-foreground">
+          {{ t('library.folderPicker.rootPolicy', { path: browseRoot }) }}
+        </p>
 
         <nav
           class="flex h-9 shrink-0 items-center gap-1 overflow-x-auto border-b border-border bg-muted/25 px-3"

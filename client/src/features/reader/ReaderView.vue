@@ -42,12 +42,16 @@ import ReaderSettingsPanel from './epub/components/ReaderSettingsPanel.vue'
 import SelectionPopup from './epub/components/SelectionPopup.vue'
 import ReaderSearchPanel from './epub/components/ReaderSearchPanel.vue'
 import NoteDialog from './shared/components/NoteDialog.vue'
-import DictionaryPopover from './epub/components/DictionaryPopover.vue'
-import TranslationPopover from './epub/components/TranslationPopover.vue'
-import TranslationSheet from './epub/components/TranslationSheet.vue'
+import SelectionLookup, { type SelectionLookupRequest } from './shared/components/SelectionLookup.vue'
 import KeyboardShortcutsModal from './epub/components/KeyboardShortcutsModal.vue'
 import CbzReaderView from './cbz/CbzReaderView.vue'
 import AudiobookReaderView from './audiobook/AudiobookReaderView.vue'
+import ParallelReaderPane from './parallel/ParallelReaderPane.vue'
+import ParallelReaderMenu from './parallel/ParallelReaderMenu.vue'
+import { useParallelReader } from './parallel/composables/useParallelReader'
+import { relocateAnchorCfi, type CfiResolver } from './parallel/lib/segment-extractor'
+import { driveViewToPosition, relocateFraction, type PositionView } from './parallel/lib/parallel-sync'
+import { bookTranslationDownloadUrl } from './parallel/api/translation.api'
 import type { ReaderState } from './epub/composables/useReaderState'
 import type { FoliateLocationContext, FoliateRenderer } from './epub/composables/useFoliate'
 import type { BookDetail, EpubMediaOverlayPlaylist, EpubReaderSettings } from '@bookorbit/types'
@@ -92,7 +96,6 @@ const containerRef = ref<HTMLElement | null>(null)
 const showSidebar = ref(false)
 const showSettings = ref(false)
 const showSearch = ref(false)
-const epubSearchDocked = useBreakpoints(breakpointsTailwind).greaterOrEqual('md')
 const showTapZones = ref(false)
 const searchInitialQuery = ref('')
 const sectionFractions = ref<number[]>([])
@@ -286,35 +289,28 @@ const chapterEndFraction = computed(() => {
   return fracs[idx + 1] ?? 1
 })
 
-const showDictionary = ref(false)
-const dictionaryWord = ref('')
-const dictionaryPosition = ref({ x: 0, y: 0, showBelow: false })
-
-const showTranslation = ref(false)
-const translationText = ref('')
-const translationPosition = ref({ x: 0, y: 0, showBelow: false })
+const selectionLookup = ref<SelectionLookupRequest | null>(null)
 const isMobile = typeof window !== 'undefined' && ('ontouchstart' in window || navigator.maxTouchPoints > 0)
 
-function handleDefine() {
-  dictionaryWord.value = selection.text.value
-  dictionaryPosition.value = {
-    x: selection.position.value.x,
-    y: selection.position.value.y,
-    showBelow: selection.showBelow.value,
+function openSelectionLookup(action: SelectionLookupRequest['action']) {
+  selectionLookup.value = {
+    action,
+    text: selection.text.value,
+    position: { ...selection.position.value, showBelow: selection.showBelow.value },
   }
   selection.dismiss()
-  showDictionary.value = true
+}
+
+function handleDefine() {
+  openSelectionLookup('define')
 }
 
 function handleTranslate() {
-  translationText.value = selection.text.value
-  translationPosition.value = {
-    x: selection.position.value.x,
-    y: selection.position.value.y,
-    showBelow: selection.showBelow.value,
-  }
-  selection.dismiss()
-  showTranslation.value = true
+  openSelectionLookup('translate')
+}
+
+function closeSelectionLookup() {
+  selectionLookup.value = null
 }
 
 const bookMeta = ref<BookDetail | null>(null)
@@ -450,8 +446,9 @@ function renderedChapterDocs(): Document[] {
   return (contents ?? []).flatMap((content) => (content.doc ? [content.doc] : []))
 }
 
-function onChapterLoadHandler(doc: Document, viewEl: HTMLElement) {
+function onChapterLoadHandler(doc: Document, viewEl: HTMLElement, loadedSectionIndex?: number) {
   currentChapterViewEl = viewEl
+  parallelReader.onPrimaryChapterLoad(doc, loadedSectionIndex)
   // The windowed scrolled mode also loads the neighbouring chapters. The renderer lists
   // the chapter being read first, so a mounted doc that is not first is only a neighbour.
   if (getMediaOverlay()) injectMediaOverlayHighlightCss(doc, getMediaActiveClass())
@@ -879,7 +876,11 @@ function onRelocateHandler(detail: RelocateDetail) {
     }
     if (mediaOverlay.isPlaying.value) mediaOverlay.pause()
   }
-  progress.onRelocate(detail)
+  progress.onRelocate(parallelReader.progressRelocate(detail))
+  parallelReader.onPrimaryRelocate({
+    fraction: relocateFraction(detail),
+    cfi: relocateAnchorCfi(detail, foliateView.value as CfiResolver | null),
+  })
   if (initialOpenCompleted && !mediaOverlay.isActive.value && !isTtsRelocating.value && pendingManualNavigationClearsMediaOverlay) {
     progress.clearMediaOverlayProgress()
     pendingManualNavigationClearsMediaOverlay = false
@@ -979,6 +980,53 @@ const {
   getMediaActiveClass,
 } = useFoliate(() => containerRef.value, onRelocateHandler, onApplyStylesHandler, onMiddleTapHandler, onChapterLoadHandler, canRunManualNavigation)
 
+// SCRUM-123/124: parallel translation lives in ./parallel; the reader only hosts it.
+const translationJobId = integerQueryParam(route.query.translation)
+const translationFileUrl = translationJobId !== null ? bookTranslationDownloadUrl(bookId, fileId, translationJobId) : null
+const isParallelDesktop = useBreakpoints(breakpointsTailwind).greaterOrEqual('lg')
+const parallelReader = useParallelReader({
+  bookFileId: fileId,
+  supported: normalizedFileFormat === 'epub' && translationJobId === null && !isPeekMode.value,
+  isDesktop: isParallelDesktop,
+  goPrimary: (pos) => driveViewToPosition(foliateView.value as PositionView | null, pos),
+  getPrimaryContents: () =>
+    (getRenderer()?.getContents?.() ?? []).flatMap((content) => (content.doc ? [{ doc: content.doc, index: content.index }] : [])),
+})
+const {
+  available: parallelAvailable,
+  enabled: parallelEnabled,
+  layout: parallelLayout,
+  effectiveLayout: parallelEffectiveLayout,
+  targetLang: parallelTargetLang,
+  syncScroll: parallelSyncScroll,
+  activeTab: parallelActiveTab,
+  splitRatio: parallelSplitRatio,
+  showPane: parallelShowPane,
+  showTabs: parallelShowTabs,
+  paneVisible: parallelPaneVisible,
+  languages: parallelLanguages,
+  toggle: toggleParallel,
+  setLayout: setParallelLayout,
+  setTargetLang: setParallelTargetLang,
+  setSyncScroll: setParallelSyncScroll,
+  setActiveTab: setParallelActiveTab,
+  setSplitRatio: setParallelSplitRatio,
+  registerPane: registerParallelPane,
+  onSecondaryRelocate: onParallelPaneRelocate,
+} = parallelReader
+const parallelPaneLayout = computed(() => (parallelEffectiveLayout.value === 'split' ? 'split' : 'tabs'))
+const primaryPaneStyle = computed(() =>
+  parallelShowPane.value && parallelEffectiveLayout.value === 'split' ? { right: `${(1 - parallelSplitRatio.value) * 100}%` } : undefined,
+)
+const parallelPaneBackground = computed(() => (shouldApplyStyles.value ? activeMode.value.bg : '#ffffff'))
+// The pane renders with the same settings as the original; these keys tell it when to follow.
+const parallelStyleRevision = ref(0)
+const parallelPaneStyleKey = computed(() =>
+  [JSON.stringify(state.value), shouldApplyStyles.value, prefersReducedMotion.value, parallelStyleRevision.value].join('|'),
+)
+const parallelPaneReopenKey = computed(() => `${state.value.flow}|${state.value.fixedLayoutSpread}`)
+const currentFileSizeBytes = computed(() => bookMeta.value?.files?.find((file) => file.id === fileId)?.sizeBytes ?? null)
+
 const { handleHighlight, handleOpenNoteDialog, handleSaveNote } = useReaderAnnotationActions({
   bookId,
   fileId,
@@ -1020,6 +1068,7 @@ onMounted(async () => {
     ...(isTtsAvailable ? [loadUserPreferences().catch(() => {})] : []),
   ])
 
+  void parallelReader.init()
   await customFonts.fetchAllFonts()
   await refreshFontFaces()
 
@@ -1053,8 +1102,10 @@ onMounted(async () => {
     mediaOverlayFragment: savedNarration?.fragment,
     mediaOverlaySectionIndex: savedNarration?.section,
     preferMediaOverlay: savedNarration != null,
+    fileUrl: translationFileUrl,
   })
   initialOpenCompleted = true
+  if (translationFileUrl) toast.info(t('reader.bookTranslations.readingTranslation'), { duration: 2500 })
   setChapters(getChapters())
   sectionFractions.value = getSectionFractions()
   await bookmarks.load(bookId)
@@ -1135,6 +1186,7 @@ async function reopenEpubAtCurrentLocation(atCfi: string | null = null) {
   const fallbackFraction = fraction.value > 0 ? fraction.value : progress.percentage.value > 0 ? progress.percentage.value / 100 : undefined
   await open(bookId, fileId, fileFormat, atCfi, fallbackFraction, {
     fixedLayoutSpread: state.value.fixedLayoutSpread,
+    fileUrl: translationFileUrl,
   })
   setChapters(getChapters())
   sectionFractions.value = getSectionFractions()
@@ -1192,8 +1244,7 @@ watch(
   (locked) => {
     if (!locked) return
     selection.dismiss()
-    showDictionary.value = false
-    showTranslation.value = false
+    closeSelectionLookup()
   },
 )
 
@@ -1210,6 +1261,7 @@ watch(
 async function refreshFontFaces() {
   await customFonts.ensureCssFamilyLoaded(state.value.fontFamily)
   setFontFaceCSS(customFonts.generateFontFaceCSS())
+  parallelStyleRevision.value++
   const renderer = getRenderer()
   if (renderer && shouldApplyStyles.value) applyToRenderer(renderer, isFixedLayout.value ? { flow: 'paginated' } : undefined)
 }
@@ -1402,7 +1454,7 @@ onUnmounted(() => {
       <AudiobookReaderView v-else-if="isAudioFormat" :bookId="bookId" :fileId="fileId" :peek-mode="isPeekMode" />
       <div
         v-else
-        class="fixed inset-0 overflow-hidden"
+        class="fixed inset-0 overflow-hidden [--epub-search-width:min(20rem,45vw)]"
         :style="
           shouldApplyStyles ? { background: activeMode.bg, colorScheme: isDark ? 'dark' : 'light' } : { background: '#ffffff', colorScheme: 'light' }
         "
@@ -1433,6 +1485,27 @@ onUnmounted(() => {
           @togglePin="togglePinned"
           @toggleTapZones="showTapZones = !showTapZones"
         >
+          <template v-if="parallelAvailable" #extraActions>
+            <ParallelReaderMenu
+              :book-id="bookId"
+              :file-id="fileId"
+              :enabled="parallelEnabled"
+              :layout="parallelLayout"
+              :is-desktop="isParallelDesktop"
+              :target-lang="parallelTargetLang"
+              :sync-scroll="parallelSyncScroll"
+              :languages="parallelLanguages"
+              :show-tabs="parallelShowTabs"
+              :active-tab="parallelActiveTab"
+              :page-count="bookMeta?.pageCount ?? null"
+              :size-bytes="currentFileSizeBytes"
+              @toggle="toggleParallel"
+              @update:layout="setParallelLayout"
+              @update:target-lang="setParallelTargetLang"
+              @update:sync-scroll="setParallelSyncScroll"
+              @update:active-tab="setParallelActiveTab"
+            />
+          </template>
           <template #settingsPanel>
             <ReaderSettingsPanel
               :state="state"
@@ -1451,7 +1524,18 @@ onUnmounted(() => {
           </div>
         </Transition>
 
-        <div class="absolute inset-0">
+        <ReaderSearchPanel
+          v-if="showSearch"
+          :results="searchResults"
+          :isSearching="isSearching"
+          :initialQuery="searchInitialQuery"
+          :navigationLocked="isNavigationLocked"
+          @search="onSearchQuery"
+          @clear="onSearchClear"
+          @navigate="navigateSearch"
+          @close="closeSearch"
+        />
+        <div class="absolute inset-y-0 right-0" :class="showSearch ? 'left-[var(--epub-search-width)]' : 'left-0'">
           <div v-if="loading" class="absolute inset-0 flex items-center justify-center z-10 bg-background">
             <div class="flex flex-col items-center gap-3">
               <div class="w-8 h-8 rounded-full border-2 border-primary border-t-transparent animate-spin" />
@@ -1470,7 +1554,25 @@ onUnmounted(() => {
             </div>
           </div>
 
-          <div ref="containerRef" class="absolute bottom-0 right-0 top-0" :class="showSearch && epubSearchDocked ? 'left-80' : 'left-0'" />
+          <div ref="containerRef" class="absolute inset-0" :style="primaryPaneStyle" />
+          <ParallelReaderPane
+            v-if="parallelShowPane && !loading"
+            :book-id="bookId"
+            :file-id="fileId"
+            :initial-cfi="cfi"
+            :target-lang="parallelTargetLang"
+            :layout="parallelPaneLayout"
+            :split-ratio="parallelSplitRatio"
+            :visible="parallelPaneVisible"
+            :background="parallelPaneBackground"
+            :apply-styles="onApplyStylesHandler"
+            :style-key="parallelPaneStyleKey"
+            :reopen-key="parallelPaneReopenKey"
+            :fixed-layout-spread="state.fixedLayoutSpread"
+            @relocate="onParallelPaneRelocate"
+            @ready="registerParallelPane"
+            @update:split-ratio="setParallelSplitRatio"
+          />
           <div
             v-if="isNavigationLocked"
             class="absolute inset-0 z-[40] touch-none"
@@ -1762,19 +1864,6 @@ onUnmounted(() => {
           @toggleExpand="toggleExpand"
         />
 
-        <ReaderSearchPanel
-          v-if="showSearch"
-          :results="searchResults"
-          :isSearching="isSearching"
-          :initialQuery="searchInitialQuery"
-          :navigationLocked="isNavigationLocked"
-          :layout="epubSearchDocked ? 'dock' : 'sheet'"
-          @search="onSearchQuery"
-          @clear="onSearchClear"
-          @navigate="navigateSearch($event)"
-          @close="closeSearch"
-        />
-
         <NoteDialog
           v-if="selection.showNoteDialog.value"
           :selectedText="selection.text.value"
@@ -1817,22 +1906,7 @@ onUnmounted(() => {
           </Transition>
         </Teleport>
 
-        <DictionaryPopover
-          v-if="showDictionary"
-          :word="dictionaryWord"
-          :position="dictionaryPosition"
-          :lang="bookLanguage"
-          @close="showDictionary = false"
-        />
-
-        <TranslationPopover
-          v-if="showTranslation && !isMobile"
-          :text="translationText"
-          :position="translationPosition"
-          @close="showTranslation = false"
-        />
-
-        <TranslationSheet v-if="showTranslation && isMobile" :text="translationText" @close="showTranslation = false" />
+        <SelectionLookup :request="selectionLookup" :language="bookLanguage" @close="closeSelectionLookup" />
 
         <KeyboardShortcutsModal v-if="showHelpModal" @close="showHelpModal = false" />
       </div>

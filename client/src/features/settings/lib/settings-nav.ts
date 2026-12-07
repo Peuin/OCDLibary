@@ -15,6 +15,7 @@ import {
   Highlighter,
   Image,
   KeyRound,
+  Languages,
   LayoutGrid,
   Library,
   LibraryBig,
@@ -514,6 +515,15 @@ export const SETTINGS_NAV: readonly SettingsNavGroup[] = [
         icon: Speech,
         keywords: 'tts text to speech provider voice engine openai kokoro',
         isVisible: anyPermission('manage_app_settings'),
+      },
+      {
+        id: 'admin-translation',
+        routeName: 'settings-admin-translation',
+        labelKey: 'settings.admin.tabs.translation',
+        descriptionKey: 'settings.nav.descriptions.translation',
+        icon: Languages,
+        keywords: 'ai translation translate provider openai gemini deepseek ollama api key bilingual parallel',
+        isVisible: anyPermission(Permission.ManageAppSettings),
       },
       {
         id: 'book-dock',

@@ -177,7 +177,7 @@ export const EPUB_READER_DEFAULTS: EpubReaderSettings = {
 
 export const PDF_READER_DEFAULTS: PdfReaderSettings = {
   scrollMode: "page",
-  spread: "none",
+  spread: "auto",
   zoomMode: "fit-page",
   customScale: 1.0,
   rotation: 0,

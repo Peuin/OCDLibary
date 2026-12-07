@@ -5,6 +5,7 @@ import {
   BadRequestException,
   Controller,
   Delete,
+  ForbiddenException,
   Get,
   Headers,
   HttpCode,
@@ -211,7 +212,7 @@ export class UserController {
   })
   createSharedUser(@Body() dto: CreateSharedUserDto, @CurrentUser() requestingUser: RequestUser) {
     if (!requestingUser.isSuperuser) {
-      throw new BadRequestException('Only superusers can create shared accounts');
+      throw new ForbiddenException('Only superusers can create shared accounts');
     }
     return this.userService.createSharedUser(dto);
   }

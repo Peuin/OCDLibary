@@ -6,7 +6,7 @@ vi.mock('fs/promises', () => ({
 }));
 
 import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
-import { readdir, lstat, mkdir } from 'fs/promises';
+import { readdir, lstat, mkdir, realpath } from 'fs/promises';
 
 import { PathService } from './path.service';
 
@@ -36,6 +36,7 @@ describe('PathService', () => {
 
   beforeEach(() => {
     vi.resetAllMocks();
+    vi.mocked(realpath).mockImplementation(async (path) => String(path));
     pathPolicy.getBrowseRoot.mockReturnValue('/tmp/books');
     pathPolicy.resolveBrowsePath.mockImplementation((path?: string) => Promise.resolve(path || '/tmp/books'));
     pathPolicy.assertWithinBrowseRoot.mockImplementation((path: string) => Promise.resolve(path));
@@ -51,6 +52,16 @@ describe('PathService', () => {
     await expect(service.listDirectories('/sys/class')).resolves.toEqual([]);
 
     expect(readdirMock).not.toHaveBeenCalled();
+  });
+
+  it('blocks protected system paths reached through an intermediate directory alias', async () => {
+    lstatMock.mockResolvedValue(dirStat());
+    vi.mocked(realpath).mockResolvedValue('/etc/ssh');
+
+    await expect(service.listDirectories('/tmp/books/alias/ssh')).resolves.toEqual([]);
+    await expect(service.createDirectory('/tmp/books/alias/ssh', 'new')).rejects.toBeInstanceOf(ForbiddenException);
+    expect(readdirMock).not.toHaveBeenCalled();
+    expect(mkdirMock).not.toHaveBeenCalled();
   });
 
   it('uses the configured browse root when listing without a path', async () => {

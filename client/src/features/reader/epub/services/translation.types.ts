@@ -3,7 +3,7 @@ export const TRANSLATION_CHAR_LIMIT = 500
 export interface TranslationResult {
   translatedText: string
   detectedSourceLang: string
-  provider: 'Google' | 'Azure'
+  provider: 'Google' | 'Azure' | 'AI'
 }
 
 export interface SupportedLanguage {

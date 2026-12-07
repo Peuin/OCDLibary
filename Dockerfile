@@ -22,7 +22,8 @@ COPY client/ ./client/
 # re-install is both redundant and wrong: it resolves against a partial
 # workspace. In the server stage it is fatal, because client/ is absent and the
 # @embedpdf patches then look unused.
-RUN pnpm --config.verify-deps-before-run=false --filter client run build-only
+RUN pnpm --config.verify-deps-before-run=false --filter @bookorbit/types run build && \
+    pnpm --config.verify-deps-before-run=false --filter client run build-only
 
 # Stage 2: Build server + create deploy bundle
 FROM base AS server-builder
@@ -31,6 +32,7 @@ WORKDIR /app
 COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
 COPY patches/ ./patches/
 COPY packages/types/package.json ./packages/types/
+COPY packages/plugin-api/package.json ./packages/plugin-api/
 COPY server/package.json ./server/
 RUN --mount=type=cache,id=pnpm,target=/root/.local/share/pnpm/store \
     pnpm install --filter server... --frozen-lockfile

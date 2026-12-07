@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Rect } from '@embedpdf/models'
-import { mergeLineRects } from '../utils/searchRects'
+import { mergeLineRects } from '../../shared/lib/search-rects'
 
 function rect(x: number, y: number, width: number, height = 12): Rect {
   return { origin: { x, y }, size: { width, height } }

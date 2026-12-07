@@ -1,5 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { effectScope } from 'vue'
+import { translateBatch } from '../../../parallel/api/translation.api'
+import type { BatchSelectionOptions } from '../useTranslation'
 import type { TranslationResult } from '../../services/translation.types'
+
+vi.mock('../../../parallel/api/translation.api', () => ({ translateBatch: vi.fn() }))
 
 vi.mock('../../services/google-translate', () => ({
   translateWithGoogle: vi.fn<(text: string, targetLang: string) => Promise<TranslationResult>>(),
@@ -32,9 +37,11 @@ const mockAzure = vi.mocked(translateWithAzure)
 const GOOGLE_SUCCESS: TranslationResult = { translatedText: 'Bonjour', detectedSourceLang: 'en', provider: 'Google' }
 const AZURE_SUCCESS: TranslationResult = { translatedText: 'Salut', detectedSourceLang: 'en', provider: 'Azure' }
 
-async function loadComposable() {
+let scope: ReturnType<typeof effectScope>
+
+async function loadComposable(options?: BatchSelectionOptions) {
   const mod = await import('../useTranslation')
-  return mod.useTranslation()
+  return scope.run(() => mod.useTranslation(() => options))!
 }
 
 function makeLocalStorageMock(getItemImpl: (() => string | null) | (string | null) = null, setItemImpl?: () => void): Storage {
@@ -52,15 +59,35 @@ function makeLocalStorageMock(getItemImpl: (() => string | null) | (string | nul
 
 describe('useTranslation', () => {
   beforeEach(() => {
+    scope = effectScope()
+    vi.mocked(translateBatch).mockReset()
     vi.stubGlobal('localStorage', makeLocalStorageMock())
     mockGoogle.mockReset()
     mockAzure.mockReset()
   })
 
   afterEach(() => {
+    scope.stop()
     vi.restoreAllMocks()
     vi.unstubAllGlobals()
     vi.resetModules()
+  })
+
+  it('sends PDF selections through the EPUB batch endpoint without using Google or Azure', async () => {
+    const languages = [{ code: 'vi', name: 'Vietnamese' }]
+    vi.mocked(translateBatch).mockResolvedValue({ segments: [{ id: 'selection', text: 'Xin chào', cached: false }] })
+    const translation = await loadComposable({ bookFileId: 17, targetLang: 'vi', languages })
+    expect(translation.supportedLanguages.value).toEqual(languages)
+
+    await translation.translate(' Hello ', translation.targetLang.value)
+
+    expect(translateBatch).toHaveBeenCalledWith(
+      { bookFileId: 17, targetLang: 'vi', segments: [{ id: 'selection', text: 'Hello' }] },
+      expect.any(AbortSignal),
+    )
+    expect(translation.result.value?.translatedText).toBe('Xin chào')
+    expect(mockGoogle).not.toHaveBeenCalled()
+    expect(mockAzure).not.toHaveBeenCalled()
   })
 
   // -------------------------------------------------------------------------
@@ -76,7 +103,7 @@ describe('useTranslation', () => {
 
   it('exposes supportedLanguages matching the types constant', async () => {
     const { supportedLanguages } = await loadComposable()
-    expect(supportedLanguages).toStrictEqual(SUPPORTED_LANGUAGES)
+    expect(supportedLanguages.value).toStrictEqual(SUPPORTED_LANGUAGES)
   })
 
   // -------------------------------------------------------------------------

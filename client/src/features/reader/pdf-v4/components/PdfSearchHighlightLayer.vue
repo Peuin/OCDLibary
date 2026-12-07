@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { useDocumentState } from '@embedpdf/core/vue'
 import { useSearch } from '@embedpdf/plugin-search/vue'
 import type { Rect } from '@embedpdf/models'
-import { mergeLineRects } from '../utils/searchRects'
+import { mergeLineRects } from '../../shared/lib/search-rects'
 
 const props = defineProps<{
   documentId: string
@@ -66,10 +66,5 @@ function highlightStyle(highlight: HighlightBox) {
   background: var(--reader-search-hit);
   opacity: 1;
   transition: opacity 0.3s ease-in-out;
-}
-
-.pdf-search-hit-active {
-  background: var(--reader-search-hit-active);
-  outline: 1px solid var(--reader-search-hit-active-outline);
 }
 </style>

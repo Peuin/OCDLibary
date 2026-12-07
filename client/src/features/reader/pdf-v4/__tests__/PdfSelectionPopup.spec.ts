@@ -21,6 +21,11 @@ describe('PdfSelectionPopup', () => {
       },
     })
 
+    await wrapper.get('button[aria-label="Translate"]').trigger('click')
+    await wrapper.get('button[aria-label="Define"]').trigger('click')
+    expect(wrapper.emitted('translate')).toHaveLength(1)
+    expect(wrapper.emitted('define')).toHaveLength(1)
+
     await wrapper.get('button[aria-label="Highlight"]').trigger('click')
 
     const yellow = wrapper.get('button[aria-label="Highlight color: Yellow"]')

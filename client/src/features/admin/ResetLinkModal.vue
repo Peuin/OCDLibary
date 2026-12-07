@@ -7,7 +7,7 @@ import { copyToClipboard } from '@/lib/clipboard'
 
 const { t } = useI18n()
 
-const props = defineProps<{ resetUrl: string }>()
+const props = defineProps<{ resetUrl: string; sharedLogin?: boolean }>()
 const emit = defineEmits<{ close: [] }>()
 
 const copied = ref(false)
@@ -54,19 +54,23 @@ function handleCopy() {
   <div class="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 px-4" @click.self="handleClose">
     <div class="w-full max-w-md rounded-lg border border-border bg-card p-6 shadow-xl">
       <div class="flex items-start justify-between mb-4">
-        <h2 class="text-base font-semibold text-foreground">{{ t('adminFeature.resetLink.title') }}</h2>
+        <h2 class="text-base font-semibold text-foreground">
+          {{ t(sharedLogin ? 'adminFeature.resetLink.sharedTitle' : 'adminFeature.resetLink.title') }}
+        </h2>
         <Button variant="ghost" size="icon-sm" @click="handleClose">
           <X :size="16" />
         </Button>
       </div>
 
-      <p class="text-sm text-muted-foreground mb-3">{{ t('adminFeature.resetLink.description') }}</p>
+      <p class="text-sm text-muted-foreground mb-3">
+        {{ t(sharedLogin ? 'adminFeature.resetLink.sharedDescription' : 'adminFeature.resetLink.description') }}
+      </p>
 
       <div class="flex gap-2">
         <input
           :value="resetUrl"
           readonly
-          class="flex-1 rounded-md border border-input bg-background px-3 py-2 text-xs text-foreground focus:outline-none overflow-x-auto"
+          class="min-w-0 flex-1 rounded-md border border-input bg-background px-3 py-2 text-xs text-foreground focus:outline-none overflow-x-auto"
         />
         <Button size="sm" @click="handleCopy" class="whitespace-nowrap">
           {{ copied ? t('adminFeature.resetLink.copied') : copyFailed ? t('adminFeature.resetLink.copyFailed') : t('adminFeature.resetLink.copy') }}

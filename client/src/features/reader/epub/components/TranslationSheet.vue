@@ -2,18 +2,19 @@
 import { onMounted } from 'vue'
 import { Sheet, SheetContent } from '@/components/ui/sheet'
 import TranslationPanel from './TranslationPanel.vue'
-import { useTranslation } from '../composables/useTranslation'
+import { useTranslation, type BatchSelectionOptions } from '../composables/useTranslation'
 import { copyToClipboard } from '@/lib/clipboard'
 
 const props = defineProps<{
   text: string
+  batch?: BatchSelectionOptions
 }>()
 
 const emit = defineEmits<{
   close: []
 }>()
 
-const { supportedLanguages, targetLang, loading, error, result, setTargetLang, translate, reset } = useTranslation()
+const { supportedLanguages, targetLang, loading, error, result, setTargetLang, translate, reset } = useTranslation(() => props.batch)
 
 async function runTranslation() {
   reset()

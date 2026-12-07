@@ -77,16 +77,16 @@ function requestRemove(user: UserRow) {
 </script>
 
 <template>
-  <div class="hidden overflow-x-auto rounded-lg border border-border bg-card shadow-xs md:block">
+  <div class="hidden overflow-x-auto rounded-lg border border-border bg-card shadow-xs lg:block">
     <table class="w-full min-w-[62rem] table-fixed text-sm">
       <colgroup>
-        <col class="w-[22%]" />
+        <col class="w-[19%]" />
         <col class="w-[17%]" />
+        <col class="w-[16%]" />
         <col class="w-[11%]" />
-        <col class="w-[9%]" />
-        <col class="w-[14%]" />
-        <col class="w-[17%]" />
-        <col class="w-[10%]" />
+        <col class="w-[13%]" />
+        <col class="w-[12%]" />
+        <col class="w-[12%]" />
       </colgroup>
       <thead class="bg-foreground/3">
         <tr>
@@ -135,7 +135,7 @@ function requestRemove(user: UserRow) {
           </td>
           <td class="px-3 py-2"><AccessTierBadge :user="user" /></td>
           <td class="px-3 py-2">
-            <span class="inline-flex items-center gap-1.5 text-muted-foreground">
+            <span class="flex min-w-0 items-center gap-1.5 text-muted-foreground">
               <Library :size="13" class="shrink-0 opacity-70" aria-hidden="true" />
               <span class="truncate">{{ libraryLabel(user) }}</span>
             </span>
@@ -151,13 +151,7 @@ function requestRemove(user: UserRow) {
           <td class="px-3 py-2"><UserStatusCell :user="user" /></td>
           <td class="px-3 py-2">
             <div v-if="canManage(user)" class="flex items-center justify-end gap-1">
-              <Button
-                variant="ghost"
-                size="sm"
-                type="button"
-                class="opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100"
-                @click="requestEdit(user)"
-              >
+              <Button variant="ghost" size="sm" type="button" @click="requestEdit(user)">
                 <Pencil :size="14" aria-hidden="true" />
                 {{ t('common.edit') }}
               </Button>
@@ -173,7 +167,7 @@ function requestRemove(user: UserRow) {
                     {{ t('adminFeature.usersPage.unlockAccount') }}
                   </DropdownMenuItem>
                   <DropdownMenuItem v-if="isResettable(user)" @click="requestResetPassword(user)">
-                    {{ t('adminFeature.usersPage.resetPassword') }}
+                    {{ t(user.provisioningMethod === 'shared' ? 'adminFeature.usersPage.createLoginLink' : 'adminFeature.usersPage.resetPassword') }}
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem class="text-destructive focus:text-destructive" @click="requestRemove(user)">

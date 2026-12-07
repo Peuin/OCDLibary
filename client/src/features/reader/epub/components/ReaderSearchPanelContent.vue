@@ -143,7 +143,7 @@ function handleClose() {
             @click="handleNavigate(item.result.cfi)"
           >
             <span class="line-clamp-3 min-w-0 break-words leading-relaxed">
-              {{ item.result.excerpt.pre }}<mark class="rounded bg-yellow-300 px-0.5 text-yellow-900">{{ item.result.excerpt.match }}</mark
+              {{ item.result.excerpt.pre }}<mark class="rounded-sm bg-[var(--reader-search-hit)] text-inherit">{{ item.result.excerpt.match }}</mark
               >{{ item.result.excerpt.post }}
             </span>
             <span v-if="item.result.sectionTitle" class="mt-1 block truncate text-[11px] text-muted-foreground">

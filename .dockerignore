@@ -11,6 +11,8 @@ packages/*/node_modules
 
 client/dist
 server/dist
+packages/types/dist
+scratch.js
 coverage
 local
 data

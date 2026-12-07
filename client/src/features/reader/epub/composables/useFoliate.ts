@@ -10,6 +10,7 @@ import type { EpubBookInfo, EpubReaderSettings } from '@bookorbit/types'
 export interface RelocateDetail {
   reason?: string
   cfi?: string | null
+  range?: Range | null
   fraction?: number
   index?: number
   source?: string | null
@@ -31,7 +32,7 @@ export interface FoliateRenderer {
   setStyles?: (css: string) => void
   setAttribute: (name: string, value: string) => void
   removeAttribute: (name: string) => void
-  getContents?: () => { index: number; overlayer?: { redraw?: () => void } }[]
+  getContents?: () => { index: number; doc?: Document; overlayer?: { redraw?: () => void } }[]
 }
 
 export interface FoliateLocationContext {
@@ -41,6 +42,8 @@ export interface FoliateLocationContext {
 
 export interface EpubOpenOptions {
   fixedLayoutSpread?: EpubReaderSettings['fixedLayoutSpread']
+  /** Opens a whole EPUB from this URL instead of streaming the library file, e.g. a translated copy. */
+  fileUrl?: string | null
 }
 
 type FoliateFetchFile = ((input: RequestInfo | URL, init?: RequestInit) => Promise<Response>) & {
@@ -100,7 +103,7 @@ export function useFoliate(
   onRelocate?: (detail: RelocateDetail) => void,
   onApplyStyles?: (renderer: FoliateRenderer) => void,
   onMiddleTap?: () => void,
-  onChapterLoad?: (doc: Document, viewEl: HTMLElement) => void,
+  onChapterLoad?: (doc: Document, viewEl: HTMLElement, sectionIndex?: number) => void,
   canNavigate?: () => boolean,
 ) {
   const loading = ref(false)
@@ -230,7 +233,7 @@ export function useFoliate(
         }, 0)
         if (detail?.doc) {
           input.attachIframeClicks(detail.doc)
-          onChapterLoad?.(detail.doc as Document, view as HTMLElement)
+          onChapterLoad?.(detail.doc as Document, view as HTMLElement, typeof detail.index === 'number' ? detail.index : undefined)
         }
       })
 
@@ -321,7 +324,12 @@ export function useFoliate(
 
       let shouldRestoreByFraction = false
 
-      if (format === 'epub') {
+      if (format === 'epub' && options.fileUrl) {
+        const res = await api(options.fileUrl)
+        if (!res.ok) throw new Error(`Failed to fetch book file: ${res.status}`)
+        const blob = await res.blob()
+        await view.open(new File([blob], `book-file-${fileId}.epub`, { type: 'application/epub+zip' }))
+      } else if (format === 'epub') {
         const infoRes = await api(`/api/v1/epub/${bookId}/info?fileId=${fileId}`)
         if (!infoRes.ok) throw new Error(`Failed to fetch EPUB info: ${infoRes.status}`)
         const bookInfo = await infoRes.json()

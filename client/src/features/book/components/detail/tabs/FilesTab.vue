@@ -16,6 +16,7 @@ import FileListCard from '../files/FileListCard.vue'
 import FileDetailCard from '../files/FileDetailCard.vue'
 import WriteBackCard from '../files/WriteBackCard.vue'
 import AddBookFileModal from './AddBookFileModal.vue'
+import BookTranslationsPanel from '@/features/reader/BookTranslationsPanel.vue'
 
 const props = defineProps<{ book: BookDetail }>()
 const emit = defineEmits<{ refetch: [] }>()
@@ -314,6 +315,15 @@ async function confirmDelete() {
             @rename="openRenameModal"
             @remove="openDeleteModal"
             @copy-path="copyPath"
+          />
+
+          <BookTranslationsPanel
+            v-if="selectedFile.formatKey === 'epub'"
+            :key="selectedFile.id"
+            :book-id="book.id"
+            :file-id="selectedFile.id"
+            :page-count="book.pageCount"
+            :size-bytes="selectedFile.sizeBytes"
           />
 
           <WriteBackCard :book="book" :can-edit="canEdit" @edit-metadata="goToMetadata" />

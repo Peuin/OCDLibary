@@ -723,7 +723,14 @@ export class View extends HTMLElement {
           return
         }
         const range = doc ? anchor(doc) : anchor
-        overlayer.add(value, range, this.drawSearchAnnotation ?? Overlayer.outline)
+        overlayer.add(
+          value,
+          range,
+          this.drawSearchAnnotation ?? Overlayer.highlight,
+          this.drawSearchAnnotation
+            ? undefined
+            : { color: 'var(--reader-search-hit, color-mix(in oklch, currentColor 22%, transparent))', opacity: '1', radius: 2 },
+        )
       }
       return
     }

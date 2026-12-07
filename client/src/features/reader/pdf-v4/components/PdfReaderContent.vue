@@ -1,7 +1,11 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
+import { breakpointsTailwind, useBreakpoints } from '@vueuse/core'
+import ParallelReaderMenu from '../../parallel/ParallelReaderMenu.vue'
+import { useParallelReader } from '../../parallel/composables/useParallelReader'
+import PdfParallelPane from './PdfParallelPane.vue'
 import { useI18n } from 'vue-i18n'
-import { AlertTriangle, ExternalLink, LoaderCircle } from '@lucide/vue'
+import { AlertTriangle, Columns2, ExternalLink, LoaderCircle } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import type { DocumentState } from '@embedpdf/core'
 import { PdfErrorCode } from '@embedpdf/models'
@@ -26,7 +30,7 @@ import PdfReaderSettingsPanel from './PdfReaderSettingsPanel.vue'
 import PdfReaderSidebar from './PdfReaderSidebar.vue'
 import { flattenPdfBookmarks, fromRotation, safeExternalPdfUrl, type FlatPdfBookmark } from '../pdf-viewer-utils'
 import { usePdfBookmarks } from '../composables/usePdfBookmarks'
-import { usePdfChromeState } from '../composables/usePdfChromeState'
+import { clampPdfPage, usePdfChromeState } from '../composables/usePdfChromeState'
 import { handlePdfLetterShortcut, type PdfLetterShortcutHandlers } from '../lib/pdf-keyboard-shortcuts'
 import { usePdfHighlights } from '../composables/usePdfHighlights'
 import { usePdfInteractionMode } from '../composables/usePdfInteractionMode'
@@ -34,6 +38,7 @@ import { usePdfPagination } from '../composables/usePdfPagination'
 import { usePdfResponsiveSpread } from '../composables/usePdfResponsiveSpread'
 import { usePdfSidebarLayout, type PdfSidebarTab } from '../composables/usePdfSidebarLayout'
 import NoteDialog from '../../shared/components/NoteDialog.vue'
+import SelectionLookup, { type SelectionLookupRequest } from '../../shared/components/SelectionLookup.vue'
 import PdfSelectionPopup from './PdfSelectionPopup.vue'
 import { usePdfContentHit } from '../composables/usePdfContentHit'
 import type { PdfContentHitRange } from '../lib/content-hit'
@@ -48,9 +53,25 @@ const props = defineProps<{
   peekMode?: boolean
   /** Shown in the header when the PDF has no outline entry for the current page. */
   bookTitle?: string
+  bookLanguage?: string
 }>()
 
 const { t } = useI18n()
+const isParallelDesktop = useBreakpoints(breakpointsTailwind).greaterOrEqual('lg')
+const parallel = useParallelReader({
+  bookFileId: props.fileId,
+  supported: () => !props.peekMode,
+  isDesktop: isParallelDesktop,
+  allowInterleaved: false,
+})
+const showTranslationTab = computed(() => parallel.showTabs.value && parallel.activeTab.value === 'translation')
+watch(
+  () => !props.peekMode && parallel.canTranslate.value,
+  (canStart) => {
+    if (canStart && !parallel.status.value) void parallel.init()
+  },
+  { immediate: true },
+)
 
 const emit = defineEmits<{
   back: []
@@ -80,9 +101,13 @@ const settingsOpen = ref(false)
 const pendingExternalUrl = ref<URL | null>(null)
 const restoredInitialPage = ref(false)
 const viewerSurface = ref<HTMLElement | null>(null)
+const selectionLookup = ref<SelectionLookupRequest | null>(null)
 const selectionPopup = ref<{ getElement: () => HTMLElement | null } | null>(null)
 const currentScrollMode = ref<PdfReaderSettings['scrollMode']>(props.settings.scrollMode)
 const currentSpreadPreference = ref<PdfReaderSettings['spread']>(props.settings.spread)
+const hasExplicitFacingPages = computed(
+  () => currentScrollMode.value === 'page' && (currentSpreadPreference.value === 'odd' || currentSpreadPreference.value === 'even'),
+)
 let previewingZoom = false
 const currentZoomMode = computed<PdfReaderSettings['zoomMode']>(() => {
   if (zoomState.value.zoomLevel === ZoomMode.FitPage) return 'fit-page'
@@ -97,7 +122,13 @@ const outline = shallowRef<FlatPdfBookmark[]>([])
 let outlineRequested = false
 // A docked sidebar stays open while reading, so only surfaces that cover the page hold the chrome.
 const hasOpenUi = computed(
-  () => (sidebar.open.value && sidebar.layout.value !== 'dock') || settingsOpen.value || showHelp.value || pendingExternalUrl.value !== null,
+  () =>
+    (sidebar.open.value && sidebar.layout.value !== 'dock') ||
+    settingsOpen.value ||
+    showHelp.value ||
+    selectionLookup.value !== null ||
+    showTranslationTab.value ||
+    pendingExternalUrl.value !== null,
 )
 const {
   headerVisible,
@@ -133,6 +164,7 @@ const chrome = usePdfChromeState({
   outline,
   goToPage: handleGoToPage,
 })
+const translationPage = computed(() => clampPdfPage(scrollState.value.currentPage, scrollState.value.totalPages))
 const pdfBookmarks = usePdfBookmarks({
   fileId: () => props.fileId,
   pageRange: chrome.pageRange,
@@ -172,7 +204,7 @@ const pdfShortcutGroups = computed(() => [
   },
 ])
 
-const { apply: applyResponsiveSpread } = usePdfResponsiveSpread(viewerSurface, currentSpreadPreference, spread)
+const { apply: applyResponsiveSpread } = usePdfResponsiveSpread(viewerSurface, currentSpreadPreference, spread, scroll)
 const highlights = usePdfHighlights({
   bookId: props.bookId,
   fileId: props.fileId,
@@ -326,6 +358,32 @@ function handleLoadMoreHighlights() {
   void highlights.loadMore()
 }
 
+function openSelectionLookup(action: SelectionLookupRequest['action']) {
+  const text = highlights.selectedText.value.trim()
+  const rect = selectionPopup.value?.getElement()?.getBoundingClientRect()
+  if (!text || !rect) return
+
+  const showBelow = highlights.popupShowBelow.value
+  selectionLookup.value = {
+    action,
+    text,
+    position: { x: rect.left + rect.width / 2, y: showBelow ? rect.top : rect.bottom, showBelow },
+  }
+  highlights.dismissPopup()
+}
+
+function handleDefineSelection() {
+  openSelectionLookup('define')
+}
+
+function handleTranslateSelection() {
+  openSelectionLookup('translate')
+}
+
+function closeSelectionLookup() {
+  selectionLookup.value = null
+}
+
 function handleSelectionPopupResize() {
   highlights.repositionPopup()
 }
@@ -342,6 +400,16 @@ function handleSpread(mode: PdfReaderSettings['spread']) {
   emit('settingsChange', { spread: mode })
   if (mode === 'auto') applyResponsiveSpread()
   else spread.value?.setSpreadMode(mode === 'odd' ? SpreadMode.Odd : mode === 'even' ? SpreadMode.Even : SpreadMode.None)
+}
+
+function toggleFacingPages() {
+  if (hasExplicitFacingPages.value) {
+    handleSpread('none')
+    return
+  }
+  handleScrollMode('page')
+  handleSpread('odd')
+  handleZoom('fit-page')
 }
 
 function handleZoom(mode: PdfReaderSettings['zoomMode'], scale?: number) {
@@ -437,6 +505,11 @@ const letterShortcuts: PdfLetterShortcutHandlers = {
 }
 
 function handleKeydown(event: KeyboardEvent) {
+  if (selectionLookup.value) {
+    if (event.key === 'Escape') closeSelectionLookup()
+    return
+  }
+
   const target = event.target as HTMLElement | null
   const editing = target?.matches('input, textarea, select, button, a, [role="button"], [role="menuitem"], [contenteditable="true"]') === true
 
@@ -626,6 +699,37 @@ onUnmounted(() => {
         @update:settings-open="handleSettingsOpen"
         @start-reading="handleStartReading"
       >
+        <template #extraActions>
+          <button
+            type="button"
+            class="viewer-btn"
+            :class="hasExplicitFacingPages ? '!text-primary' : ''"
+            :aria-label="t('reader.pdf.settings.facingPages')"
+            :aria-pressed="hasExplicitFacingPages"
+            :title="t('reader.pdf.settings.facingPages')"
+            @click="toggleFacingPages"
+          >
+            <Columns2 :size="18" />
+          </button>
+          <ParallelReaderMenu
+            v-if="parallel.available.value"
+            :book-id="props.bookId"
+            :file-id="props.fileId"
+            :enabled="parallel.enabled.value"
+            :layout="parallel.layout.value === 'interleaved' ? 'split' : parallel.layout.value"
+            :is-desktop="isParallelDesktop"
+            :target-lang="parallel.targetLang.value"
+            :sync-scroll="true"
+            :languages="parallel.languages.value"
+            :show-tabs="parallel.showTabs.value"
+            :active-tab="parallel.activeTab.value"
+            paged-source
+            @toggle="parallel.toggle"
+            @update:layout="parallel.setLayout"
+            @update:target-lang="parallel.setTargetLang"
+            @update:active-tab="parallel.setActiveTab"
+          />
+        </template>
         <template #settingsPanel>
           <PdfReaderSettingsPanel
             :scroll-mode="currentScrollMode"
@@ -674,86 +778,110 @@ onUnmounted(() => {
       />
     </template>
 
-    <div
-      ref="viewerSurface"
-      class="relative min-w-0 flex-1 overflow-hidden"
-      @wheel="handleViewportWheel"
-      @touchstart="handleTouchStart"
-      @touchend="handleTouchEnd"
-      @touchcancel="handleTouchCancel"
-      @pointerdown="handleSurfacePointerDown"
-      @click="handleSurfaceClick"
-    >
-      <DocumentContent :document-id="props.documentId">
-        <template #default="{ documentState, isLoading, isError, isLoaded }">
-          <div v-if="isLoading" class="absolute inset-0 flex items-center justify-center bg-background">
-            <div class="flex flex-col items-center gap-3 text-muted-foreground" role="status" aria-live="polite">
-              <LoaderCircle :size="28" class="animate-spin text-primary" />
-              <span class="text-sm">{{ t('reader.pdf.loading') }}</span>
-            </div>
-          </div>
-          <PdfPasswordPrompt
-            v-else-if="isError && documentState.errorCode === PdfErrorCode.Password"
-            :document-state="documentState"
-            @back="handleBack"
-          />
-          <div v-else-if="isError" class="absolute inset-0 flex items-center justify-center p-6">
-            <div class="max-w-sm text-center">
-              <AlertTriangle :size="30" class="mx-auto mb-3 text-destructive" />
-              <p class="mb-2 text-sm font-medium text-foreground">{{ t('reader.pdf.openError') }}</p>
-              <p class="text-xs text-muted-foreground">{{ documentState.error || t('reader.pdf.loadFallback') }}</p>
-              <div class="mt-4 flex justify-center gap-2">
-                <button
-                  class="rounded-md border border-border px-3 py-2 text-xs font-semibold text-muted-foreground hover:text-foreground"
-                  @click="handleBack"
-                >
-                  {{ t('reader.header.goBack') }}
-                </button>
-                <button class="rounded-md bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground" @click="handleRetryDocument">
-                  {{ t('reader.retry') }}
-                </button>
+    <div class="relative flex min-h-0 flex-1 overflow-hidden">
+      <div
+        ref="viewerSurface"
+        :inert="showTranslationTab"
+        class="relative min-w-0 flex-1 overflow-hidden"
+        @wheel="handleViewportWheel"
+        @touchstart="handleTouchStart"
+        @touchend="handleTouchEnd"
+        @touchcancel="handleTouchCancel"
+        @pointerdown="handleSurfacePointerDown"
+        @click="handleSurfaceClick"
+      >
+        <DocumentContent :document-id="props.documentId">
+          <template #default="{ documentState, isLoading, isError, isLoaded }">
+            <div v-if="isLoading" class="absolute inset-0 flex items-center justify-center bg-background">
+              <div class="flex flex-col items-center gap-3 text-muted-foreground" role="status" aria-live="polite">
+                <LoaderCircle :size="28" class="animate-spin text-primary" />
+                <span class="text-sm">{{ t('reader.pdf.loading') }}</span>
               </div>
             </div>
-          </div>
-          <div v-else-if="isLoaded && !hasDocumentPages(documentState)" class="absolute inset-0 flex items-center justify-center p-6">
-            <div class="max-w-sm text-center">
-              <AlertTriangle :size="30" class="mx-auto mb-3 text-destructive" />
-              <p class="mb-2 text-sm font-medium text-foreground">{{ t('reader.pdf.noPages') }}</p>
-              <p class="text-xs text-muted-foreground">{{ t('reader.pdf.noPagesHint') }}</p>
-              <div class="mt-4 flex justify-center gap-2">
-                <button
-                  class="rounded-md border border-border px-3 py-2 text-xs font-semibold text-muted-foreground hover:text-foreground"
-                  @click="handleBack"
-                >
-                  {{ t('reader.header.goBack') }}
-                </button>
-                <button class="rounded-md bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground" @click="handleRetryDocument">
-                  {{ t('reader.retry') }}
-                </button>
+            <PdfPasswordPrompt
+              v-else-if="isError && documentState.errorCode === PdfErrorCode.Password"
+              :document-state="documentState"
+              @back="handleBack"
+            />
+            <div v-else-if="isError" class="absolute inset-0 flex items-center justify-center p-6">
+              <div class="max-w-sm text-center">
+                <AlertTriangle :size="30" class="mx-auto mb-3 text-destructive" />
+                <p class="mb-2 text-sm font-medium text-foreground">{{ t('reader.pdf.openError') }}</p>
+                <p class="text-xs text-muted-foreground">{{ documentState.error || t('reader.pdf.loadFallback') }}</p>
+                <div class="mt-4 flex justify-center gap-2">
+                  <button
+                    class="rounded-md border border-border px-3 py-2 text-xs font-semibold text-muted-foreground hover:text-foreground"
+                    @click="handleBack"
+                  >
+                    {{ t('reader.header.goBack') }}
+                  </button>
+                  <button class="rounded-md bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground" @click="handleRetryDocument">
+                    {{ t('reader.retry') }}
+                  </button>
+                </div>
               </div>
             </div>
-          </div>
-          <PdfDocumentViewport
-            v-else-if="isLoaded"
-            :document-id="props.documentId"
-            :content-hit-rects="contentHitState.rects.value"
-            :content-hit-page-index="props.contentHit?.pageIndex ?? null"
-          />
-        </template>
-      </DocumentContent>
-      <PdfSelectionPopup
-        ref="selectionPopup"
-        :visible="highlights.popupVisible.value"
-        :position="highlights.popupPosition.value"
-        :show-below="highlights.popupShowBelow.value"
-        :selected-text="highlights.selectedText.value"
-        :overlapping-annotation-id="highlights.overlappingAnnotationId.value"
-        :disabled="highlights.isSaving.value"
-        @highlight="handleHighlightAction"
-        @note="handleHighlightNote"
-        @delete-annotation="handleDeleteHighlight"
-        @dismiss="handleHighlightDismiss"
-        @resize="handleSelectionPopupResize"
+            <div v-else-if="isLoaded && !hasDocumentPages(documentState)" class="absolute inset-0 flex items-center justify-center p-6">
+              <div class="max-w-sm text-center">
+                <AlertTriangle :size="30" class="mx-auto mb-3 text-destructive" />
+                <p class="mb-2 text-sm font-medium text-foreground">{{ t('reader.pdf.noPages') }}</p>
+                <p class="text-xs text-muted-foreground">{{ t('reader.pdf.noPagesHint') }}</p>
+                <div class="mt-4 flex justify-center gap-2">
+                  <button
+                    class="rounded-md border border-border px-3 py-2 text-xs font-semibold text-muted-foreground hover:text-foreground"
+                    @click="handleBack"
+                  >
+                    {{ t('reader.header.goBack') }}
+                  </button>
+                  <button class="rounded-md bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground" @click="handleRetryDocument">
+                    {{ t('reader.retry') }}
+                  </button>
+                </div>
+              </div>
+            </div>
+            <PdfDocumentViewport
+              v-else-if="isLoaded"
+              :document-id="props.documentId"
+              :content-hit-rects="contentHitState.rects.value"
+              :content-hit-page-index="props.contentHit?.pageIndex ?? null"
+            />
+          </template>
+        </DocumentContent>
+        <PdfSelectionPopup
+          ref="selectionPopup"
+          :visible="highlights.popupVisible.value"
+          :position="highlights.popupPosition.value"
+          :show-below="highlights.popupShowBelow.value"
+          :selected-text="highlights.selectedText.value"
+          :overlapping-annotation-id="highlights.overlappingAnnotationId.value"
+          :disabled="highlights.isSaving.value"
+          :hide-translation="!parallel.available.value"
+          @highlight="handleHighlightAction"
+          @note="handleHighlightNote"
+          @define="handleDefineSelection"
+          @translate="handleTranslateSelection"
+          @delete-annotation="handleDeleteHighlight"
+          @dismiss="handleHighlightDismiss"
+          @resize="handleSelectionPopupResize"
+        />
+        <SelectionLookup
+          :request="selectionLookup"
+          :language="props.bookLanguage ?? 'en'"
+          :batch="{ bookFileId: props.fileId, targetLang: parallel.targetLang.value, languages: parallel.languages.value }"
+          @close="closeSelectionLookup"
+        />
+      </div>
+
+      <PdfParallelPane
+        v-if="parallel.paneVisible.value"
+        :class="showTranslationTab ? 'absolute inset-0 z-10' : ''"
+        :document-id="props.documentId"
+        :book-file-id="props.fileId"
+        :page="translationPage"
+        :target-lang="parallel.targetLang.value"
+        :layout="showTranslationTab ? 'tabs' : 'split'"
+        :split-ratio="parallel.splitRatio.value"
+        @update:split-ratio="parallel.setSplitRatio"
       />
     </div>
 

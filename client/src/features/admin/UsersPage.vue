@@ -2,7 +2,13 @@
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Search, TriangleAlert, UserPlus, X } from '@lucide/vue'
-import { Permission, type DefaultLibraryAccessConfig, type UserListSortField, type UserListState } from '@bookorbit/types'
+import {
+  Permission,
+  type DefaultLibraryAccessConfig,
+  type MagicLinkTokenCreateResponse,
+  type UserListSortField,
+  type UserListState,
+} from '@bookorbit/types'
 
 import { Button } from '@/components/ui/button'
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
@@ -60,6 +66,7 @@ const {
 const drawerOpen = ref(false)
 const editingUser = ref<UserRow | null>(null)
 const resetUrl = ref<string | null>(null)
+const isSharedLoginLink = ref(false)
 const deleteConfirmUser = ref<UserRow | null>(null)
 const superuserConfirm = ref<{ user: UserRow; isSuperuser: boolean } | null>(null)
 const deleting = ref(false)
@@ -76,6 +83,7 @@ const headerSlotAvailable = ref(false)
 const savingDefaultLibraryAccess = ref(false)
 const defaultLibraryAccessError = ref<string | null>(null)
 
+const canCreateUser = computed(() => hasPermission(Permission.ManageUsers) && (passwordLoginEnabled.value || isSuperuser.value))
 const canManageUserDefaults = computed(() => hasPermission(Permission.ManageUsers))
 const canManageAppSettings = computed(() => hasPermission(Permission.ManageAppSettings))
 const showDefaults = computed(() => !initialLoad.value && !error.value && (canManageAppSettings.value || canManageUserDefaults.value))
@@ -152,6 +160,7 @@ function nextPage() {
 }
 
 function openCreate() {
+  if (!canCreateUser.value) return
   editingUser.value = null
   drawerOpen.value = true
 }
@@ -182,14 +191,19 @@ function closeDrawer() {
 
 function clearResetUrl() {
   resetUrl.value = null
+  isSharedLoginLink.value = false
 }
 
 function canManage(user: UserRow): boolean {
-  return isSuperuser.value || !user.isSuperuser
+  return hasPermission(Permission.ManageUsers) && (isSuperuser.value || !user.isSuperuser)
 }
 
 function isPasswordResettable(user: UserRow): boolean {
   return passwordLoginEnabled.value && user.provisioningMethod !== 'oidc' && user.provisioningMethod !== 'shared'
+}
+
+function canIssueAccountLink(user: UserRow): boolean {
+  return canManage(user) && (user.provisioningMethod === 'shared' ? isSuperuser.value && user.active : isPasswordResettable(user))
 }
 
 function isLocked(user: UserRow): boolean {
@@ -227,6 +241,7 @@ async function handleResetPassword(userId: number) {
       return
     }
     const data = await res.json()
+    isSharedLoginLink.value = false
     resetUrl.value = data.resetUrl
     await reload()
   } finally {
@@ -238,8 +253,39 @@ function unlockUser(user: UserRow) {
   void handleUnlock(user.id)
 }
 
-function resetUserPassword(user: UserRow) {
-  void handleResetPassword(user.id)
+async function issueAccountLink(user: UserRow) {
+  if (!canIssueAccountLink(user) || busyUserId.value !== null) return
+  if (user.provisioningMethod !== 'shared') {
+    await handleResetPassword(user.id)
+    return
+  }
+
+  actionError.value = null
+  busyUserId.value = user.id
+  try {
+    const res = await api('/api/v1/auth/magic-links', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        userId: user.id,
+        label: t('adminFeature.usersPage.createLoginLink'),
+        expiresAt: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
+      }),
+    })
+    if (!res.ok) {
+      actionError.value = t('adminFeature.usersPage.errors.createLoginLink')
+      return
+    }
+    const data: MagicLinkTokenCreateResponse = await res.json()
+    const url = new URL('/magic', window.location.origin)
+    url.searchParams.set('token', data.token)
+    isSharedLoginLink.value = true
+    resetUrl.value = url.href
+  } catch {
+    actionError.value = t('adminFeature.usersPage.errors.createLoginLink')
+  } finally {
+    busyUserId.value = null
+  }
 }
 
 function requestDeleteUser(user: UserRow) {
@@ -363,11 +409,13 @@ async function saveDefaultLibraryAccess() {
   <div class="space-y-4">
     <Teleport :to="HEADER_ACTIONS_TARGET" defer :disabled="!headerSlotAvailable">
       <p class="hidden text-sm text-muted-foreground lg:block">{{ pageSubtitle }}</p>
-      <Button size="sm" type="button" @click="openCreate">
+      <Button v-if="canCreateUser" size="sm" type="button" @click="openCreate">
         <UserPlus :size="14" aria-hidden="true" />
         {{ passwordLoginEnabled ? t('adminFeature.usersPage.createUser') : t('adminFeature.userForm.createSharedAccount') }}
       </Button>
     </Teleport>
+
+    <p class="text-sm text-muted-foreground">{{ t('adminFeature.usersPage.creationPolicy') }}</p>
 
     <p v-if="error" role="alert" class="settings-error-state">{{ t('adminFeature.usersPage.errors.load') }}</p>
 
@@ -469,13 +517,13 @@ async function saveDefaultLibraryAccess() {
             :sort-dir="sortDir"
             :can-manage="canManage"
             :is-locked="isLocked"
-            :is-resettable="isPasswordResettable"
+            :is-resettable="canIssueAccountLink"
             :needs-attention="needsAttention"
             :password-login-enabled="passwordLoginEnabled"
             @sort="handleSort"
             @edit="openEdit"
             @unlock="unlockUser"
-            @reset-password="resetUserPassword"
+            @reset-password="issueAccountLink"
             @remove="requestDeleteUser"
           />
           <UserRosterCards
@@ -483,6 +531,8 @@ async function saveDefaultLibraryAccess() {
             :library-total="libraries.length"
             :can-manage="canManage"
             :needs-attention="needsAttention"
+            :can-issue-account-link="canIssueAccountLink"
+            @issue-account-link="issueAccountLink"
             @open="openEdit"
           />
         </div>
@@ -533,7 +583,7 @@ async function saveDefaultLibraryAccess() {
       @request-superuser-change="requestSuperuserChange"
       @delete="handleDrawerDelete"
     />
-    <ResetLinkModal v-if="resetUrl" :reset-url="resetUrl" @close="clearResetUrl" />
+    <ResetLinkModal v-if="resetUrl" :reset-url="resetUrl" :shared-login="isSharedLoginLink" @close="clearResetUrl" />
 
     <ConfirmDialog
       :open="deleteConfirmUser !== null"

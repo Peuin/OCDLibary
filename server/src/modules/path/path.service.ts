@@ -8,7 +8,7 @@ import {
   InternalServerErrorException,
   Logger,
 } from '@nestjs/common';
-import { lstat, mkdir, readdir } from 'fs/promises';
+import { lstat, mkdir, readdir, realpath } from 'fs/promises';
 import { basename, isAbsolute, join, relative, resolve, sep } from 'path';
 
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
@@ -37,7 +37,7 @@ export class PathService {
     }
     try {
       const rootStat = await lstat(resolved);
-      if (rootStat.isSymbolicLink()) return [];
+      if (rootStat.isSymbolicLink() || this.isBlocked(await realpath(resolved))) return [];
 
       const entries = await readdir(resolved, { withFileTypes: true });
       const dirs: DirectoryEntry[] = [];
@@ -45,7 +45,7 @@ export class PathService {
         if (!entry.isDirectory() || entry.isSymbolicLink()) continue;
         if (entry.name.startsWith('.')) continue;
         const full = join(resolved, entry.name);
-        dirs.push({ name: entry.name, path: full });
+        if (!this.isBlocked(full)) dirs.push({ name: entry.name, path: full });
       }
       return dirs.sort((a, b) => a.name.localeCompare(b.name));
     } catch {
@@ -71,6 +71,7 @@ export class PathService {
     try {
       const parentStat = await lstat(parent);
       if (parentStat.isSymbolicLink()) throw new ForbiddenException('Cannot create a folder under a symbolic link');
+      if (this.isBlocked(await realpath(parent))) throw new ForbiddenException('Cannot create a folder in this location');
       if (!parentStat.isDirectory()) throw new BadRequestException('Parent path is not a directory');
 
       const target = join(parent, name);

@@ -28,6 +28,7 @@ function makeState(overrides: Partial<ReaderState> = {}): ReaderState {
     themeName: 'default',
     flow: 'paginated',
     fixedLayoutSpread: 'auto',
+    pageTransition: 'flip',
     ...overrides,
   }
 }

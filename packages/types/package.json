@@ -5,6 +5,7 @@
   "license": "AGPL-3.0-only",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
+  "files": ["dist"],
   "devDependencies": {
     "typescript": "^6.0.3"
   },

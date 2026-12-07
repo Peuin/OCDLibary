@@ -161,6 +161,8 @@ function getFooterModeTooltip(mode: 0 | 1 | 2): string {
         <TooltipContent>{{ ttsTooltip }}</TooltipContent>
       </Tooltip>
 
+      <slot name="extraActions" />
+
       <Tooltip>
         <TooltipTrigger as-child>
           <button class="viewer-btn" :aria-label="t('common.search')" @click="emit('toggleSearch')">

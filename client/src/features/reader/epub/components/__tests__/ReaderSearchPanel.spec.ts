@@ -13,7 +13,6 @@ const globalStubs = {
   stubs: {
     DynamicScroller: dynamicScrollerStub,
     DynamicScrollerItem: { template: '<div><slot /></div>' },
-    ReaderBottomSheet: { template: '<div data-testid="epub-search-sheet"><slot /></div>' },
   },
 }
 
@@ -74,19 +73,12 @@ describe('ReaderSearchPanel', () => {
   })
 
   it('renders the dock on the left without a dismissal overlay', () => {
-    const wrapper = mountPanel({ layout: 'dock' })
+    const wrapper = mountPanel()
     const dock = wrapper.get('[data-testid="epub-search-dock"]')
 
     expect(dock.classes()).toContain('left-0')
-    expect(dock.classes()).toContain('w-80')
+    expect(dock.classes()).toContain('w-[var(--epub-search-width)]')
     expect(wrapper.find('.fixed.inset-0').exists()).toBe(false)
-  })
-
-  it('uses the bottom-sheet layout on mobile', () => {
-    const wrapper = mountPanel({ layout: 'sheet' })
-
-    expect(wrapper.find('[data-testid="epub-search-dock"]').exists()).toBe(false)
-    expect(wrapper.find('[data-testid="epub-search-sheet"]').exists()).toBe(true)
   })
 
   it('emits navigate and close actions from UI interactions', async () => {

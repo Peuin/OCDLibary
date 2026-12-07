@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { BookA, Check, Copy, FileText, Headphones, Highlighter, Languages, Search, Trash2 } from '@lucide/vue'
+import { Check, Copy, FileText, Headphones, Highlighter, Search, Trash2 } from '@lucide/vue'
 import { ANNOTATION_HIGHLIGHT_COLORS } from '@bookorbit/types'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import SelectionLookupActions from '../../shared/components/SelectionLookupActions.vue'
 import { copyToClipboard } from '@/lib/clipboard'
 
 const { t } = useI18n()
@@ -69,6 +70,13 @@ async function onCopy() {
   copied.value = false
   emit('copy')
 }
+function handleTranslate() {
+  emit('translate')
+}
+
+function handleDefine() {
+  emit('define')
+}
 </script>
 
 <template>
@@ -125,29 +133,7 @@ async function onCopy() {
               <TooltipContent>{{ t('common.search') }}</TooltipContent>
             </Tooltip>
 
-            <Tooltip>
-              <TooltipTrigger as-child>
-                <button
-                  class="flex items-center justify-center w-8 h-8 rounded-lg hover:bg-muted transition-colors text-muted-foreground hover:text-foreground"
-                  @click="emit('translate')"
-                >
-                  <Languages :size="15" />
-                </button>
-              </TooltipTrigger>
-              <TooltipContent>{{ t('reader.selection.translate') }}</TooltipContent>
-            </Tooltip>
-
-            <Tooltip>
-              <TooltipTrigger as-child>
-                <button
-                  class="flex items-center justify-center w-8 h-8 rounded-lg hover:bg-muted transition-colors text-muted-foreground hover:text-foreground"
-                  @click="emit('define')"
-                >
-                  <BookA :size="15" />
-                </button>
-              </TooltipTrigger>
-              <TooltipContent>{{ t('reader.selection.define') }}</TooltipContent>
-            </Tooltip>
+            <SelectionLookupActions @translate="handleTranslate" @define="handleDefine" />
 
             <Tooltip>
               <TooltipTrigger as-child>

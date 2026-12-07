@@ -137,6 +137,27 @@ The local stack builds `bookorbit:local` and the PDF converter from `docker-comp
 
 For the full installation guide including reverse proxy setup, file permissions on NAS, secrets from mounted files, external databases, OIDC hardening, and environment variable reference, see **[bookorbit.app/installation](https://bookorbit.app/installation)**.
 
+## OCDLibary upstream
+
+OCDLibary is based on the September 25, 2026 BookOrbit source import recorded in fork commit `715bf08`. The upstream release for that date is [BookOrbit v3.1.0](https://github.com/bookorbit/bookorbit/releases/tag/v3.1.0). The import did not retain an upstream commit SHA, so treat v3.1.0 as the initial release reference and verify that baseline against the imported tree before applying the first upstream update.
+
+To update, start with a clean worktree and use a separate integration branch. Register the upstream remote once, then fetch the release tags.
+
+```sh
+git remote add upstream https://github.com/bookorbit/bookorbit.git
+git fetch upstream --tags
+git switch -c upstream/update
+```
+
+This fork imported a source snapshot. Apply the difference between upstream releases to the fork so local commits can be preserved. Set `old_ref` to the last verified upstream baseline and `new_ref` to the release selected for integration. Review the upstream release notes and diff, then apply:
+
+```sh
+git diff --stat "$old_ref" "$new_ref"
+git diff --binary --full-index "$old_ref" "$new_ref" | git apply --3way --index
+```
+
+Resolve conflicts in the integration branch, keeping the fork's configuration, features, and migration history where applicable. Run `pnpm install --frozen-lockfile` and `docker build --platform linux/amd64 .` before opening a PR. Confirm the PR's **Build and publish Docker image** workflow passes, then record the integrated release tag and full upstream commit SHA here. The Docker build regenerates `packages/types/dist` from source.
+
 ## How I Actually Use BookOrbit
 
 One read-along EPUB3 per book: listened to on iPhone, carried offline to Apple Watch for runs, read

@@ -1364,7 +1364,8 @@
         "oidc": "OIDC / SSO",
         "tts": "Chuyển văn bản thành giọng nói",
         "server-fonts": "Phông chữ máy chủ",
-        "content-index": "Chỉ mục nội dung"
+        "content-index": "Chỉ mục nội dung",
+        "translation": "Dịch bằng AI"
       },
       "tts": {
         "title": "Nhà cung cấp",
@@ -1465,6 +1466,40 @@
         "listLabel": "Phông chữ máy chủ",
         "noFontsYet": "Chưa có phông chữ máy chủ",
         "noFontsHint": "Phông chữ bạn thêm ở đây xuất hiện trong trình đọc của mọi người dùng."
+      },
+      "translation": {
+        "title": "Dịch bằng AI",
+        "subtitle": "Các nhà cung cấp tương thích OpenAI, dùng cho đọc song ngữ và dịch cả sách. API key chỉ lưu trên máy chủ.",
+        "noPermission": "Bạn không có quyền quản lý nhà cung cấp dịch.",
+        "loadFailed": "Không tải được danh sách nhà cung cấp dịch",
+        "saveFailed": "Không lưu được nhà cung cấp dịch",
+        "deleteFailed": "Không xoá được nhà cung cấp dịch",
+        "testFailed": "Dịch thử thất bại",
+        "testOk": "Dịch thử: {text}",
+        "test": "Dịch thử",
+        "saved": "Đã lưu nhà cung cấp dịch",
+        "deleted": "Đã xoá nhà cung cấp dịch",
+        "addProvider": "Thêm nhà cung cấp",
+        "formAddTitle": "Thêm nhà cung cấp dịch",
+        "formEditTitle": "Sửa nhà cung cấp dịch",
+        "formName": "Tên",
+        "formNamePlaceholder": "Ví dụ: OpenAI",
+        "formBaseUrl": "Base URL",
+        "formModel": "Model",
+        "formApiKey": "API key",
+        "apiKeyPlaceholder": "Dán API key",
+        "apiKeySaved": "Đã lưu",
+        "apiKeyNotSet": "Chưa có API key",
+        "apiKeyKeep": "Để trống để giữ key đã lưu.",
+        "formConcurrency": "Số yêu cầu song song",
+        "formDefault": "Dùng làm nhà cung cấp mặc định",
+        "formRequired": "Cần nhập tên, base URL và model",
+        "invalidBaseUrl": "Base URL phải bắt đầu bằng http:// hoặc https://",
+        "empty": "Chưa có nhà cung cấp dịch. Thêm một nhà cung cấp để bật dịch AI trong trình đọc.",
+        "default": "Mặc định",
+        "makeDefault": "Đặt mặc định",
+        "delete": "Xoá nhà cung cấp",
+        "deleteConfirm": "Xoá {name}? Các bản dịch nhà cung cấp này đã tạo vẫn được giữ trong bộ nhớ đệm."
       }
     },
     "common": {
@@ -3524,6 +3559,7 @@
         "appearanceLayout": "Chế độ xem thư viện mặc định, mật độ và khoảng cách.",
         "appearanceBehavior": "Cách thư viện phản hồi khi bạn duyệt và sắp xếp.",
         "appearanceLanguage": "Ngôn ngữ giao diện và định dạng vùng.",
+        "contentIndex": "Lập chỉ mục văn bản để tìm trong nội dung sách và theo dõi tiến độ xử lý.",
         "readerEbook": "Phông, khoảng cách và cách chuyển trang cho sách điện tử.",
         "readerPdf": "Kết xuất, thu phóng và vừa trang cho PDF.",
         "readerComics": "Hướng đọc và trang đôi cho truyện tranh.",
@@ -3548,7 +3584,8 @@
         "serverFonts": "Phông cài cho mọi người đọc trên máy chủ này.",
         "bookDock": "Thao tác nhanh hiển thị trên trang sách.",
         "auditLog": "Ai thay đổi gì và khi nào.",
-        "requests": "Nguồn, ứng dụng tải xuống và cách xử lý sách sau khi tải."
+        "requests": "Nguồn, ứng dụng tải xuống và cách xử lý sách sau khi tải.",
+        "translation": "Nhà cung cấp dịch cho chế độ đọc song ngữ và dịch cả sách"
       },
       "backToApp": "Về thư viện"
     },
@@ -3947,6 +3984,7 @@
     }
   },
   "adminFeature": {
+    "readerAiTranslate": "Dịch sách bằng AI",
     "accountActivity": {
       "title": "Hoạt động tài khoản",
       "subtitle": "Xem lại hoạt động xác thực tài khoản mà không tiết lộ lịch sử đọc.",
@@ -4076,6 +4114,8 @@
       }
     },
     "resetLink": {
+      "sharedTitle": "Liên kết đăng nhập tài khoản dùng chung",
+      "sharedDescription": "Sao chép và chia sẻ liên kết để người dùng đăng nhập. Liên kết hết hạn sau 15 phút.",
       "title": "Liên kết đặt lại mật khẩu",
       "description": "Chia sẻ liên kết này cho người dùng. Liên kết hết hạn sau 15 phút.",
       "copy": "Sao chép",
@@ -4243,8 +4283,10 @@
       "libraryReach": "Tài khoản này có thể xem {selected} / {total} sách."
     },
     "usersPage": {
+      "createLoginLink": "Tạo liên kết đăng nhập",
       "usersTitle": "Người dùng",
       "usersSubtitle": "Quản lý tài khoản người dùng và phân quyền.",
+      "creationPolicy": "Siêu người dùng và người có quyền Quản lý người dùng có thể tạo tài khoản mật khẩu khi đăng nhập bằng mật khẩu được bật. Chỉ siêu người dùng được tạo tài khoản dùng chung.",
       "createUser": "Tạo người dùng",
       "columns": {
         "name": "Tên",
@@ -4278,6 +4320,7 @@
       "deleteDialogBody": "Xóa người dùng \"{username}\". Thao tác này không thể hoàn tác.",
       "deleting": "Đang xóa...",
       "errors": {
+        "createLoginLink": "Không thể tạo liên kết đăng nhập",
         "load": "Không thể tải",
         "deleteUser": "Không thể xóa người dùng",
         "resetPassword": "Không thể tạo liên kết đặt lại mật khẩu",
@@ -9194,6 +9237,7 @@
       }
     },
     "folderPicker": {
+      "rootPolicy": "Thư mục gốc của thư viện: {path}. Chỉ có thể duyệt và tạo thư mục trong phạm vi này.",
       "title": "Duyệt thư mục máy chủ",
       "description": "Chọn một hoặc nhiều thư mục cho thư viện này.",
       "closeAria": "Đóng trình duyệt thư mục",
@@ -9786,6 +9830,7 @@
         "page": "Lật trang",
         "verticalScroll": "Cuộn dọc",
         "horizontalScroll": "Cuộn ngang",
+        "facingPages": "Đọc hai trang",
         "spread": "Trang đôi",
         "single": "Một trang",
         "odd": "Lẻ",
@@ -10143,6 +10188,81 @@
       "hideControls": "Ẩn điều khiển",
       "stop": "Dừng lời đọc",
       "error": "Lỗi phát lời đọc"
+    },
+    "parallel": {
+      "menuLabel": "Đọc song ngữ",
+      "title": "Đọc song ngữ",
+      "subtitle": "Hiện bản dịch AI bên cạnh bản gốc.",
+      "toggle": "Bật hoặc tắt đọc song ngữ",
+      "targetLanguage": "Dịch sang",
+      "syncScroll": "Lật trang bản dịch thì bản gốc lật theo",
+      "paneLabel": "Bản dịch",
+      "translating": "Đang dịch",
+      "pdfPage": "Bản dịch · Trang {page}",
+      "pdfNoText": "Trang này không có văn bản để dịch.",
+      "pdfExtractFailed": "Không đọc được văn bản của trang PDF này.",
+      "pdfCopyRestricted": "PDF này giới hạn quyền trích xuất văn bản.",
+      "divider": "Kéo để đổi độ rộng cột gốc và cột dịch",
+      "tabsLabel": "Bản gốc hoặc bản dịch",
+      "tabs": {
+        "original": "Gốc",
+        "translation": "Dịch"
+      },
+      "layout": {
+        "label": "Bố cục",
+        "split": "Hai cột",
+        "tabs": "Thẻ",
+        "interleaved": "Xen kẽ",
+        "splitOnMobile": "Màn hình nhỏ dùng thẻ thay cho hai cột."
+      },
+      "errors": {
+        "statusFailed": "Không kiểm tra được tính năng dịch AI",
+        "preferencesFailed": "Không lưu được tuỳ chọn dịch",
+        "translateFailed": "Dịch thất bại. Đang hiện văn bản gốc.",
+        "paneFailed": "Không mở được khung bản dịch."
+      }
+    },
+    "bookTranslations": {
+      "open": "Dịch cả sách",
+      "title": "Dịch cả sách",
+      "subtitle": "Máy chủ dịch sách ở chế độ nền. Dịch xong bạn có thể đọc hoặc tải về.",
+      "create": "Dịch cả sách",
+      "created": "Đã bắt đầu dịch sang {language}",
+      "confirmTitle": "Dịch toàn bộ cuốn sách?",
+      "confirmWithEstimate": "Dịch sang {language} sẽ gửi khoảng {characters} ký tự tới nhà cung cấp AI và có thể tốn phí. Tiếp tục?",
+      "confirmNoEstimate": "Dịch sang {language} sẽ gửi toàn bộ sách tới nhà cung cấp AI và có thể tốn phí. Tiếp tục?",
+      "estimateFromPages": "Ước tính thô theo số trang: khoảng {characters} ký tự. Nhà cung cấp AI tính phí theo độ dài văn bản.",
+      "estimateFromSize": "Ước tính thô theo dung lượng file: khoảng {characters} ký tự. Nhà cung cấp AI tính phí theo độ dài văn bản.",
+      "estimateUnknown": "Chưa biết độ dài cuốn sách. Nhà cung cấp AI tính phí theo độ dài văn bản.",
+      "progress": "{done} / {total} đoạn",
+      "progressCounting": "Đang chuẩn bị",
+      "failed": "Dịch thất bại",
+      "failedWithCode": "Dịch thất bại ({code})",
+      "read": "Đọc bản dịch",
+      "download": "Tải về",
+      "cancelJob": "Huỷ dịch",
+      "deleteJob": "Xoá bản dịch",
+      "removeConfirm": "Xoá bản dịch {language} của cuốn sách này?",
+      "empty": "Chưa có bản dịch nào.",
+      "readingTranslation": "Bạn đang đọc bản dịch AI của cuốn sách này.",
+      "status": {
+        "pending": "Đang chờ",
+        "processing": "Đang dịch",
+        "ready": "Sẵn sàng",
+        "failed": "Thất bại",
+        "cancelled": "Đã huỷ",
+        "stale": "Đã cũ"
+      },
+      "errors": {
+        "loadFailed": "Không tải được danh sách bản dịch",
+        "createFailed": "Không bắt đầu dịch được",
+        "deleteFailed": "Không xoá được bản dịch",
+        "downloadFailed": "Không tải được bản dịch",
+        "estimateFailed": "Không đếm được văn bản của cuốn sách"
+      },
+      "estimating": "Đang đếm lượng văn bản cần dịch sang {language}...",
+      "confirmWithCount": "Dịch sang {language} sẽ gửi {characters} ký tự ({segments, plural, other {# đoạn}}) tới nhà cung cấp AI và có thể tốn phí. Tiếp tục?",
+      "staleHint": "File sách đã thay đổi sau khi dịch. Hãy xoá bản dịch này và dịch lại."
     }
   },
   "scanner": {
@@ -12173,7 +12293,8 @@
       "oidc": "OIDC / SSO",
       "server-fonts": "Phông chữ máy chủ",
       "content-index": "Chỉ mục nội dung",
-      "tts": "Chuyển văn bản thành giọng nói"
+      "tts": "Chuyển văn bản thành giọng nói",
+      "translation": "Dịch bằng AI"
     },
     "system": {
       "file-naming": "Đặt tên tệp",

@@ -520,6 +520,16 @@ export const routes: RouteRecordRaw[] = [
             meta: { maxWidth: 'max-w-4xl', title: () => t('titles.admin.tts') },
           },
           {
+            path: 'admin/translation',
+            name: 'settings-admin-translation',
+            component: () => import('@/features/settings/TranslationProviderSettings.vue'),
+            meta: {
+              maxWidth: 'max-w-4xl',
+              title: () => t('titles.admin.translation'),
+              requiredPermission: Permission.ManageAppSettings,
+            },
+          },
+          {
             path: 'admin/book-dock',
             name: 'settings-admin-book-dock',
             component: () => import('@/features/settings/BookDockSettings.vue'),
@@ -774,6 +784,7 @@ export const routes: RouteRecordRaw[] = [
     component: () => import('@/features/reader/ReaderView.vue'),
     meta: {
       remountOnParamChange: true,
+      remountOnQuery: ['translation'],
       title: (to) => `${t('titles.readPrefix')} · ${fallbackById('titles.book', numericParam(to, 'bookId'))}`,
     },
   },

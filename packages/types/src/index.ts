@@ -80,6 +80,7 @@ export * from "./sidebar";
 export * from "./cover-search-preferences";
 export * from "./cron";
 export * from "./tts";
+export * from "./translation";
 export * from "./watch-download";
 export * from "./podcast";
 export * from "./pdf-conversion";

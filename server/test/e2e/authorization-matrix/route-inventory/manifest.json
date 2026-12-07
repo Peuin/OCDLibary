@@ -1,12 +1,12 @@
 {
-  "totalRoutes": 623,
+  "totalRoutes": 637,
   "byPermission": {
-    "(none)": 264,
+    "(none)": 269,
     "Permission.ManageMetadataConfig": 34,
     "Permission.EmailSend": 30,
     "Permission.LibraryEditMetadata": 35,
     "Permission.BookDockAccess": 17,
-    "Permission.ManageAppSettings": 62,
+    "Permission.ManageAppSettings": 67,
     "Permission.ManageLibraries": 29,
     "Permission.ManageUsers": 13,
     "Permission.ManageEmail": 8,
@@ -32,7 +32,8 @@
     "Permission.PodcastManageRetention": 1,
     "Permission.PodcastEditMetadata": 5,
     "Permission.PodcastPurge": 5,
-    "Permission.PodcastDownload": 4
+    "Permission.PodcastDownload": 4,
+    "Permission.ReaderAiTranslate": 4
   },
   "byLibraryAccess": {
     "'viewer'": 9,
@@ -50,6 +51,7 @@
     "routes-08.json",
     "routes-09.json",
     "routes-10.json",
-    "routes-11.json"
+    "routes-11.json",
+    "routes-12.json"
   ]
 }

@@ -691,6 +691,12 @@ describe('Authorization matrix (e2e)', () => {
           token: 'allPerms' | 'uploadUser';
         }
       > = {
+        [Permission.ReaderAiTranslate]: {
+          method: 'POST',
+          path: '/translation/batch',
+          token: 'allPerms',
+          payload: { bookFileId: 999999, targetLang: 'vi', segments: [{ id: 's', text: 'Hello' }] },
+        },
         [Permission.LibraryDownload]: {
           method: 'POST',
           path: '/books/export',

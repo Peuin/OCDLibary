@@ -137,6 +137,8 @@ function pinLabel() {
         </button>
       </div>
 
+      <slot name="extraActions" />
+
       <template v-if="!isCompact">
         <Tooltip>
           <TooltipTrigger as-child>

@@ -1,6 +1,7 @@
 export enum Permission {
   // Content
   LibraryDownload = "library_download",
+  ReaderAiTranslate = "reader_ai_translate",
   LibraryUpload = "library_upload",
   LibraryEditMetadata = "library_edit_metadata",
   LibraryDeleteBooks = "library_delete_books",
@@ -44,6 +45,7 @@ export enum Permission {
 
 export const PERMISSION_LABELS: Record<Permission, string> = {
   [Permission.LibraryDownload]: "Download books",
+  [Permission.ReaderAiTranslate]: "Translate books with AI",
   [Permission.LibraryUpload]: "Upload books",
   [Permission.LibraryEditMetadata]: "Edit metadata",
   [Permission.LibraryDeleteBooks]: "Delete books",
@@ -85,7 +87,9 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
  * `BookRequestSelfFulfill` would start passing every `BookRequestAccess` route, which is exactly
  * the claim the authorization matrix exists to make and would no longer be true.
  */
-export const PERMISSION_REQUIRES: Partial<Record<Permission, readonly Permission[]>> = {
+export const PERMISSION_REQUIRES: Partial<
+  Record<Permission, readonly Permission[]>
+> = {
   // Self-fulfilment adds a way to fulfil a request. Listing, viewing and the live queue all
   // answer to `BookRequestAccess`, so granting one without the other buys nothing at all.
   [Permission.BookRequestSelfFulfill]: [Permission.BookRequestAccess],
@@ -100,10 +104,13 @@ export const PERMISSION_REQUIRES: Partial<Record<Permission, readonly Permission
 };
 
 /** Every permission the given selection implies must also be held, itself included. */
-export function withRequiredPermissions(permissions: readonly Permission[]): Permission[] {
+export function withRequiredPermissions(
+  permissions: readonly Permission[],
+): Permission[] {
   const resolved = new Set<Permission>(permissions);
   for (const permission of permissions) {
-    for (const required of PERMISSION_REQUIRES[permission] ?? []) resolved.add(required);
+    for (const required of PERMISSION_REQUIRES[permission] ?? [])
+      resolved.add(required);
   }
   return [...resolved];
 }

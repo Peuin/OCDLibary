@@ -1,3 +1,5 @@
+import { mergeLineRects } from './search-rects'
+
 export const READER_SEARCH_HIT_TOKEN = '--reader-search-hit'
 
 const FALLBACK_SEARCH_HIT_COLOR = 'color-mix(in oklch, currentColor 22%, transparent)'
@@ -47,12 +49,16 @@ export function resolveReaderSearchHitColor(): string {
 export function drawReaderSearchHighlight(rects: DOMRectList, { color = resolveReaderSearchHitColor() }: { color?: string } = {}): SVGElement {
   const g = document.createElementNS('http://www.w3.org/2000/svg', 'g')
   g.setAttribute('fill', color)
-  for (const { left, top, height, width } of Array.from(rects)) {
+  const fragments = Array.from(rects, ({ left, top, width, height }) => ({
+    origin: { x: left, y: top },
+    size: { width, height },
+  })).filter(({ size }) => size.width > 0 && size.height > 0)
+  for (const { origin, size } of mergeLineRects(fragments)) {
     const el = document.createElementNS('http://www.w3.org/2000/svg', 'rect')
-    el.setAttribute('x', String(left))
-    el.setAttribute('y', String(top))
-    el.setAttribute('height', String(height))
-    el.setAttribute('width', String(width))
+    el.setAttribute('x', String(origin.x))
+    el.setAttribute('y', String(origin.y))
+    el.setAttribute('height', String(size.height))
+    el.setAttribute('width', String(size.width))
     el.setAttribute('rx', '2')
     g.append(el)
   }

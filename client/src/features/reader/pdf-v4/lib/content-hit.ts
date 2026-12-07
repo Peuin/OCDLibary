@@ -1,5 +1,5 @@
 import type { PdfGlyphObject, Rect } from '@embedpdf/models'
-import { mergeLineRects } from '../utils/searchRects'
+import { mergeLineRects } from '../../shared/lib/search-rects'
 
 export interface PdfContentHitRange {
   pageIndex: number

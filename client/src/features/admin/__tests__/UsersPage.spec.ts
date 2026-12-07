@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed } from 'vue'
 import { flushPromises, mount, shallowMount } from '@vue/test-utils'
 import UsersPage from '../UsersPage.vue'
+import ResetLinkModal from '../ResetLinkModal.vue'
 import UserRosterTable from '../components/UserRosterTable.vue'
 
 const { apiMock, authState, permState, policyState } = vi.hoisted(() => ({
@@ -102,6 +103,7 @@ function stubApi(overrides: StubOptions = {}) {
     if (input === '/api/v1/app-settings/allow_registration') return jsonResponse({ key: 'allow_registration', value: 'true' })
     if (/\/api\/v1\/users\/\d+\/unlock$/.test(input)) return jsonResponse({})
     if (/\/api\/v1\/users\/\d+\/reset-password$/.test(input)) return jsonResponse({ resetUrl: 'https://example.test/reset' })
+    if (input === '/api/v1/auth/magic-links') return jsonResponse({ id: 2, token: 'shared-token' })
     if (/\/api\/v1\/users\/\d+\/superuser$/.test(input)) return jsonResponse({})
     return { ok: false, json: async () => ({}) }
   })
@@ -274,6 +276,34 @@ describe('UsersPage roster', () => {
     await createButton?.trigger('click')
 
     expect(wrapper.find('user-form-drawer-stub').exists()).toBe(true)
+  })
+
+  it.each([
+    { passwordLoginEnabled: true, canManageUsers: false },
+    { passwordLoginEnabled: false, canManageUsers: true },
+  ])('hides account creation when a delegated administrator cannot create either account type (%o)', async (scenario) => {
+    permState.isSuperuser = false
+    permState.denied = scenario.canManageUsers ? [] : ['manage_users']
+    policyState.passwordLoginEnabled = scenario.passwordLoginEnabled
+    const wrapper = shallowMount(UsersPage, {
+      global: { stubs: { Button: { template: '<button><slot /></button>' }, teleport: false } },
+    })
+    await flushPromises()
+
+    expect(wrapper.findAll('button').some((button) => /Create user|Create shared account/.test(button.text()))).toBe(false)
+  })
+
+  it('creates an expiring sign-in link for a shared account with password sign-in disabled', async () => {
+    policyState.passwordLoginEnabled = false
+    stubApi({ users: [{ ...USER, provisioningMethod: 'shared' }] })
+    const wrapper = shallowMount(UsersPage)
+    await flushPromises()
+
+    wrapper.findComponent(UserRosterTable).vm.$emit('resetPassword', { ...USER, provisioningMethod: 'shared' })
+    await flushPromises()
+
+    expect(wrapper.getComponent(ResetLinkModal).props('resetUrl')).toContain('/magic?token=shared-token')
+    expect(wrapper.getComponent(ResetLinkModal).props('sharedLogin')).toBe(true)
   })
 
   it('requests a bounded, sorted first page on mount', async () => {

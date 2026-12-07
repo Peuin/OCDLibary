@@ -16,8 +16,6 @@ describe('reader search highlight tokens', () => {
     const css = readFileSync(resolve(process.cwd(), 'src/assets/theme/tokens.css'), 'utf8')
 
     expect(css).toContain('--reader-search-hit: color-mix(in oklch, var(--primary) 22%, transparent);')
-    expect(css).toContain('--reader-search-hit-active: color-mix(in oklch, var(--primary) 40%, transparent);')
-    expect(css).toContain('--reader-search-hit-active-outline: color-mix(in oklch, var(--primary) 60%, transparent);')
   })
 
   it('resolves nested CSS variables when the DOM cannot compute color-mix', () => {
@@ -52,6 +50,22 @@ describe('reader search highlight tokens', () => {
     }
 
     expect(resolveCssVariables(values['--token']!, (name) => values[name] ?? '')).toBe('color-mix(in oklch, oklch(0.5 0.1 80) 22%, transparent)')
+  })
+
+  it.each(['con tàu', 'Giáo Hội', 'tiếng Việt', 'đường phố', 'quyển sách'])('fills the full phrase %s once across split text runs', (phrase) => {
+    const [first, second] = phrase.split(' ')
+    const firstWidth = first!.length * 8
+    const secondWidth = second!.length * 8
+    const fragments = [
+      { left: 0, top: 6, width: firstWidth, height: 14 },
+      { left: firstWidth + 4, top: 6, width: secondWidth, height: 14 },
+      { left: firstWidth + 8, top: 3, width: 6, height: 7 },
+    ] as unknown as DOMRectList
+    const highlight = drawReaderSearchHighlight(fragments, { color: 'rgb(1 2 3 / 0.22)' })
+
+    expect(highlight.getAttribute('fill')).toBe('rgb(1 2 3 / 0.22)')
+    expect(highlight.querySelectorAll('rect')).toHaveLength(1)
+    expect(highlight.querySelector('rect')?.getAttribute('width')).toBe(String(firstWidth + 4 + secondWidth))
   })
 
   it('draws filled rounded rectangles without adding opacity, stroke, or blending over the token alpha', () => {

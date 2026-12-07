@@ -334,6 +334,7 @@ onUnmounted(() => {
           :settings="effectiveSettings"
           :peek-mode="props.peekMode"
           :book-title="bookTitle"
+          :book-language="bookDetail.detail.value?.language ?? 'en'"
           @back="handleBack"
           @page-change="handlePageChange"
           @retry="handleRetry"

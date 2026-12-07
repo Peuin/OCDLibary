@@ -92,6 +92,7 @@ import { MaintenanceModule } from './modules/maintenance/maintenance.module';
 import { BookMoveModule } from './modules/book-move/book-move.module';
 import { AudiobookModule } from './modules/audiobook/audiobook.module';
 import { TtsModule } from './modules/tts/tts.module';
+import { TranslationModule } from './modules/translation/translation.module';
 import { SearchModule } from './modules/search/search.module';
 import { WatchDownloadModule } from './modules/watch-download/watch-download.module';
 import { PodcastModule } from './modules/podcast/podcast.module';
@@ -196,6 +197,7 @@ import { PdfConversionModule } from './modules/pdf-conversion/pdf-conversion.mod
     BookMoveModule,
     BrowseCountsModule,
     TtsModule,
+    TranslationModule,
     SearchModule,
     WatchDownloadModule,
     PodcastModule,

@@ -40,6 +40,7 @@ export * from './storygraph';
 export * from './shared-reading-insights';
 export * from './user-preferences';
 export * from './tts';
+export * from './translation';
 export * from './upload-sessions';
 export * from './podcasts';
 export * from './dashboard-featured-shelves';

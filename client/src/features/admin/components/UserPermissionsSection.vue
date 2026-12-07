@@ -44,6 +44,7 @@ const presetOptions = computed<PresetOption[]>(() => [
 ])
 
 function permissionLabel(permission: Permission): string {
+  if (permission === Permission.ReaderAiTranslate) return t('adminFeature.readerAiTranslate')
   if (permission === Permission.ViewUserActivity) return t('adminFeature.accountActivity.permissionLabel')
   return PERMISSION_LABELS[permission] ?? permission
 }

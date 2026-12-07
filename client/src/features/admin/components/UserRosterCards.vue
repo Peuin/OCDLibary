@@ -13,9 +13,10 @@ const props = defineProps<{
   users: UserRow[]
   libraryTotal: number
   canManage: (user: UserRow) => boolean
+  canIssueAccountLink: (user: UserRow) => boolean
   needsAttention: (user: UserRow) => boolean
 }>()
-const emit = defineEmits<{ open: [user: UserRow] }>()
+const emit = defineEmits<{ open: [user: UserRow]; issueAccountLink: [user: UserRow] }>()
 
 const { t } = useI18n()
 
@@ -40,10 +41,13 @@ function openUser(user: UserRow) {
   if (!props.canManage(user)) return
   emit('open', user)
 }
+function issueAccountLink(user: UserRow) {
+  emit('issueAccountLink', user)
+}
 </script>
 
 <template>
-  <ul class="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card shadow-xs md:hidden">
+  <ul class="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card shadow-xs lg:hidden">
     <li v-for="user in users" :key="user.id" :class="needsAttention(user) ? 'shadow-[inset_2px_0_0_var(--pill-warning)]' : ''">
       <button
         type="button"
@@ -60,6 +64,14 @@ function openUser(user: UserRow) {
           <div class="mt-1.5"><UserStatusCell :user="user" /></div>
         </div>
         <ChevronRight v-if="canManage(user)" :size="16" class="shrink-0 text-muted-foreground" aria-hidden="true" />
+      </button>
+      <button
+        v-if="canIssueAccountLink(user)"
+        type="button"
+        class="mb-2 ml-3 rounded-md border border-border px-3 py-1.5 text-xs font-medium hover:bg-muted"
+        @click="issueAccountLink(user)"
+      >
+        {{ t(user.provisioningMethod === 'shared' ? 'adminFeature.usersPage.createLoginLink' : 'adminFeature.usersPage.resetPassword') }}
       </button>
     </li>
   </ul>

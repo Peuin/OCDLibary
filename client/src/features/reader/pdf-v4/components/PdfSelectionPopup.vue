@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { Check, Copy, FileText, Highlighter, Trash2 } from '@lucide/vue'
 import { ANNOTATION_HIGHLIGHT_COLORS } from '@bookorbit/types'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import SelectionLookupActions from '../../shared/components/SelectionLookupActions.vue'
 import { copyToClipboard } from '@/lib/clipboard'
 
 const { t } = useI18n()
@@ -15,12 +16,15 @@ const props = defineProps<{
   selectedText: string
   overlappingAnnotationId: number | null
   disabled?: boolean
+  hideTranslation?: boolean
 }>()
 
 const emit = defineEmits<{
   copy: []
   highlight: [color: string, style: string]
   note: []
+  translate: []
+  define: []
   deleteAnnotation: [id: number]
   dismiss: []
   resize: []
@@ -86,6 +90,14 @@ function handleDelete() {
   if (props.overlappingAnnotationId !== null) emit('deleteAnnotation', props.overlappingAnnotationId)
 }
 
+function handleTranslate() {
+  emit('translate')
+}
+
+function handleDefine() {
+  emit('define')
+}
+
 async function handleCopy() {
   const didCopy = await copyToClipboard(props.selectedText)
   if (!didCopy) return
@@ -97,7 +109,6 @@ async function handleCopy() {
 </script>
 
 <template>
-  <!-- Same buttons, order and states as the EPUB popup: Copy · Highlight · Note · Delete. PDF has no search/translate/define/TTS. -->
   <div
     v-if="visible"
     ref="rootElement"
@@ -155,6 +166,14 @@ async function handleCopy() {
           </TooltipTrigger>
           <TooltipContent>{{ t('reader.note.title') }}</TooltipContent>
         </Tooltip>
+
+        <SelectionLookupActions
+          v-if="selectedText.trim()"
+          :disabled="props.disabled"
+          :hide-translation="props.hideTranslation"
+          @translate="handleTranslate"
+          @define="handleDefine"
+        />
 
         <Tooltip v-if="overlappingAnnotationId !== null">
           <TooltipTrigger as-child>

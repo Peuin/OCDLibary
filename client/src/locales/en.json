@@ -1364,7 +1364,8 @@
         "oidc": "OIDC / SSO",
         "tts": "Text-to-Speech",
         "server-fonts": "Server Fonts",
-        "content-index": "Content Index"
+        "content-index": "Content Index",
+        "translation": "AI Translation"
       },
       "tts": {
         "title": "Providers",
@@ -1465,6 +1466,40 @@
         "listLabel": "Server fonts",
         "noFontsYet": "No server fonts yet",
         "noFontsHint": "Fonts you add here appear in every user's reader."
+      },
+      "translation": {
+        "title": "AI Translation",
+        "subtitle": "OpenAI-compatible providers used for parallel reading and whole-book translation. API keys stay on the server.",
+        "noPermission": "You do not have permission to manage translation providers.",
+        "loadFailed": "Failed to load translation providers",
+        "saveFailed": "Failed to save the translation provider",
+        "deleteFailed": "Failed to delete the translation provider",
+        "testFailed": "The test translation failed",
+        "testOk": "Test translation: {text}",
+        "test": "Test",
+        "saved": "Translation provider saved",
+        "deleted": "Translation provider deleted",
+        "addProvider": "Add provider",
+        "formAddTitle": "Add translation provider",
+        "formEditTitle": "Edit translation provider",
+        "formName": "Name",
+        "formNamePlaceholder": "e.g. OpenAI",
+        "formBaseUrl": "Base URL",
+        "formModel": "Model",
+        "formApiKey": "API key",
+        "apiKeyPlaceholder": "Paste the API key",
+        "apiKeySaved": "Saved",
+        "apiKeyNotSet": "No API key",
+        "apiKeyKeep": "Leave empty to keep the saved key.",
+        "formConcurrency": "Parallel requests",
+        "formDefault": "Use as the default provider",
+        "formRequired": "Name, base URL and model are required",
+        "invalidBaseUrl": "The base URL must start with http:// or https://",
+        "empty": "No translation provider yet. Add one to enable AI translation in the reader.",
+        "default": "Default",
+        "makeDefault": "Make default",
+        "delete": "Delete provider",
+        "deleteConfirm": "Delete {name}? Translations it already made stay in the cache."
       }
     },
     "common": {
@@ -3524,6 +3559,7 @@
         "appearanceLayout": "Default library view, density, and spacing.",
         "appearanceBehavior": "How the library reacts as you browse and sort.",
         "appearanceLanguage": "Interface language and regional formats.",
+        "contentIndex": "Index book text for library-wide search and monitor indexing progress.",
         "readerEbook": "Fonts, spacing, and page behaviour for eBooks.",
         "readerPdf": "Rendering, zoom, and page fit for PDFs.",
         "readerComics": "Reading direction and page spreads for comics.",
@@ -3548,7 +3584,8 @@
         "serverFonts": "Fonts installed for every reader on this server.",
         "bookDock": "Quick actions shown on book pages.",
         "auditLog": "Who changed what, and when.",
-        "requests": "Sources, download clients, and what happens to a book once it downloads."
+        "requests": "Sources, download clients, and what happens to a book once it downloads.",
+        "translation": "Translation providers for bilingual reading and whole-book translation"
       },
       "backToApp": "Back to library"
     },
@@ -3947,6 +3984,7 @@
     }
   },
   "adminFeature": {
+    "readerAiTranslate": "Translate books with AI",
     "accountActivity": {
       "title": "Account Activity",
       "subtitle": "Review account authentication activity without exposing reading history.",
@@ -4076,6 +4114,8 @@
       }
     },
     "resetLink": {
+      "sharedTitle": "Shared account sign-in link",
+      "sharedDescription": "Copy and share this link so the user can sign in. It expires in 15 minutes.",
       "title": "Password Reset Link",
       "description": "Share this link with the user. It expires in 15 minutes.",
       "copy": "Copy",
@@ -4243,8 +4283,10 @@
       "libraryReach": "This account can see {selected} of {total} books."
     },
     "usersPage": {
+      "createLoginLink": "Create sign-in link",
       "usersTitle": "Users",
       "usersSubtitle": "Manage user accounts and permission assignments.",
+      "creationPolicy": "Superusers and users with Manage users can create password accounts when password sign-in is enabled. Only superusers can create shared accounts.",
       "createUser": "Create user",
       "columns": {
         "name": "Name",
@@ -4278,6 +4320,7 @@
       "deleteDialogBody": "Delete user \"{username}\". This action cannot be undone.",
       "deleting": "Deleting...",
       "errors": {
+        "createLoginLink": "Failed to create a sign-in link",
         "load": "Failed to load",
         "deleteUser": "Failed to delete user",
         "resetPassword": "Failed to create a password reset link",
@@ -9194,6 +9237,7 @@
       }
     },
     "folderPicker": {
+      "rootPolicy": "Library root: {path}. Folders can only be browsed and created inside this root.",
       "title": "Browse server folders",
       "description": "Select one or more folders for this library.",
       "closeAria": "Close folder browser",
@@ -9786,6 +9830,7 @@
         "page": "Page",
         "verticalScroll": "Vertical scroll",
         "horizontalScroll": "Horizontal scroll",
+        "facingPages": "Facing pages",
         "spread": "Page spread",
         "single": "Single",
         "odd": "Odd",
@@ -10143,6 +10188,81 @@
       "hideControls": "Hide controls",
       "stop": "Stop narration",
       "error": "Narration playback error"
+    },
+    "parallel": {
+      "menuLabel": "Bilingual reading",
+      "title": "Bilingual reading",
+      "subtitle": "Show an AI translation next to the original.",
+      "toggle": "Turn bilingual reading on or off",
+      "targetLanguage": "Translate to",
+      "syncScroll": "Turning pages in the translation moves the original",
+      "paneLabel": "Translation",
+      "translating": "Translating",
+      "pdfPage": "Translation · Page {page}",
+      "pdfNoText": "This page has no text to translate.",
+      "pdfExtractFailed": "Could not extract text from this PDF page.",
+      "pdfCopyRestricted": "This PDF restricts text extraction.",
+      "divider": "Resize the original and translation columns",
+      "tabsLabel": "Original or translation",
+      "tabs": {
+        "original": "Original",
+        "translation": "Translation"
+      },
+      "layout": {
+        "label": "Layout",
+        "split": "Side by side",
+        "tabs": "Tabs",
+        "interleaved": "Interleaved",
+        "splitOnMobile": "Small screens show tabs instead of two columns."
+      },
+      "errors": {
+        "statusFailed": "Could not check AI translation availability",
+        "preferencesFailed": "Could not save translation preferences",
+        "translateFailed": "Translation failed. The original text is shown instead.",
+        "paneFailed": "Could not open the translation pane."
+      }
+    },
+    "bookTranslations": {
+      "open": "Translate whole book",
+      "title": "Whole-book translation",
+      "subtitle": "The server translates the book in the background. When it is ready you can read or download it.",
+      "create": "Translate book",
+      "created": "Translation to {language} started",
+      "confirmTitle": "Translate the whole book?",
+      "confirmWithEstimate": "Translating into {language} sends about {characters} characters to the AI provider, which may cost money. Continue?",
+      "confirmNoEstimate": "Translating into {language} sends the whole book to the AI provider, which may cost money. Continue?",
+      "estimateFromPages": "Rough estimate from page count: about {characters} characters. AI providers charge by text length.",
+      "estimateFromSize": "Rough estimate from file size: about {characters} characters. AI providers charge by text length.",
+      "estimateUnknown": "The length of this book is unknown. AI providers charge by text length.",
+      "progress": "{done} / {total} segments",
+      "progressCounting": "Preparing",
+      "failed": "Translation failed",
+      "failedWithCode": "Translation failed ({code})",
+      "read": "Read translation",
+      "download": "Download",
+      "cancelJob": "Cancel translation",
+      "deleteJob": "Delete translation",
+      "removeConfirm": "Remove the {language} translation of this book?",
+      "empty": "No translations yet.",
+      "readingTranslation": "You are reading the AI translation of this book.",
+      "status": {
+        "pending": "Queued",
+        "processing": "Translating",
+        "ready": "Ready",
+        "failed": "Failed",
+        "cancelled": "Cancelled",
+        "stale": "Outdated"
+      },
+      "errors": {
+        "loadFailed": "Could not load translations",
+        "createFailed": "Could not start the translation",
+        "deleteFailed": "Could not remove the translation",
+        "downloadFailed": "Could not download the translation",
+        "estimateFailed": "Could not count the text of this book"
+      },
+      "estimating": "Counting the text to translate into {language}...",
+      "confirmWithCount": "Translating into {language} sends {characters} characters ({segments, plural, one {# segment} other {# segments}}) to the AI provider, which may cost money. Continue?",
+      "staleHint": "The book file changed after this translation was made. Delete it and translate again."
     }
   },
   "scanner": {
@@ -12173,7 +12293,8 @@
       "oidc": "OIDC / SSO",
       "server-fonts": "Server Fonts",
       "content-index": "Content Index",
-      "tts": "Text-to-Speech"
+      "tts": "Text-to-Speech",
+      "translation": "AI Translation"
     },
     "system": {
       "file-naming": "File Naming",

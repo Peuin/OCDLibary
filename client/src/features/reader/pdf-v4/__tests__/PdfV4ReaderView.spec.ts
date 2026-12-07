@@ -13,6 +13,10 @@ const mockRoute = {
   query: {} as Record<string, string>,
 }
 
+vi.mock('@/features/auth/composables/usePermissions', () => ({
+  usePermissions: () => ({ hasPermission: () => false }),
+}))
+
 vi.mock('vue-router', () => ({
   useRoute: () => mockRoute,
   useRouter: () => ({ back: mockRouterBack, replace: mockRouterReplace }),
@@ -29,6 +33,7 @@ const mockEffective = ref<PdfReaderSettings>({
   zoomMode: 'fit-page' as const,
   customScale: 1,
   rotation: 0,
+  pageTransition: 'flip',
 })
 
 vi.mock('../../shared/composables/useReaderSettings', () => ({
@@ -137,6 +142,7 @@ describe('PdfV4ReaderView', () => {
       zoomMode: 'fit-page',
       customScale: 1,
       rotation: 0,
+      pageTransition: 'flip',
     }
   })
 
@@ -265,6 +271,7 @@ describe('PdfV4ReaderView', () => {
       zoomMode: 'fit-width',
       customScale: 1.5,
       rotation: 0,
+      pageTransition: 'flip',
     }
     await mountReader()
 
