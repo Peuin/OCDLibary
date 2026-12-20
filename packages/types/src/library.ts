@@ -39,6 +39,8 @@ export const FORMAT_LABELS: Record<string, string> = {
   azw3: "AZW3 e-book",
   azw: "AZW e-book",
   fb2: "FictionBook",
+  docx: "Word document (DOCX)",
+  doc: "Word document (DOC)",
   m4b: "M4B audiobook",
   mp3: "MP3 audio",
   m4a: "M4A audio",
@@ -55,7 +57,10 @@ export type AccessLevel = "viewer" | "editor" | "owner";
  */
 export type LibraryFolderRole = "downloads" | "local";
 
-export const LIBRARY_FOLDER_ROLES: readonly LibraryFolderRole[] = ["downloads", "local"] as const;
+export const LIBRARY_FOLDER_ROLES: readonly LibraryFolderRole[] = [
+  "downloads",
+  "local",
+] as const;
 
 export interface LibraryFolder {
   id: number;
@@ -107,7 +112,8 @@ export interface Library {
   updatedAt: string;
 }
 
-export type AddedAtRecomputeFailureCode = "file_unavailable" | "unsafe_path" | "database_error";
+export type AddedAtRecomputeFailureCode =
+  "file_unavailable" | "unsafe_path" | "database_error";
 
 export interface AddedAtRecomputeJob {
   id: string;

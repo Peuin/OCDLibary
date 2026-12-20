@@ -5,7 +5,7 @@ import { PDF_CONVERTIBLE_FORMATS, type PdfConversionErrorCode, type PdfConversio
 import type { RequestUser } from '../../common/types/request-user';
 import type { PdfConversionRow } from '../../db/schema';
 import { BookService } from '../book/book.service';
-import { ConverterClientService } from './converter-client.service';
+import { ConverterClientService } from '../converter/converter-client.service';
 import { PdfCacheService } from './pdf-cache.service';
 import { PdfConversionWorker } from './pdf-conversion.worker';
 import { PdfConversionRepository } from './pdf-conversion.repository';

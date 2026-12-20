@@ -10,6 +10,7 @@ import {
   ParseIntPipe,
   Patch,
   Post,
+  Put,
   Query,
   Req,
 } from '@nestjs/common';
@@ -21,11 +22,28 @@ import type { MultipartRequest } from '../../common/types/multipart-request';
 import type { RequestUser } from '../../common/types/request-user';
 import { resolveDashboardQuoteImportFormat } from './dashboard-quote-import.parser';
 import { DashboardQuoteService } from './dashboard-quote.service';
-import { CreateDashboardQuoteDto, ListDashboardQuotesDto, RandomDashboardQuoteDto, UpdateDashboardQuoteDto } from './dto/dashboard-quote.dto';
+import {
+  DashboardQuoteRotationDto,
+  CreateDashboardQuoteDto,
+  ListDashboardQuotesDto,
+  RandomDashboardQuoteDto,
+  UpdateDashboardQuoteDto,
+} from './dto/dashboard-quote.dto';
 
 @Controller('dashboard/quotes')
 export class DashboardQuoteController {
   constructor(private readonly quoteService: DashboardQuoteService) {}
+
+  @Get('rotation')
+  getRotation() {
+    return this.quoteService.getRotation();
+  }
+
+  @Put('rotation')
+  @RequirePermission(Permission.ManageAppSettings)
+  saveRotation(@Body() dto: DashboardQuoteRotationDto) {
+    return this.quoteService.saveRotation(dto);
+  }
 
   @Get('random')
   getRandomQuote(@Query() query: RandomDashboardQuoteDto) {

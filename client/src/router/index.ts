@@ -520,6 +520,16 @@ export const routes: RouteRecordRaw[] = [
             meta: { maxWidth: 'max-w-4xl', title: () => t('titles.admin.tts') },
           },
           {
+            path: 'admin/dashboard-quotes',
+            name: 'settings-admin-dashboard-quotes',
+            component: () => import('@/features/settings/DashboardQuotesSettings.vue'),
+            meta: {
+              maxWidth: 'max-w-4xl',
+              title: () => t('dashboard.settings.tabs.quotes'),
+              requiredPermission: Permission.ManageAppSettings,
+            },
+          },
+          {
             path: 'admin/translation',
             name: 'settings-admin-translation',
             component: () => import('@/features/settings/TranslationProviderSettings.vue'),

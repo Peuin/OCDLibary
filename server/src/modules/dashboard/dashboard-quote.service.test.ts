@@ -3,6 +3,7 @@ import { BadRequestException, ConflictException, NotFoundException } from '@nest
 import { DASHBOARD_QUOTE_IMPORT_MAX_ROWS, EMPTY_CONTENT_FILTER_RULES } from '@bookorbit/types';
 import type { RequestUser } from '../../common/types/request-user';
 import type { DashboardQuoteRow } from '../../db/schema';
+import type { AppSettingsService } from '../app-settings/app-settings.service';
 import { DashboardQuoteRepository, quoteKey } from './dashboard-quote.repository';
 import { DashboardQuoteService } from './dashboard-quote.service';
 
@@ -38,10 +39,33 @@ function makeService() {
     update: vi.fn(),
     delete: vi.fn(),
   };
-  return { repo, service: new DashboardQuoteService(repo as unknown as DashboardQuoteRepository) };
+  const settings = { getValue: vi.fn(), setValue: vi.fn() };
+  return {
+    repo,
+    settings,
+    service: new DashboardQuoteService(repo as unknown as DashboardQuoteRepository, settings as unknown as AppSettingsService),
+  };
 }
 
 describe('DashboardQuoteService', () => {
+  it('stores shared rotation settings and defaults to manual rotation on invalid data', async () => {
+    const { service, settings } = makeService();
+    const rotation = { effect: 'slide', intervalSeconds: 10 } as const;
+    await service.saveRotation(rotation);
+    expect(settings.setValue).toHaveBeenCalledWith('dashboard_quote_rotation', JSON.stringify(rotation));
+    settings.getValue.mockResolvedValueOnce(JSON.stringify(rotation)).mockResolvedValueOnce('{"effect":"fade","intervalSeconds":-1}');
+    expect(await service.getRotation()).toEqual(rotation);
+    expect(await service.getRotation()).toEqual({ effect: 'fade', intervalSeconds: 0 });
+  });
+
+  it('allows removing the source from a greeting', async () => {
+    const { repo, service } = makeService();
+    repo.findById.mockResolvedValue(row());
+    repo.update.mockResolvedValue(row({ source: '' }));
+    await service.update(1, { source: '' }, user);
+    expect(repo.update).toHaveBeenCalledWith(1, expect.objectContaining({ source: '' }));
+  });
+
   it('excludes the previous quote and falls back when it is the only one enabled', async () => {
     const { repo, service } = makeService();
     repo.findRandomEnabled.mockResolvedValueOnce(null).mockResolvedValueOnce({ id: 5, text: 'x', source: 'y' });

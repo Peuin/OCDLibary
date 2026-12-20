@@ -15,7 +15,8 @@ import { books, bookFiles, libraries, libraryFolders } from '../../db/schema';
 import type { RequestUser } from '../../common/types/request-user';
 import { AppSettingsService } from '../app-settings/app-settings.service';
 import { LibraryService } from '../library/library.service';
-import { UploadValidatorService } from './upload-validator.service';
+import { ConversionError, ConverterClientService, ConverterUnavailableError } from '../converter/converter-client.service';
+import { EPUB_CONVERTIBLE_FORMATS, UploadValidatorService } from './upload-validator.service';
 import { UploadStorageService } from './upload-storage.service';
 import { UploadProcessorService } from './upload-processor.service';
 import { FileRenameService } from '../file-write/file-rename.service';
@@ -52,6 +53,7 @@ export class UploadService {
     private readonly processor: UploadProcessorService,
     private readonly moduleRef: ModuleRef,
     private readonly pathPolicy: PathPolicyService,
+    private readonly converter: ConverterClientService,
   ) {}
 
   private resolveFileRenameService(): FileRenameService | null {
@@ -120,19 +122,29 @@ export class UploadService {
 
     const folder = await this.resolveFolder(libraryId, folderId);
 
-    const filename = this.validator.sanitizeFilename(rawFilename);
-    const format = this.validator.validateFormat(filename, library.allowedFormats);
+    const sanitizedFilename = this.validator.sanitizeFilename(rawFilename);
+    const uploadedFormat = this.validator.validateFormat(sanitizedFilename, library.allowedFormats);
 
-    const { tempPath, sizeBytes } = await this.storage.streamToTemp(fileStream);
+    let { tempPath, sizeBytes } = await this.storage.streamToTemp(fileStream);
     if (sizeBytes === 0) {
       await this.storage.cleanup(tempPath);
       throw uploadError.empty();
     }
+    let filename = sanitizedFilename;
+    let format = uploadedFormat;
     let destinationPath: string | null = null;
     let shouldCleanupDestination = false;
 
     try {
-      await this.validator.validateContent(tempPath, format);
+      await this.validator.validateContent(tempPath, uploadedFormat);
+      if (EPUB_CONVERTIBLE_FORMATS.has(uploadedFormat)) {
+        const converted = await this.convertWordToEpub(tempPath, filename, uploadedFormat, sizeBytes);
+        await this.storage.cleanup(tempPath);
+        tempPath = converted.tempPath;
+        filename = converted.filename;
+        format = 'epub';
+        sizeBytes = converted.sizeBytes;
+      }
       const { absolutePath, bookFolderPath } = await this.resolveDestination(library, folder.path, tempPath, filename, format);
       await this.pathPolicy.assertWithinRoot(absolutePath, folder.path);
       destinationPath = absolutePath;
@@ -216,21 +228,30 @@ export class UploadService {
       throw new BadRequestException('Cannot add files to a book in a single-file library. Upload a new book instead.');
     }
 
-    const filename = this.validator.sanitizeFilename(rawFilename);
-    const format = this.validator.validateFormat(filename, bookRow.allowedFormats);
+    const sanitizedFilename = this.validator.sanitizeFilename(rawFilename);
+    const uploadedFormat = this.validator.validateFormat(sanitizedFilename, bookRow.allowedFormats);
 
-    const { tempPath, sizeBytes } = await this.storage.streamToTemp(fileStream);
+    let { tempPath, sizeBytes } = await this.storage.streamToTemp(fileStream);
 
     if (sizeBytes === 0) {
       await this.storage.cleanup(tempPath);
       throw uploadError.empty();
     }
-
+    let filename = sanitizedFilename;
+    let format = uploadedFormat;
     let destination: string | null = null;
     let shouldCleanupDestination = false;
 
     try {
-      await this.validator.validateContent(tempPath, format);
+      await this.validator.validateContent(tempPath, uploadedFormat);
+      if (EPUB_CONVERTIBLE_FORMATS.has(uploadedFormat)) {
+        const converted = await this.convertWordToEpub(tempPath, filename, uploadedFormat, sizeBytes);
+        await this.storage.cleanup(tempPath);
+        tempPath = converted.tempPath;
+        filename = converted.filename;
+        format = 'epub';
+        sizeBytes = converted.sizeBytes;
+      }
       const fileHash = await computeFileHash(tempPath);
 
       const [existingWithHash] = await this.db
@@ -371,6 +392,47 @@ export class UploadService {
         shouldCleanupDestination && destination ? this.storage.cleanup(destination) : Promise.resolve(),
       ]);
       throw err;
+    }
+  }
+
+  /**
+   * Word/document sources are never persisted: the converter turns them into an
+   * EPUB in temp and the rest of the pipeline only ever sees the .epub file.
+   */
+  private async convertWordToEpub(
+    sourcePath: string,
+    filename: string,
+    format: string,
+    sizeBytes: number,
+  ): Promise<{ tempPath: string; filename: string; sizeBytes: number }> {
+    const event = 'upload.word_convert';
+    const startedAt = Date.now();
+    if (!this.converter.isConfigured()) {
+      throw new ServiceUnavailableException(`Uploading .${format} files requires the conversion service, which is not configured`);
+    }
+    this.logger.log(`[${event}] [start] format=${format} filename="${sanitizeLogValue(filename)}" - word to epub conversion started`);
+    const outputPath = `${sourcePath}.epub`;
+    try {
+      await this.converter.convertToEpub({ sourcePath, sizeBytes, format, outputPath });
+      await this.validator.validateContent(outputPath, 'epub');
+      const convertedSize = (await stat(outputPath)).size;
+      this.logger.log(
+        `[${event}] [end] format=${format} durationMs=${Date.now() - startedAt} sizeBytes=${convertedSize} - word to epub conversion completed`,
+      );
+      return { tempPath: outputPath, filename: `${basename(filename, extname(filename))}.epub`, sizeBytes: convertedSize };
+    } catch (error) {
+      const errorClass = error instanceof Error ? error.constructor.name : 'UnknownError';
+      this.logger.warn(
+        `[${event}] [fail] format=${format} durationMs=${Date.now() - startedAt} errorClass=${errorClass} error="${sanitizeLogValue(error instanceof Error ? error.message : 'unknown error')}" - word to epub conversion failed`,
+      );
+      await Promise.allSettled([this.storage.cleanup(outputPath)]);
+      if (error instanceof ConverterUnavailableError) {
+        throw new ServiceUnavailableException('The conversion service is unavailable');
+      }
+      if (error instanceof ConversionError) {
+        throw uploadError.importFailed(`Could not convert .${format} file to EPUB (${error.code})`);
+      }
+      throw error;
     }
   }
 

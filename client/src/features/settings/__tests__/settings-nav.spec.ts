@@ -92,6 +92,19 @@ describe('visibleSettingsNav', () => {
     expect(metadataChildren).not.toContain('metadata-providers')
   })
 
+  it('only exposes quote management with app settings permission or superuser status', () => {
+    const routeName = 'settings-admin-dashboard-quotes'
+    const visible = (context: SettingsNavContext) =>
+      visibleSettingsNav(context).some((group) => group.items.some((item) => item.routeName === routeName))
+
+    expect(visible(NOBODY)).toBe(false)
+    expect(visible({ ...NOBODY, permissions: [Permission.ManageLibraries] })).toBe(false)
+    expect(visible({ ...NOBODY, permissions: [Permission.ManageAppSettings] })).toBe(true)
+    expect(visible(SUPERUSER)).toBe(true)
+    const settingsRoot = routes.flatMap((route) => route.children ?? []).find((route) => route.path === '/settings')
+    expect(settingsRoot?.children?.find((route) => route.name === routeName)?.meta?.requiredPermission).toBe(Permission.ManageAppSettings)
+  })
+
   it('shows content index to users who manage libraries', () => {
     const server = visibleSettingsNav({ ...NOBODY, permissions: [Permission.ManageLibraries] }).find((group) => group.id === 'server')
     expect(server?.items.map((item) => item.id)).toContain('content-index')

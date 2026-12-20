@@ -3,6 +3,7 @@ import type {
   DashboardQuote,
   DashboardQuoteImportResult,
   DashboardQuotePage,
+  DashboardQuoteRotation,
   DashboardRandomQuoteResponse,
   UpdateDashboardQuoteRequest,
 } from '@bookorbit/types'
@@ -50,4 +51,12 @@ export async function importDashboardQuotes(file: File): Promise<DashboardQuoteI
   const form = new FormData()
   form.append('file', file)
   return readJson(await api(`${BASE}/import`, { method: 'POST', body: form }), 'Failed to import the quotes')
+}
+
+export async function fetchQuoteRotation(): Promise<DashboardQuoteRotation> {
+  return readJson(await api(`${BASE}/rotation`), 'Failed to load greeting settings')
+}
+
+export async function saveQuoteRotation(rotation: DashboardQuoteRotation): Promise<DashboardQuoteRotation> {
+  return readJson(await api(`${BASE}/rotation`, jsonRequest('PUT', rotation)), 'Failed to save greeting settings')
 }

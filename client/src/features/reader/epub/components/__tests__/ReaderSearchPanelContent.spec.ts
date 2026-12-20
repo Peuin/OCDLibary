@@ -1,6 +1,6 @@
 import { mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
-import ReaderSearchPanel from '../ReaderSearchPanel.vue'
+import ReaderSearchPanelContent from '../ReaderSearchPanelContent.vue'
 import { MIN_SEARCH_QUERY_LENGTH } from '../../composables/useSearch'
 
 const dynamicScrollerStub = {
@@ -17,7 +17,7 @@ const globalStubs = {
 }
 
 function mountPanel(props: Record<string, unknown> = {}) {
-  return mount(ReaderSearchPanel, {
+  return mount(ReaderSearchPanelContent, {
     props: {
       results: [],
       isSearching: false,
@@ -33,7 +33,7 @@ const result = {
   excerpt: { pre: 'A ', match: 'dragon', post: ' appears' },
 }
 
-describe('ReaderSearchPanel', () => {
+describe('ReaderSearchPanelContent', () => {
   it('debounces search input and emits trimmed query', async () => {
     vi.useFakeTimers()
     const wrapper = mountPanel()
@@ -72,29 +72,42 @@ describe('ReaderSearchPanel', () => {
     expect(wrapper.emitted('clear')?.length).toBe(3)
   })
 
-  it('renders the dock on the left without a dismissal overlay', () => {
-    const wrapper = mountPanel()
-    const dock = wrapper.get('[data-testid="epub-search-dock"]')
+  it('keeps a single clear button and hides the native search cancel button', () => {
+    const wrapper = mountPanel({ initialQuery: 'dragons' })
 
-    expect(dock.classes()).toContain('left-0')
-    expect(dock.classes()).toContain('w-[var(--epub-search-width)]')
-    expect(wrapper.find('.fixed.inset-0').exists()).toBe(false)
+    // Exactly one dismiss button: the in-input clear icon. The sidebar header owns the close button.
+    expect(wrapper.findAll('button')).toHaveLength(1)
+    expect(wrapper.find('button[aria-label="Clear search"]').exists()).toBe(true)
+    expect(wrapper.find('button.viewer-btn').exists()).toBe(false)
+
+    const input = wrapper.get('input')
+    expect(input.classes()).toContain('[&::-webkit-search-cancel-button]:hidden')
   })
 
-  it('emits navigate and close actions from UI interactions', async () => {
+  it('syncs the input from initialQuery without emitting a second search', async () => {
+    vi.useFakeTimers()
+    const wrapper = mountPanel()
+    await wrapper.get('input').setValue('first')
+    vi.advanceTimersByTime(700)
+    expect(wrapper.emitted('search')?.[0]).toEqual(['first'])
+
+    await wrapper.setProps({ initialQuery: 'dragons' })
+    vi.advanceTimersByTime(700)
+
+    expect((wrapper.get('input').element as HTMLInputElement).value).toBe('dragons')
+    expect(wrapper.emitted('search')).toHaveLength(1)
+
+    vi.useRealTimers()
+  })
+
+  it('emits navigate from a result and respects the navigation lock', async () => {
     const wrapper = mountPanel({ initialQuery: 'dragons', results: [result] })
 
     await wrapper.get('[data-testid="epub-search-result"]').trigger('click')
     expect(wrapper.emitted('navigate')?.[0]).toEqual(['epubcfi(/6/4)'])
 
-    await wrapper.get('button.viewer-btn').trigger('click')
-    expect(wrapper.emitted('close')?.length).toBe(1)
-  })
-
-  it('does not emit navigate when navigation is locked', async () => {
-    const wrapper = mountPanel({ initialQuery: 'dragons', navigationLocked: true, results: [result] })
-
+    await wrapper.setProps({ navigationLocked: true })
     await wrapper.get('[data-testid="epub-search-result"]').trigger('click')
-    expect(wrapper.emitted('navigate')).toBeUndefined()
+    expect(wrapper.emitted('navigate')).toHaveLength(1)
   })
 })

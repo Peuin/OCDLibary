@@ -18,7 +18,7 @@ import { useDashboardWidgets } from '../composables/useDashboardWidgets'
 import { useDraggableList } from '../composables/useDraggableList'
 
 const props = defineProps<{ open: boolean }>()
-const emit = defineEmits<{ 'update:open': [value: boolean]; saved: []; 'shared-changed': [] }>()
+const emit = defineEmits<{ 'update:open': [value: boolean]; saved: []; 'shared-changed': []; 'quotes-changed': [] }>()
 
 const { t } = useI18n()
 
@@ -85,6 +85,10 @@ function selectShelvesTab() {
 
 function selectWidgetsTab() {
   activeTab.value = 'widgets'
+}
+
+function handleQuotesChanged() {
+  emit('quotes-changed')
 }
 
 function selectQuotesTab() {
@@ -333,7 +337,7 @@ function resetToDefault() {
         </div>
 
         <!-- QUOTES TAB: changes save immediately, so it has no draft to save or reset. -->
-        <DashboardQuotesManager v-if="canManageShared && isQuotesTab" />
+        <DashboardQuotesManager v-if="canManageShared && isQuotesTab" @changed="handleQuotesChanged" />
 
         <!-- WIDGETS TAB -->
         <div v-show="activeTab === 'widgets'">

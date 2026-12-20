@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ArrowUpDown, Plus, Search, X } from '@lucide/vue'
+import { ArrowUpDown, MoreHorizontal, Plus, Search, X } from '@lucide/vue'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import AppIcon from '@/components/AppIcon.vue'
 import { formatNumber } from '@/i18n/formatters'
@@ -15,6 +15,9 @@ export interface EntityIndexItem {
   bookCount?: number | null
   podcastCount?: number | null
   type?: string
+  /** Ownership flags carried through from the entity so `itemEditable` can gate the menu affordance. */
+  isOwner?: boolean
+  accessLevel?: string | null
 }
 
 type SortField = 'custom' | 'name' | 'bookCount'
@@ -35,8 +38,10 @@ const props = withDefaults(
     addLabel?: string
     /** Indexes of non-book entities relabel the count sort to match what they actually count. */
     countSortLabel?: string
+    /** Per-item gate for the ⋯ affordance (the touch alternative to right-click). */
+    itemEditable?: (item: EntityIndexItem) => boolean
   }>(),
-  { loading: false, canAdd: false, addLabel: undefined, countSortLabel: undefined },
+  { loading: false, canAdd: false, addLabel: undefined, countSortLabel: undefined, itemEditable: undefined },
 )
 
 const emit = defineEmits<{ add: []; 'item-contextmenu': [item: EntityIndexItem, event: MouseEvent] }>()
@@ -215,23 +220,33 @@ function itemCountText(item: EntityIndexItem): string {
       </div>
 
       <div v-else class="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-3">
-        <RouterLink
-          v-for="item in sortedItems"
-          :key="item.id"
-          :to="itemRoute(item.id)"
-          class="flex items-center gap-3 rounded-lg border border-border bg-card p-3 transition-colors hover:border-primary hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          @contextmenu="handleItemContextMenu($event, item)"
-        >
-          <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
-            <AppIcon :icon="item.icon || fallbackIcon" :fallback="fallbackIcon" :size="18" />
-          </span>
-          <span class="flex min-w-0 flex-col gap-0.5">
-            <span class="truncate text-sm font-medium text-foreground">{{ item.name }}</span>
-            <span v-if="entityCount(item) !== null" class="text-xs text-muted-foreground tabular-nums">
-              {{ itemCountText(item) }}
+        <div v-for="item in sortedItems" :key="item.id" class="group relative">
+          <RouterLink
+            :to="itemRoute(item.id)"
+            class="flex items-center gap-3 rounded-lg border border-border bg-card p-3 transition-colors hover:border-primary hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            @contextmenu="handleItemContextMenu($event, item)"
+          >
+            <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
+              <AppIcon :icon="item.icon || fallbackIcon" :fallback="fallbackIcon" :size="18" />
             </span>
-          </span>
-        </RouterLink>
+            <span class="flex min-w-0 flex-col gap-0.5">
+              <span class="truncate text-sm font-medium text-foreground">{{ item.name }}</span>
+              <span v-if="entityCount(item) !== null" class="text-xs text-muted-foreground tabular-nums">
+                {{ itemCountText(item) }}
+              </span>
+            </span>
+          </RouterLink>
+          <button
+            v-if="itemEditable?.(item)"
+            type="button"
+            data-testid="entity-index-item-menu"
+            class="absolute end-1.5 top-1.5 flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-opacity hover:bg-muted hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring group-hover:opacity-100 [@media(hover:none)]:opacity-100"
+            :aria-label="t('common.editItem', { name: item.name })"
+            @click.stop="handleItemContextMenu($event, item)"
+          >
+            <MoreHorizontal :size="15" aria-hidden="true" />
+          </button>
+        </div>
       </div>
     </main>
   </div>

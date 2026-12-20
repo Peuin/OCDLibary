@@ -6,6 +6,7 @@
     "cancel": "Cancel",
     "delete": "Delete",
     "edit": "Edit",
+    "editItem": "Edit {name}",
     "close": "Close",
     "confirm": "Confirm",
     "loading": "Loading...",
@@ -8257,7 +8258,7 @@
       "tabs": {
         "widgets": "Widgets",
         "shelves": "Shelves",
-        "quotes": "Quotes"
+        "quotes": "Greetings"
       },
       "widgetNames": {
         "readingStreak": "Reading Streak",
@@ -8471,35 +8472,35 @@
       "confirmUnlinkCollection": "Unlink this collection? The shelf will keep its current {count, plural, one {# book} other {# books}} as shelf-specific books."
     },
     "quotes": {
-      "hint": "Quotes are the same for everyone. Each dashboard visit shows a random enabled quote, never the one shown the time before. Changes save immediately.",
-      "textLabel": "Quote",
-      "sourceLabel": "Source",
+      "hint": "Greetings and quotes are shared with everyone. Enable at least two to rotate them automatically.",
+      "textLabel": "Greeting or quote",
+      "sourceLabel": "Source (optional)",
       "sourcePlaceholder": "e.g. Ga 1,1",
       "add": "Add",
-      "listTitle": "{count, plural, one {# quote} other {# quotes}}",
-      "searchPlaceholder": "Search quotes or sources",
-      "empty": "No quotes yet. Add one above or upload a file.",
+      "listTitle": "{count, plural, one {# greeting} other {# greetings}}",
+      "searchPlaceholder": "Search text or source",
+      "empty": "Add a greeting or import a file to get started.",
       "toggle": "Show on dashboard",
-      "edit": "Edit quote",
-      "delete": "Delete quote",
-      "confirmDelete": "Delete the quote from {source} for everyone?",
+      "edit": "Edit greeting",
+      "delete": "Delete greeting",
+      "confirmDelete": "Delete “{source}” for everyone?",
       "prev": "Previous",
       "next": "Next",
       "pageOf": "Page {page} of {pages}",
       "toasts": {
-        "added": "Quote added"
+        "added": "Greeting added"
       },
       "errors": {
         "generic": "Something went wrong with the quotes.",
-        "required": "Enter both the quote and its source."
+        "required": "Enter a greeting."
       },
       "import": {
         "title": "Upload from a file",
         "formatTxt": "TXT: one quote per line, ending with its source in parentheses, e.g. Lúc khởi đầu đã có Ngôi Lời (Ga 1,1).",
-        "formatCsv": "CSV: columns text, source and an optional enabled (yes/no). Put a source with a comma in double quotes, e.g. \"Ga 1,1\".",
+        "formatCsv": "CSV: one greeting per row. Optionally add source and enabled (yes/no) columns in that order. Enclose fields containing commas in double quotes.",
         "choose": "Choose file",
         "summary": "Imported {imported}, skipped {skipped} duplicates, {errors} rows with errors.",
-        "success": "{count, plural, one {Imported # quote} other {Imported # quotes}}",
+        "success": "{count, plural, one {Imported # greeting} other {Imported # greetings}}",
         "partial": "{count, plural, one {# row could not be imported} other {# rows could not be imported}}",
         "lineError": "Line {line}: {reason}",
         "codes": {
@@ -8511,6 +8512,21 @@
           "too_many_columns": "there are more than 3 columns",
           "invalid_enabled": "the enabled column must be yes or no"
         }
+      },
+      "manage": "Manage greetings",
+      "rotation": {
+        "title": "Greeting rotation",
+        "interval": "Change every",
+        "seconds": "{seconds} seconds",
+        "off": "On page load only",
+        "effect": "Transition",
+        "fade": "Fade",
+        "slide": "Slide up",
+        "none": "None",
+        "saved": "Greeting rotation saved",
+        "retry": "Reload rotation settings",
+        "pause": "Pause greetings",
+        "resume": "Resume greetings"
       }
     }
   },
@@ -9992,6 +10008,7 @@
       "resultCount": "{count, plural, =0 {no results} one {# result} other {# results}}"
     },
     "sidebar": {
+      "tabsLabel": "Reader navigation",
       "tabs": {
         "chapters": "Chapters",
         "bookmarks": "Bookmarks",

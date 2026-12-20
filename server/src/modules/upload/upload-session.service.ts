@@ -1,7 +1,7 @@
 import { ConflictException, ForbiddenException, HttpException, Injectable, NotFoundException, OnApplicationBootstrap } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import { Interval } from '@nestjs/schedule';
-import { Permission, UploadErrorCode, UPLOAD_SUPPORTED_FORMATS } from '@bookorbit/types';
+import { EPUB_CONVERTIBLE_UPLOAD_FORMATS, Permission, UploadErrorCode, UPLOAD_SUPPORTED_FORMATS } from '@bookorbit/types';
 import type { UploadCapabilitiesResponse, UploadSessionResponse, UploadTarget } from '@bookorbit/types';
 import { createHash, randomUUID } from 'crypto';
 import { createReadStream, createWriteStream } from 'fs';
@@ -29,7 +29,7 @@ import { UploadProcessorService } from './upload-processor.service';
 import { UploadService } from './upload.service';
 import { UploadSessionRepository } from './upload-session.repository';
 import { UploadStorageService } from './upload-storage.service';
-import { UploadValidatorService } from './upload-validator.service';
+import { EPUB_CONVERTIBLE_FORMATS, UploadValidatorService } from './upload-validator.service';
 import { uploadError } from './upload-errors';
 
 @Injectable()
@@ -72,7 +72,7 @@ export class UploadSessionService implements OnApplicationBootstrap {
     return {
       maxFileSizeBytes: Math.min(HARD_MAX_UPLOAD_BYTES, maxMb * 1_024 * 1_024),
       chunkSizeBytes: UPLOAD_CHUNK_SIZE_BYTES,
-      supportedFormats: [...UPLOAD_SUPPORTED_FORMATS],
+      supportedFormats: [...UPLOAD_SUPPORTED_FORMATS, ...EPUB_CONVERTIBLE_UPLOAD_FORMATS],
       canUploadToLibrary,
       canUseBookDock: this.hasPermission(user, Permission.BookDockAccess),
       libraries: canUploadToLibrary
@@ -293,7 +293,8 @@ export class UploadSessionService implements OnApplicationBootstrap {
   private async validateTarget(target: UploadTarget, filename: string, user: RequestUser): Promise<void> {
     if (target.kind === 'book_dock') {
       if (!this.hasPermission(user, Permission.BookDockAccess)) throw new ForbiddenException('Book Dock access is required');
-      this.validator.validateFormat(filename, []);
+      const format = this.validator.validateFormat(filename, []);
+      if (EPUB_CONVERTIBLE_FORMATS.has(format)) throw uploadError.unsupportedFormat(`Unsupported file type .${format} for book dock`);
       return;
     }
     if (!this.hasPermission(user, Permission.LibraryUpload)) throw new ForbiddenException('Library upload permission is required');

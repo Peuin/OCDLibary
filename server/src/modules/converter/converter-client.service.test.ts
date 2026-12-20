@@ -50,7 +50,7 @@ describe('ConverterClientService', () => {
 
     await convert();
 
-    expect(received).toEqual({ url: '/convert?format=epub', body: 'source-bytes' });
+    expect(received).toEqual({ url: '/convert?format=epub&output=pdf', body: 'source-bytes' });
     await expect(readFile(join(directory, 'out.pdf'), 'utf8')).resolves.toBe('%PDF-1.7');
     await expect(readFile(join(directory, 'book.epub'), 'utf8')).resolves.toBe('source-bytes');
   });

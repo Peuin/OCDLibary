@@ -2,11 +2,17 @@ import { BadRequestException, ConflictException, Injectable, Logger, NotFoundExc
 
 import {
   DASHBOARD_QUOTE_IMPORT_MAX_ROWS,
+  DASHBOARD_QUOTE_INTERVALS,
+  DASHBOARD_QUOTE_EFFECTS,
+  DEFAULT_DASHBOARD_QUOTE_ROTATION,
+  type DashboardQuoteRotation,
   type DashboardQuote,
   type DashboardQuoteImportResult,
   type DashboardQuotePage,
   type DashboardRandomQuoteResponse,
 } from '@bookorbit/types';
+import { APP_SETTING_KEYS } from '../../common/constants/app-settings.constants';
+import { AppSettingsService } from '../app-settings/app-settings.service';
 import type { RequestUser } from '../../common/types/request-user';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import type { DashboardQuoteRow } from '../../db/schema';
@@ -18,7 +24,30 @@ import type { CreateDashboardQuoteDto, ListDashboardQuotesDto, UpdateDashboardQu
 export class DashboardQuoteService {
   private readonly logger = new Logger(DashboardQuoteService.name);
 
-  constructor(private readonly repo: DashboardQuoteRepository) {}
+  constructor(
+    private readonly repo: DashboardQuoteRepository,
+    private readonly settings: AppSettingsService,
+  ) {}
+
+  async getRotation(): Promise<DashboardQuoteRotation> {
+    const raw = await this.settings.getValue(APP_SETTING_KEYS.DASHBOARD_QUOTE_ROTATION);
+    if (raw) {
+      try {
+        const value = JSON.parse(raw) as DashboardQuoteRotation;
+        if (DASHBOARD_QUOTE_EFFECTS.includes(value?.effect) && DASHBOARD_QUOTE_INTERVALS.includes(value.intervalSeconds)) {
+          return { effect: value.effect, intervalSeconds: value.intervalSeconds };
+        }
+      } catch {
+        // An invalid stored setting should not prevent the greeting from loading.
+      }
+    }
+    return DEFAULT_DASHBOARD_QUOTE_ROTATION;
+  }
+
+  async saveRotation(rotation: DashboardQuoteRotation): Promise<DashboardQuoteRotation> {
+    await this.settings.setValue(APP_SETTING_KEYS.DASHBOARD_QUOTE_ROTATION, JSON.stringify(rotation));
+    return rotation;
+  }
 
   /** A different enabled quote from `excludeId` whenever there are at least two to choose from. */
   async pickRandom(excludeId: number | undefined): Promise<DashboardRandomQuoteResponse> {
@@ -35,7 +64,7 @@ export class DashboardQuoteService {
 
   async create(dto: CreateDashboardQuoteDto, user: RequestUser): Promise<DashboardQuote> {
     const text = requireValue(dto.text, 'Quote text is required');
-    const source = requireValue(dto.source, 'Quote source is required');
+    const source = dto.source.trim();
     if (await this.repo.findDuplicate(text, source)) throw new ConflictException('This quote already exists');
     const row = await this.repo.insert({ text, source, enabled: dto.enabled ?? true });
     this.logger.log(`[dashboard.quote_create] [end] userId=${user.id} quoteId=${row.id} - quote created`);
@@ -46,7 +75,7 @@ export class DashboardQuoteService {
     const existing = await this.repo.findById(id);
     if (!existing) throw new NotFoundException('Quote not found');
     const text = dto.text !== undefined ? requireValue(dto.text, 'Quote text is required') : existing.text;
-    const source = dto.source !== undefined ? requireValue(dto.source, 'Quote source is required') : existing.source;
+    const source = dto.source?.trim() ?? existing.source;
     if ((text !== existing.text || source !== existing.source) && (await this.repo.findDuplicate(text, source, id))) {
       throw new ConflictException('This quote already exists');
     }

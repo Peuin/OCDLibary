@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, toRef, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ArrowRight, GripVertical, Search, X } from '@lucide/vue'
+import { ArrowRight, GripVertical, MoreHorizontal, Search, X } from '@lucide/vue'
 import { VueDraggable } from 'vue-draggable-plus'
 import { SIDEBAR_DEFAULT_CAP, type SidebarCap, type SidebarCappedSectionId } from '@bookorbit/types'
 import { SidebarGroup, SidebarGroupContent, SidebarMenu } from '@/components/ui/sidebar'
@@ -25,6 +25,9 @@ export interface SidebarEntity {
   /** Libraries discriminate on `type`; scopes and collections on `mediaType`. */
   type?: string
   mediaType?: 'books' | 'podcasts'
+  /** Ownership flags carried through from the entity so `itemEditable` can gate the menu affordance. */
+  isOwner?: boolean
+  accessLevel?: string | null
 }
 
 const props = withDefaults(
@@ -48,6 +51,8 @@ const props = withDefaults(
     tourId?: string
     /** Rail popovers render the body regardless of the stored open state. */
     alwaysOpen?: boolean
+    /** Per-item gate for the ⋯ affordance (the touch alternative to right-click). */
+    itemEditable?: (item: SidebarEntity) => boolean
   }>(),
   {
     indexRouteName: undefined,
@@ -57,6 +62,7 @@ const props = withDefaults(
     persistOrder: undefined,
     tourId: undefined,
     alwaysOpen: false,
+    itemEditable: undefined,
   },
 )
 
@@ -172,6 +178,10 @@ function gripLabel(item: SidebarEntity): string {
   return t('components.sidebar.reorder.gripAria', { name: item.name })
 }
 
+function itemMenuLabel(item: SidebarEntity): string {
+  return t('common.editItem', { name: item.name })
+}
+
 function onGripKeydown(event: KeyboardEvent, id: number) {
   handleGripKeydown(event, id)
 }
@@ -255,8 +265,19 @@ function onGripBlur(id: number) {
                   <SidebarBadge v-if="entityCount(item) !== null">{{ formatCompactNumber(entityCount(item) ?? 0) }}</SidebarBadge>
                 </slot>
               </template>
-              <template v-if="dragEnabled" #trailing>
+              <template v-if="itemEditable || dragEnabled" #trailing>
                 <button
+                  v-if="itemEditable?.(item) && !dragEnabled"
+                  type="button"
+                  data-testid="sidebar-item-menu"
+                  class="flex h-8 w-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground opacity-0 transition-opacity duration-150 hover:text-sidebar-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-sidebar-ring group-hover/menu-item:opacity-100 [@media(hover:none)]:opacity-100"
+                  :aria-label="itemMenuLabel(item)"
+                  @click.stop="handleItemContextMenu($event, item)"
+                >
+                  <MoreHorizontal :size="14" aria-hidden="true" />
+                </button>
+                <button
+                  v-if="dragEnabled"
                   type="button"
                   class="drag-handle flex h-8 w-4 shrink-0 cursor-grab items-center justify-center rounded-sm transition-colors duration-150 hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring"
                   :class="liftedId === item.id ? 'text-primary' : 'text-muted-foreground'"

@@ -88,6 +88,9 @@ export default defineConfig({
         ],
       },
       workbox: {
+        // With injectRegister: false nothing posts SKIP_WAITING, so a new build would wait until every tab closes.
+        skipWaiting: true,
+        clientsClaim: true,
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
         globIgnores: ['**/assets/foliate/**'],
         navigateFallback: 'index.html',

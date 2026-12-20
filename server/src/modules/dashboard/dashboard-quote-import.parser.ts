@@ -26,7 +26,7 @@ interface RawRecord {
   unclosedQuote: boolean;
 }
 
-const HEADER_TEXT_CELLS = new Set(['text', 'quote', 'cau trich', 'noi dung']);
+const HEADER_TEXT_CELLS = new Set(['text', 'quote', 'greeting', 'cau chao', 'loi chao', 'cau trich', 'noi dung']);
 const HEADER_SOURCE_CELLS = new Set(['source', 'nguon', 'nguon trich']);
 const TRUE_VALUES = new Set(['', '1', 'true', 'yes', 'y', 'x', 'co', 'bat', 'on']);
 const FALSE_VALUES = new Set(['0', 'false', 'no', 'n', 'khong', 'tat', 'off']);
@@ -58,7 +58,7 @@ function parseTxt(content: string): DashboardQuoteParseResult {
     rowCount += 1;
 
     const [text, source] = splitTxtLine(trimmed);
-    const code = validate(text, source);
+    const code = !source && text ? 'missing_source' : validate(text, source);
     if (code) errors.push({ line, code });
     else quotes.push({ line, text, source, enabled: true });
   });
@@ -110,7 +110,6 @@ function validateRecord(record: RawRecord): DashboardQuoteImportErrorCode | null
 
 function validate(text: string, source: string): DashboardQuoteImportErrorCode | null {
   if (!text) return 'empty_text';
-  if (!source) return 'missing_source';
   if (text.length > DASHBOARD_QUOTE_TEXT_MAX) return 'text_too_long';
   if (source.length > DASHBOARD_QUOTE_SOURCE_MAX) return 'source_too_long';
   return null;
@@ -118,7 +117,7 @@ function validate(text: string, source: string): DashboardQuoteImportErrorCode |
 
 function isHeader(cells: string[]): boolean {
   const [text = '', source = ''] = cells.map(normalizeWord);
-  return HEADER_TEXT_CELLS.has(text) && HEADER_SOURCE_CELLS.has(source);
+  return HEADER_TEXT_CELLS.has(text) && (cells.length === 1 || HEADER_SOURCE_CELLS.has(source));
 }
 
 function normalizeWord(value: string): string {

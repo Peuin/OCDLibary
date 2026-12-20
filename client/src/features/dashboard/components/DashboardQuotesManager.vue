@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
+import { onMounted, onUnmounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
 import { Check, ChevronLeft, ChevronRight, Loader2, Pencil, Plus, Search, Trash2, Upload, X } from '@lucide/vue'
@@ -7,7 +7,13 @@ import { Check, ChevronLeft, ChevronRight, Loader2, Pencil, Plus, Search, Trash2
 import { DASHBOARD_QUOTE_SOURCE_MAX, DASHBOARD_QUOTE_TEXT_MAX, type DashboardQuote } from '@bookorbit/types'
 import { useDashboardQuotesAdmin } from '../composables/useDashboardQuotesAdmin'
 
+const emit = defineEmits<{ changed: [] }>()
 const { t } = useI18n()
+
+function notifyChanged() {
+  emit('changed')
+}
+
 const {
   items,
   total,
@@ -40,6 +46,10 @@ onMounted(() => {
   void load().catch(handleError)
 })
 
+onUnmounted(() => {
+  if (searchTimer !== null) window.clearTimeout(searchTimer)
+})
+
 function handleError(error: unknown) {
   toast.error(error instanceof Error ? error.message : t('dashboard.quotes.errors.generic'))
 }
@@ -55,13 +65,14 @@ function handleSearchInput(event: Event) {
 async function handleCreate() {
   const text = newText.value.trim()
   const source = newSource.value.trim()
-  if (!text || !source) {
+  if (!text) {
     toast.error(t('dashboard.quotes.errors.required'))
     return
   }
   creating.value = true
   try {
     await create(text, source)
+    notifyChanged()
     newText.value = ''
     newSource.value = ''
     toast.success(t('dashboard.quotes.toasts.added'))
@@ -86,6 +97,7 @@ async function runBusy(id: number, action: () => Promise<void>) {
   busyIds.add(id)
   try {
     await action()
+    notifyChanged()
   } catch (error) {
     handleError(error)
   } finally {
@@ -96,7 +108,7 @@ async function runBusy(id: number, action: () => Promise<void>) {
 function saveEdit(quote: DashboardQuote) {
   const text = editText.value.trim()
   const source = editSource.value.trim()
-  if (!text || !source) {
+  if (!text) {
     toast.error(t('dashboard.quotes.errors.required'))
     return
   }
@@ -111,7 +123,7 @@ function toggleEnabled(quote: DashboardQuote) {
 }
 
 function deleteQuote(quote: DashboardQuote) {
-  if (!window.confirm(t('dashboard.quotes.confirmDelete', { source: quote.source }))) return
+  if (!window.confirm(t('dashboard.quotes.confirmDelete', { source: quote.source || quote.text }))) return
   void runBusy(quote.id, () => remove(quote.id))
 }
 
@@ -126,6 +138,7 @@ async function handleFileChange(event: Event) {
   if (!file) return
   try {
     const result = await importFile(file)
+    if (result.imported) notifyChanged()
     if (result.errors.length === 0) toast.success(t('dashboard.quotes.import.success', { count: result.imported }, result.imported))
     else toast.warning(t('dashboard.quotes.import.partial', { count: result.errors.length }, result.errors.length))
   } catch (error) {
@@ -148,8 +161,6 @@ function handleNextPage() {
 
 <template>
   <div class="space-y-4">
-    <p class="text-xs text-muted-foreground">{{ t('dashboard.quotes.hint') }}</p>
-
     <!-- Add -->
     <form class="space-y-2 rounded-lg border border-border bg-card p-3" @submit.prevent="handleCreate">
       <label class="block text-xs font-medium text-foreground" for="dashboard-quote-new-text">{{ t('dashboard.quotes.textLabel') }}</label>
@@ -315,7 +326,7 @@ function handleNextPage() {
             </button>
             <div class="min-w-0 grow">
               <p class="break-words text-sm text-foreground">{{ quote.text }}</p>
-              <p class="mt-0.5 text-xs font-semibold text-primary">({{ quote.source }})</p>
+              <p v-if="quote.source" class="mt-0.5 break-words text-xs font-semibold text-primary">({{ quote.source }})</p>
             </div>
             <div class="flex shrink-0 items-center gap-1">
               <button

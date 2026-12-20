@@ -21,6 +21,13 @@ export const UPLOAD_SUPPORTED_FORMATS = [
 
 export type UploadSupportedFormat = (typeof UPLOAD_SUPPORTED_FORMATS)[number];
 
+// Word/document sources accepted at the upload boundary. They are converted to
+// EPUB before storage, so book files on disk are never persisted in these formats.
+export const EPUB_CONVERTIBLE_UPLOAD_FORMATS = ["docx", "doc"] as const;
+
+export type EpubConvertibleUploadFormat =
+  (typeof EPUB_CONVERTIBLE_UPLOAD_FORMATS)[number];
+
 export const UploadErrorCode = {
   TooLarge: "UPLOAD_TOO_LARGE",
   Empty: "UPLOAD_EMPTY",
@@ -38,12 +45,16 @@ export const UploadErrorCode = {
   ImportFailed: "UPLOAD_IMPORT_FAILED",
 } as const;
 
-export type UploadErrorCode = (typeof UploadErrorCode)[keyof typeof UploadErrorCode];
+export type UploadErrorCode =
+  (typeof UploadErrorCode)[keyof typeof UploadErrorCode];
 
 export type UploadTarget =
-  { kind: "library"; libraryId: number; folderId?: number } | { kind: "existing_book"; bookId: number } | { kind: "book_dock" };
+  | { kind: "library"; libraryId: number; folderId?: number }
+  | { kind: "existing_book"; bookId: number }
+  | { kind: "book_dock" };
 
-export type UploadSessionStatus = "receiving" | "processing" | "completed" | "failed" | "cancelled" | "expired";
+export type UploadSessionStatus =
+  "receiving" | "processing" | "completed" | "failed" | "cancelled" | "expired";
 
 export interface CreateUploadSessionRequest {
   filename: string;

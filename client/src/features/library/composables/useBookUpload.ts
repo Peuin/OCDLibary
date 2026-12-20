@@ -3,7 +3,25 @@ import { getValidToken } from '@/lib/api'
 import type { UploadResult } from '@bookorbit/types'
 import { useAppInfo } from '@/features/settings/composables/useAppInfo'
 
-export const SUPPORTED_FORMATS = ['epub', 'kepub', 'pdf', 'mobi', 'azw3', 'cbz', 'cbr', 'cb7', 'fb2', 'm4b', 'm4a', 'mp3', 'opus', 'ogg', 'flac']
+export const SUPPORTED_FORMATS = [
+  'epub',
+  'kepub',
+  'pdf',
+  'mobi',
+  'azw3',
+  'cbz',
+  'cbr',
+  'cb7',
+  'fb2',
+  'docx',
+  'doc',
+  'm4b',
+  'm4a',
+  'mp3',
+  'opus',
+  'ogg',
+  'flac',
+]
 export const SUPPORTED_FORMATS_ACCEPT = SUPPORTED_FORMATS.map((f) => `.${f}`).join(',')
 export const MAX_UPLOAD_BYTES = 500 * 1024 * 1024 // 500 MB
 

@@ -64,10 +64,19 @@ describe('parseDashboardQuoteFile (csv)', () => {
     ]);
   });
 
-  it('reports missing sources, bad flags and an unclosed quote by line', () => {
-    const result = parseDashboardQuoteFile('Không nguồn,\nCâu,Ga 1,maybe\nOk,Ga 1\n"chưa đóng,Ga 2', 'csv');
+  it('accepts a single greeting column and an optional source', () => {
+    const result = parseDashboardQuoteFile('Câu chào\n"Xin chào, bạn!"\nChúc một ngày vui,', 'csv');
+    expect(result.errors).toEqual([]);
+    expect(result.quotes).toEqual([
+      { line: 2, text: 'Xin chào, bạn!', source: '', enabled: true },
+      { line: 3, text: 'Chúc một ngày vui', source: '', enabled: true },
+    ]);
+  });
+
+  it('reports empty greetings, bad flags and an unclosed quote by line', () => {
+    const result = parseDashboardQuoteFile(',Nguồn,\nCâu,Ga 1,maybe\nOk,Ga 1\n"chưa đóng,Ga 2', 'csv');
     expect(result.errors).toEqual([
-      { line: 1, code: 'missing_source' },
+      { line: 1, code: 'empty_text' },
       { line: 2, code: 'invalid_enabled' },
       { line: 4, code: 'unclosed_quote' },
     ]);

@@ -138,4 +138,12 @@ export function findMatchingCfiRange<T extends { cfi: string | null | undefined 
   if (!selectedCfi) return null
   return items.find((item) => item.cfi != null && cfiRangesMatch(selectedCfi, item.cfi)) ?? null
 }
+
+export const EPUB_SIDEBAR_TABS = ['chapters', 'bookmarks', 'search', 'highlights'] as const
+export type EpubSidebarTab = (typeof EPUB_SIDEBAR_TABS)[number]
+
+// Mirrors PdfSidebarLayout: `sheet` is a phone bottom sheet, `overlay` floats above the page
+// on tablets, `dock` sits beside the page and reflows it on wide screens.
+export type EpubSidebarLayout = 'sheet' | 'overlay' | 'dock'
+
 import { formatDate as formatLocaleDate } from '@/i18n/formatters'

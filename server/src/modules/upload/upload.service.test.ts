@@ -20,6 +20,7 @@ import { parsePdfFile } from '../metadata/lib/pdf-parser';
 import { computeFileHash } from '../scanner/lib/hash';
 import { books } from '../../db/schema';
 
+import { ConversionError } from '../converter/converter-client.service';
 import { UploadService } from './upload.service';
 
 const mockFsAccess = fsAccess as MockedFunction<typeof fsAccess>;
@@ -108,6 +109,7 @@ describe('UploadService', () => {
 
   const moduleRef = { get: vi.fn().mockReturnValue(null) };
   const pathPolicy = { assertWithinRoot: vi.fn() };
+  const converter = { isConfigured: vi.fn(), convertToEpub: vi.fn() };
 
   let service: UploadService;
 
@@ -126,12 +128,15 @@ describe('UploadService', () => {
       processor as any,
       moduleRef as any,
       pathPolicy as any,
+      converter as any,
     );
 
     validator.sanitizeFilename.mockReturnValue('book.epub');
     validator.validateFormat.mockReturnValue('epub');
     validator.validateContent.mockResolvedValue(undefined);
     pathPolicy.assertWithinRoot.mockResolvedValue('/library/book.epub');
+    converter.isConfigured.mockReturnValue(false);
+    converter.convertToEpub.mockResolvedValue(undefined);
     storage.streamToTemp.mockResolvedValue({ tempPath: '/tmp/upload.bin', sizeBytes: 456 });
     storage.moveToPath.mockResolvedValue(undefined);
     storage.cleanup.mockResolvedValue(undefined);
@@ -209,6 +214,57 @@ describe('UploadService', () => {
       456,
     );
     expect(processor.processNewBookImportAsync).toHaveBeenCalledWith(99, 1, '/library/Frank Herbert/Dune.epub', 'epub');
+  });
+
+  it('converts a .docx upload to epub before storing the book', async () => {
+    validator.sanitizeFilename.mockReturnValue('book.docx');
+    validator.validateFormat.mockReturnValue('docx');
+    converter.isConfigured.mockReturnValue(true);
+    mockStat.mockResolvedValue({ ino: 12345n, mtime: new Date('2025-01-01'), size: 789 } as any);
+    db.select
+      .mockReturnValueOnce(selectChain([{ id: 1, allowedFormats: [], fileNamingPattern: null }]))
+      .mockReturnValueOnce(selectChain([{ id: 2, libraryId: 1, path: '/library' }]));
+
+    const result = await service.upload(1, 2, 'raw.docx', {} as any, user);
+
+    expect(converter.convertToEpub).toHaveBeenCalledWith({
+      sourcePath: '/tmp/upload.bin',
+      sizeBytes: 456,
+      format: 'docx',
+      outputPath: '/tmp/upload.bin.epub',
+    });
+    expect(storage.cleanup).toHaveBeenCalledWith('/tmp/upload.bin');
+    expect(storage.moveToPath).toHaveBeenCalledWith('/tmp/upload.bin.epub', '/library/book/book.epub');
+    expect(processor.createBookRecord).toHaveBeenCalledWith(1, 2, '/library/book', '/library/book/book.epub', 'book/book.epub', 'epub', 789);
+    expect(result).toEqual({ bookId: 99, filename: 'book.epub', format: 'epub', sizeBytes: 789 });
+  });
+
+  it('rejects a word upload when the conversion service is not configured', async () => {
+    validator.sanitizeFilename.mockReturnValue('book.docx');
+    validator.validateFormat.mockReturnValue('docx');
+    db.select
+      .mockReturnValueOnce(selectChain([{ id: 1, allowedFormats: [], fileNamingPattern: null }]))
+      .mockReturnValueOnce(selectChain([{ id: 2, libraryId: 1, path: '/library' }]));
+
+    await expect(service.upload(1, 2, 'raw.docx', {} as any, user)).rejects.toBeInstanceOf(ServiceUnavailableException);
+    expect(converter.convertToEpub).not.toHaveBeenCalled();
+    expect(storage.cleanup).toHaveBeenCalledWith('/tmp/upload.bin');
+  });
+
+  it('fails the upload when word conversion fails', async () => {
+    validator.sanitizeFilename.mockReturnValue('book.docx');
+    validator.validateFormat.mockReturnValue('docx');
+    converter.isConfigured.mockReturnValue(true);
+    converter.convertToEpub.mockRejectedValue(new ConversionError('conversion_failed', true, 'bad input'));
+    db.select
+      .mockReturnValueOnce(selectChain([{ id: 1, allowedFormats: [], fileNamingPattern: null }]))
+      .mockReturnValueOnce(selectChain([{ id: 2, libraryId: 1, path: '/library' }]));
+
+    await expect(service.upload(1, 2, 'raw.docx', {} as any, user)).rejects.toMatchObject({
+      response: { errorCode: 'UPLOAD_IMPORT_FAILED' },
+    });
+    expect(storage.cleanup).toHaveBeenCalledWith('/tmp/upload.bin.epub');
+    expect(storage.cleanup).toHaveBeenCalledWith('/tmp/upload.bin');
   });
 
   it('stores the directory-entry spelling when an upload targets a case-insensitive parent path', async () => {
@@ -939,6 +995,41 @@ describe('UploadService', () => {
       expect(result.format).toBe('epub');
       expect(result.bookStatus).toBe('present');
       expect(result.role).toBe('content');
+    });
+
+    it('converts a .docx attachment to epub before adding it to the book', async () => {
+      validator.sanitizeFilename.mockReturnValue('book.docx');
+      validator.validateFormat.mockReturnValue('docx');
+      converter.isConfigured.mockReturnValue(true);
+      mockStat.mockResolvedValue({ ino: 12345n, mtime: new Date('2025-01-01'), size: 789 } as any);
+      insertReturning.mockResolvedValue([
+        {
+          id: 55,
+          format: 'epub',
+          role: 'content',
+          sizeBytes: 789,
+          absolutePath: '/library/Book Title/book.epub',
+          createdAt: new Date('2025-01-01'),
+          durationSeconds: null,
+        },
+      ]);
+      db.select.mockReturnValueOnce(selectJoinChain([makeBookRow()])).mockReturnValueOnce(noHashConflict());
+      mockElection({ primaryFileId: 99, status: 'present', formatPriority: ['epub'] }, [
+        { id: 55, format: 'epub', sizeBytes: 789 },
+        { id: 99, format: 'epub', sizeBytes: 1000 },
+      ]);
+
+      const result = await service.addFileToBook(10, 'raw.docx', {} as any, user);
+
+      expect(converter.convertToEpub).toHaveBeenCalledWith({
+        sourcePath: '/tmp/upload.bin',
+        sizeBytes: 456,
+        format: 'docx',
+        outputPath: '/tmp/upload.bin.epub',
+      });
+      expect(storage.moveToPath).toHaveBeenCalledWith('/tmp/upload.bin.epub', '/library/Book Title/book.epub');
+      expect(insertValues).toHaveBeenCalledWith(expect.objectContaining({ format: 'epub', role: 'content', sizeBytes: 789 }));
+      expect(result.format).toBe('epub');
     });
 
     it.each([

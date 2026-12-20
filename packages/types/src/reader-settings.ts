@@ -168,7 +168,7 @@ export const EPUB_READER_DEFAULTS: EpubReaderSettings = {
   maxBlockSize: 1440,
   justify: true,
   hyphenate: true,
-  flow: "paginated",
+  flow: "scrolled",
   overrideBookFormatting: true,
   footerDisplayMode: 0,
   fixedLayoutSpread: "auto",

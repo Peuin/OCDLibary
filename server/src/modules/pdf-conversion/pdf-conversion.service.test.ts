@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { RequestUser } from '../../common/types/request-user';
 import type { BookService } from '../book/book.service';
-import type { ConverterClientService } from './converter-client.service';
+import type { ConverterClientService } from '../converter/converter-client.service';
 import type { PdfCacheService } from './pdf-cache.service';
 import type { PdfConversionRepository } from './pdf-conversion.repository';
 import { PdfConversionService } from './pdf-conversion.service';

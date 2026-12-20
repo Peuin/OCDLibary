@@ -6,6 +6,7 @@
     "cancel": "Hủy",
     "delete": "Xóa",
     "edit": "Sửa",
+    "editItem": "Sửa {name}",
     "close": "Đóng",
     "confirm": "Xác nhận",
     "loading": "Đang tải...",
@@ -8257,7 +8258,7 @@
       "tabs": {
         "widgets": "Tiện ích",
         "shelves": "Kệ sách",
-        "quotes": "Câu trích"
+        "quotes": "Câu chào"
       },
       "widgetNames": {
         "readingStreak": "Chuỗi ngày đọc",
@@ -8471,35 +8472,35 @@
       "confirmUnlinkCollection": "Gỡ liên kết bộ sưu tập? Kệ sẽ giữ nguyên {count, plural, one {# sách} other {# sách}} hiện có dưới dạng sách riêng."
     },
     "quotes": {
-      "hint": "Câu trích dùng chung cho mọi người. Mỗi lần vào trang tổng quan sẽ hiện ngẫu nhiên một câu đang bật, không trùng câu lần trước. Thay đổi được lưu ngay.",
-      "textLabel": "Câu trích",
-      "sourceLabel": "Nguồn trích",
+      "hint": "Câu chào và câu trích dùng chung cho mọi người. Bật ít nhất hai câu để tự động chuyển.",
+      "textLabel": "Câu chào hoặc câu trích",
+      "sourceLabel": "Nguồn trích (tùy chọn)",
       "sourcePlaceholder": "Ví dụ: Ga 1,1",
       "add": "Thêm",
-      "listTitle": "{count, plural, other {# câu trích}}",
-      "searchPlaceholder": "Tìm câu trích hoặc nguồn",
-      "empty": "Chưa có câu trích nào. Thêm ở trên hoặc tải lên từ file.",
+      "listTitle": "{count, plural, other {# câu}}",
+      "searchPlaceholder": "Tìm nội dung hoặc nguồn",
+      "empty": "Chưa có câu nào. Hãy thêm câu chào hoặc nhập từ tệp.",
       "toggle": "Hiện trên trang tổng quan",
-      "edit": "Sửa câu trích",
-      "delete": "Xóa câu trích",
-      "confirmDelete": "Xóa câu trích ({source}) cho mọi người?",
+      "edit": "Sửa câu",
+      "delete": "Xóa câu",
+      "confirmDelete": "Xóa câu “{source}” cho mọi người?",
       "prev": "Trước",
       "next": "Sau",
       "pageOf": "Trang {page}/{pages}",
       "toasts": {
-        "added": "Đã thêm câu trích"
+        "added": "Đã thêm câu"
       },
       "errors": {
         "generic": "Có lỗi khi xử lý câu trích.",
-        "required": "Hãy nhập cả câu trích và nguồn trích."
+        "required": "Hãy nhập nội dung câu chào."
       },
       "import": {
         "title": "Tải lên từ file",
         "formatTxt": "TXT: mỗi dòng một câu, cuối dòng ghi nguồn trong ngoặc, ví dụ: Lúc khởi đầu đã có Ngôi Lời (Ga 1,1).",
-        "formatCsv": "CSV: các cột câu trích, nguồn và cột bật (có/không) tùy chọn. Nguồn có dấu phẩy thì đặt trong ngoặc kép, ví dụ \"Ga 1,1\".",
+        "formatCsv": "CSV: mỗi dòng một câu chào. Có thể thêm cột nguồn và cột bật (có/không) theo thứ tự này. Đặt nội dung có dấu phẩy trong ngoặc kép.",
         "choose": "Chọn file",
         "summary": "Đã thêm {imported} câu, bỏ qua {skipped} câu trùng, {errors} dòng lỗi.",
-        "success": "{count, plural, other {Đã thêm # câu trích}}",
+        "success": "{count, plural, other {Đã thêm # câu}}",
         "partial": "{count, plural, other {# dòng không thêm được}}",
         "lineError": "Dòng {line}: {reason}",
         "codes": {
@@ -8511,6 +8512,21 @@
           "too_many_columns": "có nhiều hơn 3 cột",
           "invalid_enabled": "cột bật chỉ nhận có hoặc không"
         }
+      },
+      "manage": "Quản lý câu chào",
+      "rotation": {
+        "title": "Chuyển câu chào",
+        "interval": "Tự động chuyển sau",
+        "seconds": "{seconds} giây",
+        "off": "Chỉ đổi khi mở trang",
+        "effect": "Hiệu ứng",
+        "fade": "Mờ dần",
+        "slide": "Trượt lên",
+        "none": "Không hiệu ứng",
+        "saved": "Đã lưu cách chuyển câu chào",
+        "retry": "Tải lại cài đặt chuyển câu",
+        "pause": "Tạm dừng chuyển câu",
+        "resume": "Tiếp tục chuyển câu"
       }
     }
   },
@@ -9992,6 +10008,7 @@
       "resultCount": "{count, plural, =0 {no results} other {# results}}"
     },
     "sidebar": {
+      "tabsLabel": "Điều hướng sách",
       "tabs": {
         "chapters": "Chương",
         "bookmarks": "Dấu trang",

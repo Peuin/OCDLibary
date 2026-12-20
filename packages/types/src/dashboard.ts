@@ -406,7 +406,19 @@ export const DASHBOARD_QUOTE_PAGE_SIZE_MAX = 100;
 export const DASHBOARD_QUOTE_IMPORT_MAX_BYTES = 1024 * 1024;
 export const DASHBOARD_QUOTE_IMPORT_MAX_ROWS = 5000;
 
-/** A quote an administrator curates for the dashboard header, cited by its source (e.g. "Ga 1,1"). */
+export const DASHBOARD_QUOTE_EFFECTS = ["fade", "slide", "none"] as const;
+export const DASHBOARD_QUOTE_INTERVALS = [0, 5, 10, 15, 30, 60, 120, 300] as const;
+
+export interface DashboardQuoteRotation {
+  effect: (typeof DASHBOARD_QUOTE_EFFECTS)[number];
+  intervalSeconds: (typeof DASHBOARD_QUOTE_INTERVALS)[number];
+}
+
+export const DEFAULT_DASHBOARD_QUOTE_ROTATION: DashboardQuoteRotation = {
+  effect: "fade",
+  intervalSeconds: 0,
+};
+
 export interface DashboardQuote {
   id: number;
   text: string;
@@ -435,7 +447,7 @@ export interface DashboardQuotePage {
 
 export interface CreateDashboardQuoteRequest {
   text: string;
-  source: string;
+  source?: string;
   enabled?: boolean;
 }
 

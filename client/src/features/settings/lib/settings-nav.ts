@@ -517,6 +517,14 @@ export const SETTINGS_NAV: readonly SettingsNavGroup[] = [
         isVisible: anyPermission('manage_app_settings'),
       },
       {
+        id: 'dashboard-quotes',
+        routeName: 'settings-admin-dashboard-quotes',
+        labelKey: 'dashboard.settings.tabs.quotes',
+        icon: ScrollText,
+        keywords: 'dashboard greetings quotes tổng quan lời chào câu trích csv txt import hiệu ứng thời gian',
+        isVisible: anyPermission(Permission.ManageAppSettings),
+      },
+      {
         id: 'admin-translation',
         routeName: 'settings-admin-translation',
         labelKey: 'settings.admin.tabs.translation',

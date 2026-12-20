@@ -3,7 +3,7 @@ import { Interval } from '@nestjs/schedule';
 import { rename, rm, stat } from 'fs/promises';
 
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
-import { ConversionError, ConverterClientService, ConverterUnavailableError } from './converter-client.service';
+import { ConversionError, ConverterClientService, ConverterUnavailableError } from '../converter/converter-client.service';
 import { PdfCacheService } from './pdf-cache.service';
 import { MAX_ATTEMPTS, PdfConversionRepository, type ClaimedConversion } from './pdf-conversion.repository';
 import { pdfSourceKey } from './source-key';

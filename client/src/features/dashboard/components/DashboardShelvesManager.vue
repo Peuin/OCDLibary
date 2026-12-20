@@ -250,7 +250,7 @@ async function handleAddShelf() {
           <select
             :id="`shelf-collection-${shelf.id}`"
             :value="shelf.collectionId ?? ''"
-            class="h-8 w-full appearance-none rounded-md border border-input bg-background px-2 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+            class="h-8 w-full rounded-md border border-input bg-background px-2 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
             :disabled="busyIds.has(shelf.id)"
             @change="handleCollectionLink(shelf, $event)"
           >

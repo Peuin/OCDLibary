@@ -19,6 +19,10 @@ const contextMenuCollection = ref<Collection | null>(null)
 const contextMenuPosition = ref<{ x: number; y: number } | null>(null)
 const editingCollection = ref<Collection | null>(null)
 
+function isCollectionEditable(item: EntityIndexItem): boolean {
+  return item.isOwner === true
+}
+
 function openCreate() {
   createOpen.value = true
 }
@@ -74,6 +78,7 @@ onMounted(() => {
       :empty-hint="t('components.entityIndex.collectionsEmptyHint')"
       can-add
       :add-label="t('components.sidebar.newCollection')"
+      :item-editable="isCollectionEditable"
       @add="openCreate"
       @item-contextmenu="handleCollectionContextMenu"
     />

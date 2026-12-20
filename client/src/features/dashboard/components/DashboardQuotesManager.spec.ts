@@ -5,6 +5,8 @@ import type { DashboardQuoteImportResult, DashboardQuotePage } from '@bookorbit/
 import { setI18nLocale } from '@/i18n'
 
 const api = vi.hoisted(() => ({
+  fetchQuoteRotation: vi.fn<() => Promise<unknown>>(),
+  saveQuoteRotation: vi.fn<(rotation: unknown) => Promise<unknown>>(),
   fetchDashboardQuotes: vi.fn<() => Promise<DashboardQuotePage>>(),
   importDashboardQuotes: vi.fn<(file: File) => Promise<DashboardQuoteImportResult>>(),
   updateDashboardQuote: vi.fn<(id: number, body: { enabled?: boolean }) => Promise<unknown>>(),
@@ -15,17 +17,44 @@ const api = vi.hoisted(() => ({
 vi.mock('../api/dashboard-quote.api', () => api)
 vi.mock('vue-sonner', () => ({ toast: { success: vi.fn<() => void>(), error: vi.fn<() => void>(), warning: vi.fn<() => void>() } }))
 
+import DashboardQuotesSettings from '@/features/settings/DashboardQuotesSettings.vue'
 import DashboardQuotesManager from './DashboardQuotesManager.vue'
 
 const quote = { id: 1, text: 'Lúc khởi đầu đã có Ngôi Lời', source: 'Ga 1,1', enabled: true, createdAt: '', updatedAt: '' }
 
 beforeEach(async () => {
   vi.clearAllMocks()
+  api.fetchQuoteRotation.mockResolvedValue({ effect: 'fade', intervalSeconds: 0 })
   api.fetchDashboardQuotes.mockResolvedValue({ items: [quote], total: 1, page: 1, pageSize: 20 })
   await setI18nLocale('vi')
 })
 
 describe('DashboardQuotesManager', () => {
+  it('creates greetings without a citation', async () => {
+    const wrapper = mount(DashboardQuotesManager)
+    await flushPromises()
+    await wrapper.get('#dashboard-quote-new-text').setValue('Xin chào!')
+    await wrapper.get('#dashboard-quote-new-text').trigger('submit')
+    await flushPromises()
+    expect(api.createDashboardQuote).toHaveBeenCalledWith({ text: 'Xin chào!', source: '' })
+    expect(wrapper.emitted('changed')).toHaveLength(1)
+  })
+
+  it('saves the chosen interval and effect together', async () => {
+    const settings = { intervalSeconds: 15, effect: 'slide' }
+    api.saveQuoteRotation.mockResolvedValue(settings)
+    const wrapper = mount(DashboardQuotesSettings)
+    await flushPromises()
+    const [interval, effect] = wrapper.findAll('select')
+    await interval!.setValue('15')
+    await effect!.setValue('slide')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(api.saveQuoteRotation).toHaveBeenCalledWith(settings)
+    expect(wrapper.find('#dashboard-quote-new-text').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="dashboard-quote-file"]').exists()).toBe(true)
+  })
+
   it('lists quotes with their source', async () => {
     const wrapper = mount(DashboardQuotesManager)
     await flushPromises()

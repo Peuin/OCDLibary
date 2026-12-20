@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref } from 'vue'
+import { RouterLink } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { DASHBOARD_SHELF_BOOKS_MAX } from '@bookorbit/types'
-import { AlertTriangle, Loader2, RefreshCw, Settings2, Sparkles } from '@lucide/vue'
+import { AlertTriangle, Loader2, Pause, Play, Pencil, RefreshCw, Settings2, Sparkles } from '@lucide/vue'
 
 import { usePermissions } from '@/features/auth/composables/usePermissions'
 import { useLibraries } from '@/features/library/composables/useLibraries'
@@ -21,7 +22,11 @@ const { libraries, loading: librariesLoading, loaded: librariesLoaded, error: li
 const { shelfLayout, applySharedConfig } = useDashboardConfig()
 const { featuredShelves, orderedShelves: shelves, defaultLayout, loaded: sharedLoaded, load: loadSharedConfig } = useDashboardSharedConfig()
 const { maybeStartTour } = useOnboardingTour()
-const { quote, loadQuote } = useDashboardQuote()
+const { quote, rotation, canRotate, paused, togglePause, refresh: refreshQuotes } = useDashboardQuote()
+const transitionStart = computed(() => {
+  if (rotation.value.effect === 'none') return ''
+  return rotation.value.effect === 'slide' ? 'motion-safe:translate-y-2 motion-safe:opacity-0' : 'motion-safe:opacity-0'
+})
 
 const settingsOpen = ref(false)
 const dashboardRevision = ref(0)
@@ -65,7 +70,6 @@ async function refreshSharedConfig() {
 onMounted(() => {
   void fetchLibraries()
   void refreshSharedConfig()
-  void loadQuote()
   nextTick(() => {
     setTimeout(maybeStartTour, 500)
   })
@@ -102,16 +106,45 @@ onMounted(() => {
         <DashboardWelcome v-else-if="libraryState === 'empty'" :can-create="hasPermission('manage_libraries')" />
         <template v-else>
           <div class="animate-fade-up flex items-start justify-between gap-3 px-1" style="animation-delay: 40ms">
-            <figure v-if="quote" class="flex min-w-0 items-start gap-2" data-testid="dashboard-quote">
-              <Sparkles :size="16" class="mt-1 shrink-0 text-primary" aria-hidden="true" />
-              <div class="min-w-0">
-                <blockquote class="text-[1.05rem] font-medium leading-snug tracking-[-0.01em] text-foreground sm:text-[1.18rem]">
-                  {{ quote.text }}
-                </blockquote>
-                <figcaption class="mt-0.5 text-sm font-semibold text-primary">({{ quote.source }})</figcaption>
-              </div>
-            </figure>
-            <div v-else />
+            <div class="flex min-w-0 items-start gap-2">
+              <figure v-if="quote" class="flex min-w-0 items-start gap-2" data-testid="dashboard-quote">
+                <Sparkles :size="16" class="mt-1 shrink-0 text-primary" aria-hidden="true" />
+                <Transition
+                  mode="out-in"
+                  :enter-active-class="transitionStart ? 'motion-safe:transition-all motion-safe:duration-300' : ''"
+                  :enter-from-class="transitionStart"
+                  :leave-active-class="transitionStart ? 'motion-safe:transition-opacity motion-safe:duration-150' : ''"
+                  :leave-to-class="transitionStart ? 'motion-safe:opacity-0' : ''"
+                >
+                  <div :key="quote.id" class="min-w-0 break-words">
+                    <blockquote class="text-[1.05rem] font-medium leading-snug tracking-[-0.01em] text-foreground sm:text-[1.18rem]">
+                      {{ quote.text }}
+                    </blockquote>
+                    <figcaption v-if="quote.source" class="mt-0.5 text-sm font-semibold text-primary">({{ quote.source }})</figcaption>
+                  </div>
+                </Transition>
+              </figure>
+              <button
+                v-if="canRotate"
+                type="button"
+                class="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+                :aria-label="paused ? t('dashboard.quotes.rotation.resume') : t('dashboard.quotes.rotation.pause')"
+                @click="togglePause"
+              >
+                <Play v-if="paused" :size="16" />
+                <Pause v-else :size="16" />
+              </button>
+              <RouterLink
+                v-if="hasPermission('manage_app_settings')"
+                :to="{ name: 'settings-admin-dashboard-quotes' }"
+                class="inline-flex shrink-0 items-center gap-1 rounded-md p-1 text-sm text-muted-foreground hover:bg-muted hover:text-foreground"
+                :title="t('dashboard.quotes.manage')"
+                :aria-label="t('dashboard.quotes.manage')"
+              >
+                <Pencil :size="15" />
+                <span v-if="!quote">{{ t('dashboard.quotes.manage') }}</span>
+              </RouterLink>
+            </div>
             <!-- Icon-only below sm so the greeting keeps its width; the label stays available to assistive tech. -->
             <button
               type="button"
@@ -150,6 +183,11 @@ onMounted(() => {
       </div>
     </main>
 
-    <DashboardSettingsSheet v-model:open="settingsOpen" @saved="handleDashboardSettingsSaved" @shared-changed="refreshSharedConfig" />
+    <DashboardSettingsSheet
+      v-model:open="settingsOpen"
+      @quotes-changed="refreshQuotes"
+      @saved="handleDashboardSettingsSaved"
+      @shared-changed="refreshSharedConfig"
+    />
   </div>
 </template>

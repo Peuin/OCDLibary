@@ -182,7 +182,7 @@ onUnmounted(() => search.value?.stopSearch())
           type="search"
           :placeholder="t('reader.pdf.sidebar.searchPlaceholder')"
           :aria-label="t('reader.pdf.sidebar.searchPlaceholder')"
-          class="h-9 w-full rounded-md border border-border bg-background ps-9 pe-9 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-primary focus:ring-1 focus:ring-primary"
+          class="h-9 w-full rounded-md border border-border bg-background ps-9 pe-9 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-primary focus:ring-1 focus:ring-primary [&::-webkit-search-cancel-button]:hidden"
           @keydown="handleKeydown"
         />
         <button

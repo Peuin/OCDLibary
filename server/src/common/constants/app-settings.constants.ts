@@ -2,6 +2,7 @@ import type { AuthorAutoEnrichmentConfig, DefaultLibraryAccessConfig, OidcAutoPr
 
 export const APP_SETTING_KEYS = {
   ALLOW_REGISTRATION: 'allow_registration',
+  DASHBOARD_QUOTE_ROTATION: 'dashboard_quote_rotation',
   DASHBOARD_DEFAULT_LAYOUT: 'dashboard_default_layout',
   OPDS_ENABLED: 'opds_enabled',
   CONTENT_SEARCH_ENABLED: 'content_search_enabled',

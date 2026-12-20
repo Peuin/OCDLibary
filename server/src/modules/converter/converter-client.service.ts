@@ -29,11 +29,14 @@ export class ConversionError extends Error {
   }
 }
 
+export type ConversionOutputFormat = 'pdf' | 'epub';
+
 interface ConvertInput {
   sourcePath: string;
   sizeBytes: number;
   format: string;
   outputPath: string;
+  output: ConversionOutputFormat;
 }
 
 @Injectable()
@@ -48,7 +51,15 @@ export class ConverterClientService {
     return this.config.maxSourceBytes;
   }
 
-  async convertToPdf(input: ConvertInput): Promise<void> {
+  convertToPdf(input: Omit<ConvertInput, 'output'>): Promise<void> {
+    return this.convert({ ...input, output: 'pdf' });
+  }
+
+  convertToEpub(input: Omit<ConvertInput, 'output'>): Promise<void> {
+    return this.convert({ ...input, output: 'epub' });
+  }
+
+  private async convert(input: ConvertInput): Promise<void> {
     const signal = AbortSignal.timeout(this.config.timeoutMs);
     try {
       const response = await this.send(input, signal);
@@ -69,6 +80,7 @@ export class ConverterClientService {
     if (!this.config.url) return Promise.reject(new ConverterUnavailableError('Converter is not configured'));
     const url = new URL(`${this.config.url}/convert`);
     url.searchParams.set('format', input.format);
+    url.searchParams.set('output', input.output);
     const request = url.protocol === 'https:' ? httpsRequest : httpRequest;
 
     return new Promise((resolve, reject) => {

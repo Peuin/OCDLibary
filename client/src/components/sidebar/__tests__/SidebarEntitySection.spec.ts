@@ -281,4 +281,52 @@ describe('SidebarEntitySection', () => {
       expect(wrapper.find('button[aria-expanded]').exists()).toBe(false)
     })
   })
+
+  describe('item menu affordance', () => {
+    const ownable = (item: { isOwner?: boolean }) => item.isOwner === true
+
+    function mountOwnable(isOwner: boolean, overrides: Record<string, unknown> = {}) {
+      return mountSection(0, {
+        items: [{ id: 1, displayOrder: 0, name: 'Scope', icon: null, isOwner }],
+        itemEditable: ownable,
+        ...overrides,
+      })
+    }
+
+    it('shows the menu button only on items the gate accepts', () => {
+      expect(mountOwnable(true).find('[data-testid="sidebar-item-menu"]').exists()).toBe(true)
+      expect(mountOwnable(false).find('[data-testid="sidebar-item-menu"]').exists()).toBe(false)
+    })
+
+    it('emits item-contextmenu with the item and the click coordinates', async () => {
+      const wrapper = mountOwnable(true)
+
+      await wrapper.get('[data-testid="sidebar-item-menu"]').trigger('click', { clientX: 30, clientY: 40 })
+
+      const emitted = wrapper.emitted('item-contextmenu')
+      expect(emitted).toHaveLength(1)
+      expect((emitted?.[0]?.[0] as { id: number }).id).toBe(1)
+      expect((emitted?.[0]?.[1] as MouseEvent).clientX).toBe(30)
+    })
+
+    it('renders no menu buttons when the gate prop is absent', () => {
+      const wrapper = mountSection(0, { items: [{ id: 1, displayOrder: 0, name: 'Scope', icon: null, isOwner: true }] })
+
+      expect(wrapper.find('[data-testid="sidebar-item-menu"]').exists()).toBe(false)
+    })
+
+    it('yields the trailing slot to the grip while reorder mode is on', async () => {
+      const wrapper = mountSection(9, {
+        itemEditable: ownable,
+        items: makeItems(9).map((item) => ({ ...item, isOwner: true })),
+      })
+      const enterReorder = wrapper.findAllComponents({ name: 'DropdownMenuItem' }).find((item) => item.text().trim() === 'Reorder')
+      if (!enterReorder) throw new Error('Expected a reorder menu item')
+
+      await enterReorder.trigger('click')
+
+      expect(wrapper.find('.drag-handle').exists()).toBe(true)
+      expect(wrapper.find('[data-testid="sidebar-item-menu"]').exists()).toBe(false)
+    })
+  })
 })

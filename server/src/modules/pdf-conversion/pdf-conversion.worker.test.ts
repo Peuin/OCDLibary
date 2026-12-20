@@ -3,7 +3,7 @@ import { tmpdir } from 'os';
 import { join } from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { ConversionError, ConverterUnavailableError, type ConverterClientService } from './converter-client.service';
+import { ConversionError, ConverterUnavailableError, type ConverterClientService } from '../converter/converter-client.service';
 import { PdfCacheService } from './pdf-cache.service';
 import type { PdfConversionRepository } from './pdf-conversion.repository';
 import { PdfConversionWorker } from './pdf-conversion.worker';

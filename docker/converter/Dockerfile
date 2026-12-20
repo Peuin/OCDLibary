@@ -1,7 +1,7 @@
 FROM debian:trixie-slim
 
 RUN apt-get update && \
-    apt-get install -y --no-install-recommends calibre python3 fonts-dejavu fonts-liberation fonts-noto-core fonts-noto-cjk && \
+    apt-get install -y --no-install-recommends calibre python3 libreoffice-writer fonts-dejavu fonts-liberation fonts-noto-core fonts-noto-cjk && \
     rm -rf /var/lib/apt/lists/* && \
     useradd --system --uid 10001 --no-create-home converter
 

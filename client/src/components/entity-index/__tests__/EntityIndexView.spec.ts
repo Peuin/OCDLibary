@@ -65,4 +65,56 @@ describe('EntityIndexView', () => {
       expect(wrapper.findAll('a').map((link) => link.text())).toEqual(['NovelsBooks: 1', 'PodcastsShows: 5'])
     })
   })
+
+  describe('item menu affordance', () => {
+    function mountEditable(items: EntityIndexItem[]) {
+      return mount(EntityIndexView, {
+        props: {
+          title: 'Libraries',
+          titleIcon: 'BookCopy',
+          items,
+          routeName: 'library',
+          fallbackIcon: 'BookCopy',
+          searchPlaceholder: 'Filter libraries...',
+          emptyTitle: 'No libraries yet',
+          emptyHint: 'Create a library to start adding books.',
+          itemEditable: (item: EntityIndexItem) => item.accessLevel === 'owner',
+        },
+        global: {
+          stubs: {
+            RouterLink: { name: 'RouterLink', props: ['to'], template: '<a><slot /></a>' },
+            Popover: { name: 'Popover', template: '<div><slot /></div>' },
+            PopoverTrigger: { name: 'PopoverTrigger', template: '<button type="button"><slot /></button>' },
+            PopoverContent: { name: 'PopoverContent', template: '<div><slot /></div>' },
+          },
+        },
+      })
+    }
+
+    it('shows the menu button only on editable items', () => {
+      const wrapper = mountEditable([
+        makeItem({ id: 1, displayOrder: 0, name: 'Mine', accessLevel: 'owner' }),
+        makeItem({ id: 2, displayOrder: 1, name: 'Shared', accessLevel: 'viewer' }),
+      ])
+
+      expect(wrapper.findAll('[data-testid="entity-index-item-menu"]')).toHaveLength(1)
+    })
+
+    it('emits item-contextmenu with the item and the click coordinates', async () => {
+      const wrapper = mountEditable([makeItem({ id: 1, displayOrder: 0, name: 'Mine', accessLevel: 'owner' })])
+
+      await wrapper.get('[data-testid="entity-index-item-menu"]').trigger('click', { clientX: 30, clientY: 40 })
+
+      const emitted = wrapper.emitted('item-contextmenu')
+      expect(emitted).toHaveLength(1)
+      expect((emitted?.[0]?.[0] as EntityIndexItem).id).toBe(1)
+      expect((emitted?.[0]?.[1] as MouseEvent).clientX).toBe(30)
+    })
+
+    it('renders no menu buttons when the gate prop is absent', () => {
+      const wrapper = mountView([makeItem({ id: 1, displayOrder: 0, name: 'Mine', accessLevel: 'owner' })])
+
+      expect(wrapper.find('[data-testid="entity-index-item-menu"]').exists()).toBe(false)
+    })
+  })
 })

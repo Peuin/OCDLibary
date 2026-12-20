@@ -65,7 +65,7 @@ const defaults: ReaderState = {
   hyphenate: true,
   isDark: false,
   themeName: 'default',
-  flow: 'paginated',
+  flow: 'scrolled',
   fixedLayoutSpread: 'auto',
   pageTransition: 'flip',
 }

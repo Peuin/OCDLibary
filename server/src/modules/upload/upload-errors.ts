@@ -20,6 +20,7 @@ export const uploadError = {
   checksumMismatch: (message: string) => coded(BadRequestException, UploadErrorCode.ChecksumMismatch, message),
   sessionExpired: () => coded(GoneException, UploadErrorCode.SessionExpired, 'Upload session has expired'),
   invalidSessionState: (message: string) => coded(ConflictException, UploadErrorCode.SessionStateInvalid, message),
+  importFailed: (message: string) => coded(BadRequestException, UploadErrorCode.ImportFailed, message),
   storageFull: (message: string) =>
     coded(
       class extends HttpException {

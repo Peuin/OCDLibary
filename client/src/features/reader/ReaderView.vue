@@ -40,7 +40,6 @@ import ReaderFooter from './epub/components/ReaderFooter.vue'
 import ReaderSidebar from './epub/components/ReaderSidebar.vue'
 import ReaderSettingsPanel from './epub/components/ReaderSettingsPanel.vue'
 import SelectionPopup from './epub/components/SelectionPopup.vue'
-import ReaderSearchPanel from './epub/components/ReaderSearchPanel.vue'
 import NoteDialog from './shared/components/NoteDialog.vue'
 import SelectionLookup, { type SelectionLookupRequest } from './shared/components/SelectionLookup.vue'
 import KeyboardShortcutsModal from './epub/components/KeyboardShortcutsModal.vue'
@@ -55,7 +54,7 @@ import { bookTranslationDownloadUrl } from './parallel/api/translation.api'
 import type { ReaderState } from './epub/composables/useReaderState'
 import type { FoliateLocationContext, FoliateRenderer } from './epub/composables/useFoliate'
 import type { BookDetail, EpubMediaOverlayPlaylist, EpubReaderSettings } from '@bookorbit/types'
-import { findMatchingCfiRange } from './epub/utils'
+import { findMatchingCfiRange, type EpubSidebarLayout, type EpubSidebarTab } from './epub/utils'
 import { getFormatGroup } from '@bookorbit/types'
 import { resolveReaderResumeTarget } from '@/lib/reading-checkpoint'
 import { api } from '@/lib/api'
@@ -95,9 +94,8 @@ const isTtsAvailable = normalizedFileFormat === 'epub'
 const containerRef = ref<HTMLElement | null>(null)
 const showSidebar = ref(false)
 const showSettings = ref(false)
-const showSearch = ref(false)
 const showTapZones = ref(false)
-const searchInitialQuery = ref('')
+const sidebarTab = ref<EpubSidebarTab>('chapters')
 const sectionFractions = ref<number[]>([])
 const sidebarLocationMetaByCfi = ref<Record<string, { chapterTitle: string | null; percentage: number | null }>>({})
 let sidebarLocationResolveSeq = 0
@@ -169,7 +167,7 @@ const toc = useToc()
 const { chapters, expandedHrefs, activeHref, setChapters, toggleExpand } = toc
 
 const search = useSearch()
-const { results: searchResults, isSearching, search: doSearch, clear: clearSearch } = search
+const { results: searchResults, isSearching, query: searchQuery, search: doSearch, clear: clearSearch } = search
 
 function integerQueryParam(value: unknown): number | null {
   const raw = Array.isArray(value) ? value[0] : value
@@ -227,18 +225,36 @@ async function openEpubContentHit() {
 const selection = useReaderSelection()
 const { isSidebarPinned, toggleSidebarPinned, shouldCloseAfterNavigation } = useReaderSidebarPin(fileId)
 
+// Mirrors the PDF selectTab contract: clicking the active tab's rail icon closes the panel,
+// any other click switches the panel to that tab and opens it.
+function selectSidebarTab(tab: EpubSidebarTab) {
+  if (showSidebar.value && sidebarTab.value === tab) {
+    closeSidebar()
+    return
+  }
+  sidebarTab.value = tab
+  showSidebar.value = true
+}
+
+function openSidebarTab(tab: EpubSidebarTab) {
+  sidebarTab.value = tab
+  showSidebar.value = true
+}
+
 function toggleSearchPanel() {
-  if (showSearch.value) closeSearch()
-  else showSearch.value = true
+  selectSidebarTab('search')
+}
+
+function toggleSidebarPanel() {
+  if (showSidebar.value) closeSidebar()
+  else showSidebar.value = true
 }
 
 function closeAnyPanel() {
   if (showTapZones.value) {
     showTapZones.value = false
-  } else if (showSearch.value) {
-    closeSearch()
   } else if (showSidebar.value) {
-    showSidebar.value = false
+    closeSidebar()
   } else if (showSettings.value) {
     showSettings.value = false
   } else {
@@ -248,9 +264,7 @@ function closeAnyPanel() {
 
 const { showHelpModal } = useReaderKeyboardShortcuts(
   {
-    toggleSidebar: () => {
-      showSidebar.value = !showSidebar.value
-    },
+    toggleSidebar: toggleSidebarPanel,
     toggleSearch: toggleSearchPanel,
     toggleBookmark: () => {
       bookmarks.toggle(bookId, cfi.value ?? '', chapterTitle.value)
@@ -983,7 +997,23 @@ const {
 // SCRUM-123/124: parallel translation lives in ./parallel; the reader only hosts it.
 const translationJobId = integerQueryParam(route.query.translation)
 const translationFileUrl = translationJobId !== null ? bookTranslationDownloadUrl(bookId, fileId, translationJobId) : null
-const isParallelDesktop = useBreakpoints(breakpointsTailwind).greaterOrEqual('lg')
+const readerBreakpoints = useBreakpoints(breakpointsTailwind)
+const isParallelDesktop = readerBreakpoints.greaterOrEqual('lg')
+const isTabletUp = readerBreakpoints.greaterOrEqual('md')
+
+// Same breakpoints as the PDF sidebar: phone gets a bottom sheet, tablet a floating overlay,
+// desktop a panel docked beside the page.
+const sidebarLayout = computed<EpubSidebarLayout>(() => {
+  if (!isTabletUp.value) return 'sheet'
+  return isParallelDesktop.value ? 'dock' : 'overlay'
+})
+
+// The icon rail stays docked on the left on md+; a docked panel reflows the page on lg+.
+const epubContentOffsetClass = computed(() => {
+  if (sidebarLayout.value === 'sheet') return 'left-0'
+  if (sidebarLayout.value === 'dock' && showSidebar.value) return 'left-[calc(3.5rem+var(--epub-sidebar-panel-width))]'
+  return 'left-14'
+})
 const parallelReader = useParallelReader({
   bookFileId: fileId,
   supported: normalizedFileFormat === 'epub' && translationJobId === null && !isPeekMode.value,
@@ -1355,11 +1385,9 @@ function onSearchQuery(q: string) {
   doSearch(foliateView.value as FoliateView, q)
 }
 
-async function openSearchWithText(text: string) {
+function openSearchWithText(text: string) {
   selection.dismiss()
-  searchInitialQuery.value = text
-  showSearch.value = true
-  await nextTick()
+  openSidebarTab('search')
   onSearchQuery(text)
 }
 
@@ -1387,8 +1415,8 @@ function navigateSearch(cfiTarget: string) {
 }
 
 function closeSidebarAfterNavigation() {
-  if (shouldCloseAfterNavigation()) {
-    showSidebar.value = false
+  if (shouldCloseAfterNavigation() || sidebarLayout.value === 'sheet') {
+    closeSidebar()
   }
 }
 
@@ -1416,10 +1444,9 @@ function navigateChapterFromSidebar(href: string) {
   void navigateFromSidebar(href)
 }
 
-function closeSearch() {
+function closeSidebar() {
   onSearchClear()
-  searchInitialQuery.value = ''
-  showSearch.value = false
+  showSidebar.value = false
 }
 
 watch(showSidebar, (open) => {
@@ -1454,7 +1481,7 @@ onUnmounted(() => {
       <AudiobookReaderView v-else-if="isAudioFormat" :bookId="bookId" :fileId="fileId" :peek-mode="isPeekMode" />
       <div
         v-else
-        class="fixed inset-0 overflow-hidden [--epub-search-width:min(20rem,45vw)]"
+        class="fixed inset-0 overflow-hidden [--epub-sidebar-panel-width:min(19rem,45vw)]"
         :style="
           shouldApplyStyles ? { background: activeMode.bg, colorScheme: isDark ? 'dark' : 'light' } : { background: '#ffffff', colorScheme: 'light' }
         "
@@ -1473,7 +1500,7 @@ onUnmounted(() => {
           class="transition-all duration-300"
           :class="headerVisible && !showTapZones ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-full pointer-events-none'"
           @back="router.back()"
-          @toggleSidebar="showSidebar = !showSidebar"
+          @toggleSidebar="toggleSidebarPanel"
           @toggleSearch="toggleSearchPanel"
           @toggleBookmark="bookmarks.toggle(bookId, cfi ?? '', chapterTitle)"
           @update:settings-open="setSettingsOpen"
@@ -1524,18 +1551,7 @@ onUnmounted(() => {
           </div>
         </Transition>
 
-        <ReaderSearchPanel
-          v-if="showSearch"
-          :results="searchResults"
-          :isSearching="isSearching"
-          :initialQuery="searchInitialQuery"
-          :navigationLocked="isNavigationLocked"
-          @search="onSearchQuery"
-          @clear="onSearchClear"
-          @navigate="navigateSearch"
-          @close="closeSearch"
-        />
-        <div class="absolute inset-y-0 right-0" :class="showSearch ? 'left-[var(--epub-search-width)]' : 'left-0'">
+        <div class="absolute inset-y-0 right-0" :class="epubContentOffsetClass">
           <div v-if="loading" class="absolute inset-0 flex items-center justify-center z-10 bg-background">
             <div class="flex flex-col items-center gap-3">
               <div class="w-8 h-8 rounded-full border-2 border-primary border-t-transparent animate-spin" />
@@ -1843,7 +1859,9 @@ onUnmounted(() => {
         />
 
         <ReaderSidebar
-          v-if="showSidebar"
+          :open="showSidebar"
+          :layout="sidebarLayout"
+          :active-tab="sidebarTab"
           :chapters="chapters"
           :bookmarks="bookmarks.bookmarks.value"
           :annotations="annotations.annotations.value"
@@ -1853,7 +1871,11 @@ onUnmounted(() => {
           :expandedHrefs="expandedHrefs"
           :pinned="isSidebarPinned"
           :navigationLocked="isNavigationLocked"
-          @close="showSidebar = false"
+          :search-results="searchResults"
+          :is-searching="isSearching"
+          :search-query="searchQuery"
+          @update:active-tab="selectSidebarTab"
+          @close="closeSidebar"
           @togglePinned="toggleSidebarPinned"
           @navigateChapter="navigateChapterFromSidebar"
           @navigateBookmark="navigateFromSidebar"
@@ -1862,6 +1884,9 @@ onUnmounted(() => {
           @deleteBookmark="handleSidebarDeleteBookmark"
           @deleteAnnotation="handleSidebarDeleteAnnotation"
           @toggleExpand="toggleExpand"
+          @search="onSearchQuery"
+          @clearSearch="onSearchClear"
+          @navigateSearch="navigateSearch"
         />
 
         <NoteDialog

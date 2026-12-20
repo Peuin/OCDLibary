@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { Aperture, BookCopy, FolderOpen, Podcast } from '@lucide/vue'
 import AppLogo from '@/components/AppLogo.vue'
-import { APP_FEATURES, Permission, type Collection, type Library, type LibraryType, type MediaType } from '@bookorbit/types'
+import { APP_FEATURES, Permission, type Collection, type Library, type LibraryType, type MediaType, type SmartScope } from '@bookorbit/types'
 import { formatCompactNumber, formatNumber } from '@/i18n/formatters'
 import { entityCount } from '@/lib/entity-count'
 import { Sidebar, SidebarContent, SidebarHeader, SidebarRail, SidebarSeparator, useSidebar } from '@/components/ui/sidebar'
@@ -29,9 +29,11 @@ import { usePodcastImportProgress } from '@/features/podcast/composables/usePodc
 import { useLibraryUploadEvents } from '@/features/library/composables/useLibraryUploadEvents'
 import { useBookDockSummary } from '@/features/book-dock/composables/useBookDockSummary'
 import CreateSmartScopeDialog from '@/features/smart-scope/components/CreateSmartScopeDialog.vue'
+import SmartScopeEditorPanel from '@/features/smart-scope/components/SmartScopeEditorPanel.vue'
 import CreateCollectionDialog from '@/features/collection/components/CreateCollectionDialog.vue'
 import EditCollectionDialog from '@/features/collection/components/EditCollectionDialog.vue'
 import CollectionContextMenu from '@/features/collection/components/CollectionContextMenu.vue'
+import EntityContextMenu from '@/components/EntityContextMenu.vue'
 import LibraryCreatorModal from '@/features/library/components/LibraryCreatorModal.vue'
 import { useLibraryCreationRedirect } from '@/features/library/composables/useLibraryCreationRedirect'
 import SettingsSidebar from '@/features/settings/components/SettingsSidebar.vue'
@@ -117,6 +119,8 @@ function closeCollectionEditor() {
 
 function handleCollectionContextMenu(item: { id: number; mediaType?: MediaType }, event: MouseEvent) {
   event.preventDefault()
+  closeLibraryContextMenu()
+  closeScopeContextMenu()
   const source = item.mediaType === 'podcasts' ? podcastCollections.value : bookCollections.value
   const collection = source.find((candidate) => candidate.id === item.id) ?? null
   if (!canMutateCollection(collection)) {
@@ -125,6 +129,85 @@ function handleCollectionContextMenu(item: { id: number; mediaType?: MediaType }
   }
   collectionContextMenu.value = collection
   collectionContextMenuPosition.value = { x: event.clientX, y: event.clientY }
+}
+
+function isOwnerEntity(item: { isOwner?: boolean }): boolean {
+  return item.isOwner === true
+}
+
+function isOwnedLibrary(item: { accessLevel?: string | null }): boolean {
+  return item.accessLevel === 'owner'
+}
+
+const libraryContextMenu = ref<Library | null>(null)
+const libraryContextMenuPosition = ref<{ x: number; y: number } | null>(null)
+const editingLibrary = ref<Library | null>(null)
+const scopeContextMenu = ref<SmartScope | null>(null)
+const scopeContextMenuPosition = ref<{ x: number; y: number } | null>(null)
+const editingScope = ref<SmartScope | null>(null)
+
+function closeLibraryContextMenu() {
+  libraryContextMenu.value = null
+  libraryContextMenuPosition.value = null
+}
+
+function openLibraryEditor() {
+  editingLibrary.value = libraryContextMenu.value
+  closeLibraryContextMenu()
+}
+
+function closeLibraryEditor() {
+  editingLibrary.value = null
+}
+
+function handleLibraryContextMenu(item: { id: number }, event: MouseEvent) {
+  event.preventDefault()
+  closeCollectionContextMenu()
+  closeScopeContextMenu()
+  const library = libraries.value.find((candidate) => candidate.id === item.id) ?? null
+  if (library?.accessLevel !== 'owner') {
+    closeLibraryContextMenu()
+    return
+  }
+  libraryContextMenu.value = library
+  libraryContextMenuPosition.value = { x: event.clientX, y: event.clientY }
+}
+
+function closeScopeContextMenu() {
+  scopeContextMenu.value = null
+  scopeContextMenuPosition.value = null
+}
+
+function openScopeEditor() {
+  editingScope.value = scopeContextMenu.value
+  closeScopeContextMenu()
+}
+
+function closeScopeEditor() {
+  editingScope.value = null
+}
+
+function handleSmartScopeContextMenu(item: { id: number }, event: MouseEvent) {
+  event.preventDefault()
+  closeCollectionContextMenu()
+  closeLibraryContextMenu()
+  const scope = bookScopes.value.find((candidate) => candidate.id === item.id) ?? null
+  if (!scope?.isOwner) {
+    closeScopeContextMenu()
+    return
+  }
+  scopeContextMenu.value = scope
+  scopeContextMenuPosition.value = { x: event.clientX, y: event.clientY }
+}
+
+async function onLibraryEdited() {
+  closeLibraryEditor()
+  await refreshLibraries()
+}
+
+async function onScopeEdited() {
+  closeScopeEditor()
+  await fetchSmartScopes()
 }
 /** A podcast scope belongs to one library; the first is the sensible default target. */
 const defaultPodcastLibraryId = computed(() => podcastLibraries.value[0]?.id ?? null)
@@ -396,7 +479,9 @@ onUnmounted(() => stopLibraryUploadListener())
                 :see-all-label="t('components.sidebar.seeAllLibraries', { count: formatNumber(bookLibraries.length) })"
                 :can-add="canManageLibraries"
                 :add-label="t('components.sidebar.newLibrary')"
+                :item-editable="isOwnedLibrary"
                 @add="openCreateLibrary"
+                @item-contextmenu="handleLibraryContextMenu"
                 @navigate="handleNavigate"
               />
             </SidebarSectionPopover>
@@ -417,7 +502,9 @@ onUnmounted(() => stopLibraryUploadListener())
                 :see-all-label="t('components.sidebar.seeAllSmartScopes', { count: formatNumber(bookScopes.length) })"
                 can-add
                 :add-label="t('components.sidebar.newSmartScope')"
+                :item-editable="isOwnerEntity"
                 @add="openCreateSmartScope"
+                @item-contextmenu="handleSmartScopeContextMenu"
                 @navigate="handleNavigate"
               />
             </SidebarSectionPopover>
@@ -438,6 +525,7 @@ onUnmounted(() => stopLibraryUploadListener())
                 :see-all-label="t('components.sidebar.seeAllCollections', { count: formatNumber(bookCollections.length) })"
                 can-add
                 :add-label="t('components.sidebar.newCollection')"
+                :item-editable="isOwnerEntity"
                 @add="openCreateCollection"
                 @item-contextmenu="handleCollectionContextMenu"
                 @navigate="handleNavigate"
@@ -462,7 +550,9 @@ onUnmounted(() => stopLibraryUploadListener())
                 :see-all-label="t('components.sidebar.seeAllPodcastLibraries', { count: formatNumber(podcastLibraries.length) })"
                 :can-add="canManageLibraries"
                 :add-label="t('components.sidebar.newPodcastLibrary')"
+                :item-editable="isOwnedLibrary"
                 @add="openCreatePodcastLibrary"
+                @item-contextmenu="handleLibraryContextMenu"
                 @navigate="handleNavigate"
               />
             </SidebarSectionPopover>
@@ -502,6 +592,7 @@ onUnmounted(() => stopLibraryUploadListener())
                 :see-all-label="t('components.sidebar.seeAllPodcastCollections', { count: formatNumber(podcastCollections.length) })"
                 :can-add="showModeSwitch"
                 :add-label="t('components.sidebar.newPodcastCollection')"
+                :item-editable="isOwnerEntity"
                 @add="openCreatePodcastCollection"
                 @item-contextmenu="handleCollectionContextMenu"
                 @navigate="handleNavigate"
@@ -528,7 +619,9 @@ onUnmounted(() => stopLibraryUploadListener())
             :add-label="t('components.sidebar.newLibrary')"
             :can-reorder="canManageLibraries"
             :persist-order="persistLibraryOrder"
+            :item-editable="isOwnedLibrary"
             @add="openCreateLibrary"
+            @item-contextmenu="handleLibraryContextMenu"
             @navigate="handleNavigate"
           >
             <template #itemBadge="{ item }">
@@ -562,7 +655,9 @@ onUnmounted(() => stopLibraryUploadListener())
             :add-label="t('components.sidebar.newSmartScope')"
             can-reorder
             :persist-order="persistSmartScopeOrder"
+            :item-editable="isOwnerEntity"
             @add="openCreateSmartScope"
+            @item-contextmenu="handleSmartScopeContextMenu"
             @navigate="handleNavigate"
           />
 
@@ -583,6 +678,7 @@ onUnmounted(() => stopLibraryUploadListener())
             :add-label="t('components.sidebar.newCollection')"
             can-reorder
             :persist-order="persistCollectionOrder"
+            :item-editable="isOwnerEntity"
             @add="openCreateCollection"
             @item-contextmenu="handleCollectionContextMenu"
             @navigate="handleNavigate"
@@ -606,7 +702,9 @@ onUnmounted(() => stopLibraryUploadListener())
             :add-label="t('components.sidebar.newPodcastLibrary')"
             :can-reorder="canManageLibraries"
             :persist-order="persistPodcastLibraryOrder"
+            :item-editable="isOwnedLibrary"
             @add="openCreatePodcastLibrary"
+            @item-contextmenu="handleLibraryContextMenu"
             @navigate="handleNavigate"
           >
             <template #itemBadge="{ item }">
@@ -657,6 +755,7 @@ onUnmounted(() => stopLibraryUploadListener())
             :add-label="t('components.sidebar.newPodcastCollection')"
             can-reorder
             :persist-order="persistPodcastCollectionOrder"
+            :item-editable="isOwnerEntity"
             @add="openCreatePodcastCollection"
             @item-contextmenu="handleCollectionContextMenu"
             @navigate="handleNavigate"
@@ -674,5 +773,19 @@ onUnmounted(() => stopLibraryUploadListener())
     :position="collectionContextMenuPosition"
     @edit="openCollectionEditor"
     @close="closeCollectionContextMenu"
+  />
+  <LibraryCreatorModal v-if="editingLibrary" :library="editingLibrary" @close="closeLibraryEditor" @saved="onLibraryEdited" />
+  <EntityContextMenu
+    :position="libraryContextMenuPosition"
+    :label="t('settings.admin.libraries.editLibrary')"
+    @edit="openLibraryEditor"
+    @close="closeLibraryContextMenu"
+  />
+  <SmartScopeEditorPanel :open="!!editingScope" :smart-scope="editingScope" @close="closeScopeEditor" @saved="onScopeEdited" />
+  <EntityContextMenu
+    :position="scopeContextMenuPosition"
+    :label="t('views.smartScope.edit')"
+    @edit="openScopeEditor"
+    @close="closeScopeContextMenu"
   />
 </template>

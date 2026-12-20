@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onUnmounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Loader2, Search, X } from '@lucide/vue'
 import { DynamicScroller, DynamicScrollerItem } from 'vue-virtual-scroller'
@@ -19,7 +19,6 @@ const emit = defineEmits<{
   search: [query: string]
   clear: []
   navigate: [cfi: string]
-  close: []
 }>()
 
 const inputValue = ref(props.initialQuery ?? '')
@@ -35,16 +34,37 @@ const rows = computed(() =>
 )
 let debounceTimer: ReturnType<typeof setTimeout> | null = null
 
+// The parent can also drive the query (selection popup "search" runs before this pane mounts).
+// Track the last query the input emitted so a mirrored initialQuery never fires a second search.
+let lastEmitted = (props.initialQuery ?? '').trim()
+
 watch(inputValue, (val) => {
   if (debounceTimer) clearTimeout(debounceTimer)
   const normalized = val.trim()
   if (!normalized || normalized.length < MIN_SEARCH_QUERY_LENGTH) {
+    lastEmitted = ''
     emit('clear')
     return
   }
+  if (normalized === lastEmitted) return
   debounceTimer = setTimeout(() => {
+    lastEmitted = normalized
     emit('search', normalized)
   }, 600)
+})
+
+watch(
+  () => props.initialQuery,
+  (val) => {
+    const normalized = (val ?? '').trim()
+    if (normalized === lastEmitted) return
+    lastEmitted = normalized
+    inputValue.value = normalized
+  },
+)
+
+onMounted(() => {
+  input.value?.focus()
 })
 
 onUnmounted(() => {
@@ -61,39 +81,29 @@ function handleNavigate(cfi: string) {
   if (props.navigationLocked) return
   emit('navigate', cfi)
 }
-
-function handleClose() {
-  emit('close')
-}
 </script>
 
 <template>
   <div class="flex min-h-0 flex-1 flex-col">
     <div class="shrink-0 border-b border-border p-3">
-      <div class="flex items-center gap-2">
-        <div class="relative min-w-0 flex-1">
-          <Search :size="15" class="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-          <input
-            ref="input"
-            v-model="inputValue"
-            type="search"
-            :placeholder="t('reader.search.placeholder', { min: MIN_SEARCH_QUERY_LENGTH })"
-            :aria-label="t('reader.search.placeholder', { min: MIN_SEARCH_QUERY_LENGTH })"
-            class="h-9 w-full rounded-md border border-border bg-background ps-9 pe-9 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-primary focus:ring-1 focus:ring-primary"
-            autofocus
-          />
-          <button
-            v-if="inputValue"
-            type="button"
-            class="absolute end-1.5 top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-            :aria-label="t('reader.pdf.sidebar.clearSearch')"
-            @click="handleClear"
-          >
-            <X :size="14" />
-          </button>
-        </div>
-        <button type="button" class="viewer-btn" :aria-label="t('common.close')" @click="handleClose">
-          <X :size="17" />
+      <div class="relative">
+        <Search :size="15" class="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+        <input
+          ref="input"
+          v-model="inputValue"
+          type="search"
+          :placeholder="t('reader.search.placeholder', { min: MIN_SEARCH_QUERY_LENGTH })"
+          :aria-label="t('reader.search.placeholder', { min: MIN_SEARCH_QUERY_LENGTH })"
+          class="h-9 w-full rounded-md border border-border bg-background ps-9 pe-9 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-primary focus:ring-1 focus:ring-primary [&::-webkit-search-cancel-button]:hidden"
+        />
+        <button
+          v-if="inputValue"
+          type="button"
+          class="absolute end-1.5 top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          :aria-label="t('reader.pdf.sidebar.clearSearch')"
+          @click="handleClear"
+        >
+          <X :size="14" />
         </button>
       </div>
     </div>

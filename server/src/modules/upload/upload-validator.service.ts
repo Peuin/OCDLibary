@@ -1,11 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import { open } from 'fs/promises';
 import { extname } from 'path';
-import { UPLOAD_SUPPORTED_FORMATS } from '@bookorbit/types';
+import { EPUB_CONVERTIBLE_UPLOAD_FORMATS, UPLOAD_SUPPORTED_FORMATS } from '@bookorbit/types';
 
 import { uploadError } from './upload-errors';
 
 export const SUPPORTED_BOOK_FORMATS = new Set<string>(UPLOAD_SUPPORTED_FORMATS);
+export const EPUB_CONVERTIBLE_FORMATS = new Set<string>(EPUB_CONVERTIBLE_UPLOAD_FORMATS);
+
+const UPLOAD_ACCEPTED_FORMATS = new Set<string>([...UPLOAD_SUPPORTED_FORMATS, ...EPUB_CONVERTIBLE_UPLOAD_FORMATS]);
 
 @Injectable()
 export class UploadValidatorService {
@@ -17,8 +20,8 @@ export class UploadValidatorService {
     const ext = extname(filename).toLowerCase().slice(1);
     const normalizedAllowed = libraryAllowedFormats.map((f) => f.trim().toLowerCase()).filter(Boolean);
 
-    if (!SUPPORTED_BOOK_FORMATS.has(ext)) {
-      throw uploadError.unsupportedFormat(`Unsupported file type .${ext}. Allowed types: ${[...SUPPORTED_BOOK_FORMATS].join(', ')}`);
+    if (!UPLOAD_ACCEPTED_FORMATS.has(ext)) {
+      throw uploadError.unsupportedFormat(`Unsupported file type .${ext}. Allowed types: ${[...UPLOAD_ACCEPTED_FORMATS].join(', ')}`);
     }
 
     if (normalizedAllowed.length > 0 && !normalizedAllowed.includes(ext)) {
@@ -82,7 +85,10 @@ function matchesFormatSignature(bytes: Buffer, format: string): boolean {
     case 'epub':
     case 'kepub':
     case 'cbz':
+    case 'docx':
       return bytes[0] === 0x50 && bytes[1] === 0x4b;
+    case 'doc':
+      return bytes.subarray(0, 8).equals(Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]));
     case 'pdf':
       return ascii.startsWith('%PDF-');
     case 'cbr':

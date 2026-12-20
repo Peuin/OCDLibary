@@ -45,6 +45,14 @@ describe('UploadValidatorService', () => {
       expect(service.validateFormat('book.kepub', [])).toBe('kepub');
     });
 
+    it.each(['docx', 'doc'])('accepts epub-convertible format .%s', (ext) => {
+      expect(service.validateFormat(`book.${ext}`, [])).toBe(ext);
+    });
+
+    it('rejects a word format when blocked by library policy', () => {
+      expect(() => service.validateFormat('book.docx', ['epub', 'pdf'])).toThrow(BadRequestException);
+    });
+
     it('double extension uses last extension', () => {
       expect(service.validateFormat('book.epub.pdf', [])).toBe('pdf');
     });
@@ -150,6 +158,8 @@ describe('UploadValidatorService', () => {
       ['m4b', Buffer.concat([Buffer.alloc(4), Buffer.from('ftypM4B ')])],
       ['m4a', Buffer.concat([Buffer.alloc(4), Buffer.from('ftypM4A ')])],
       ['mp3', Buffer.from('ID3\x04\x00')],
+      ['docx', Buffer.from([0x50, 0x4b, 0x03, 0x04])],
+      ['doc', Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1])],
     ])('accepts a bounded magic signature for %s', async (format, contents) => {
       const directory = await mkdtemp(join(tmpdir(), 'bookorbit-signature-test-'));
       const path = join(directory, `book.${format}`);
