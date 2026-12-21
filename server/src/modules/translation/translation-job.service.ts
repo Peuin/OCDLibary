@@ -25,6 +25,7 @@ function view(j: TranslationJob, stale = false) {
     errorCode: j.errorCode,
     lastError: j.lastError,
     sizeBytes: j.sizeBytes,
+    origin: j.origin,
     updatedAt: j.updatedAt,
     stale,
   };
@@ -81,6 +82,7 @@ export class TranslationJobService {
       errorCode: null,
       lastError: null,
       sizeBytes: null,
+      origin: 'manual',
     };
     const key = and(eq(jobs.bookFileId, fileId), eq(jobs.targetLang, targetLang));
     return this.db.transaction(async (tx) => {

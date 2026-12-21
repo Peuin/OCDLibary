@@ -16,7 +16,9 @@ function job(overrides: Partial<BookTranslationJob> = {}): BookTranslationJob {
     errorCode: null,
     lastError: null,
     sizeBytes: null,
+    origin: 'manual',
     updatedAt: '2026-12-07T00:00:00Z',
+    stale: false,
     ...overrides,
   }
 }

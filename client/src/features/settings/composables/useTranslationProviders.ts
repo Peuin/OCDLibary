@@ -8,29 +8,41 @@ import {
   type TranslationProvider,
   type TranslationProviderInput,
   type TranslationProviderTestResult,
+  type TranslationProviderType,
 } from '@/features/reader/parallel/api/translation.api'
 
 export interface TranslationProviderDraft {
+  type: TranslationProviderType
   name: string
   baseUrl: string
   model: string
   apiKey: string
   maxConcurrency: number
+  minDelayMs: number
   isDefault: boolean
 }
 
+export const MAX_MIN_DELAY_MS = 60_000
+
+/** LibreTranslate has no model; the server fills one in so the segment cache key stays unique. */
+export function needsModel(type: TranslationProviderType): boolean {
+  return type === 'openai-compatible'
+}
+
 export function emptyProviderDraft(): TranslationProviderDraft {
-  return { name: '', baseUrl: '', model: '', apiKey: '', maxConcurrency: 2, isDefault: false }
+  return { type: 'openai-compatible', name: '', baseUrl: '', model: '', apiKey: '', maxConcurrency: 2, minDelayMs: 0, isDefault: false }
 }
 
 export function draftFromProvider(provider: TranslationProvider): TranslationProviderDraft {
   return {
+    type: provider.type,
     name: provider.name,
     baseUrl: provider.baseUrl,
-    model: provider.model,
+    model: needsModel(provider.type) ? provider.model : '',
     // The stored key never comes back to the browser, so an empty field on edit means "keep it".
     apiKey: '',
     maxConcurrency: provider.maxConcurrency,
+    minDelayMs: provider.minDelayMs ?? 0,
     isDefault: provider.isDefault,
   }
 }
@@ -48,10 +60,12 @@ export function isValidBaseUrl(value: string): boolean {
 export function providerPayload(draft: TranslationProviderDraft): TranslationProviderInput {
   const apiKey = draft.apiKey.trim()
   return {
+    type: draft.type,
     name: draft.name.trim(),
     baseUrl: draft.baseUrl.trim(),
-    model: draft.model.trim(),
+    ...(needsModel(draft.type) ? { model: draft.model.trim() } : {}),
     maxConcurrency: draft.maxConcurrency,
+    minDelayMs: draft.minDelayMs,
     isDefault: draft.isDefault,
     ...(apiKey ? { apiKey } : {}),
   }

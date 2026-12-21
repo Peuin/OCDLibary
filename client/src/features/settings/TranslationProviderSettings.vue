@@ -11,11 +11,14 @@ import LoadErrorPanel from '@/components/LoadErrorPanel.vue'
 import { usePermissions } from '@/features/auth/composables/usePermissions'
 import { errorMessage } from '@/lib/api-json'
 import { SECRET_INPUT_ATTRS } from '@/lib/secret-input'
-import type { TranslationProvider } from '@/features/reader/parallel/api/translation.api'
+import type { TranslationProvider, TranslationProviderType } from '@/features/reader/parallel/api/translation.api'
+import TranslationAutoSettings from './TranslationAutoSettings.vue'
 import {
+  MAX_MIN_DELAY_MS,
   draftFromProvider,
   emptyProviderDraft,
   isValidBaseUrl,
+  needsModel,
   useTranslationProviders,
   type TranslationProviderDraft,
 } from './composables/useTranslationProviders'
@@ -31,6 +34,38 @@ const editing = ref<TranslationProvider | null>(null)
 const draft = ref<TranslationProviderDraft>(emptyProviderDraft())
 const saving = ref(false)
 const pendingDeletion = ref<TranslationProvider | null>(null)
+
+const KNOWN_TEST_ERRORS = new Set([
+  'unauthorized',
+  'model_not_found',
+  'timeout',
+  'connect_failed',
+  'invalid_response',
+  'throttled',
+  'busy',
+  'language_not_loaded',
+])
+const showModel = computed(() => needsModel(draft.value.type))
+const baseUrlPlaceholder = computed(() => (draft.value.type === 'libretranslate' ? 'http://libretranslate:5000' : 'https://api.openai.com/v1'))
+
+function testErrorMessage(code: string | null | undefined): string {
+  if (code && KNOWN_TEST_ERRORS.has(code)) return t(`settings.admin.translation.testErrors.${code}`)
+  return code || t('settings.admin.translation.testFailed')
+}
+
+function providerSummary(provider: TranslationProvider): string {
+  const kind = t(`settings.admin.translation.types.${provider.type}`)
+  return needsModel(provider.type) ? `${kind} · ${provider.baseUrl} · ${provider.model}` : `${kind} · ${provider.baseUrl}`
+}
+
+function handleTypeChange(event: Event) {
+  draft.value.type = (event.target as HTMLSelectElement).value as TranslationProviderType
+}
+
+function setMinDelay(value: string | number) {
+  const parsed = Number(value)
+  draft.value.minDelayMs = Number.isFinite(parsed) ? Math.min(MAX_MIN_DELAY_MS, Math.max(0, Math.round(parsed))) : 0
+}
 
 const apiKeyPlaceholder = computed(() =>
   editing.value?.hasApiKey ? t('settings.admin.translation.apiKeySaved') : t('settings.admin.translation.apiKeyPlaceholder'),
@@ -59,7 +94,7 @@ function handleCancelForm() {
 
 async function handleSubmit() {
   const current = draft.value
-  if (!current.name.trim() || !current.model.trim()) {
+  if (!current.name.trim() || (needsModel(current.type) && !current.model.trim())) {
     toast.error(t('settings.admin.translation.formRequired'))
     return
   }
@@ -154,6 +189,22 @@ function setMaxConcurrency(value: string | number) {
           {{ editing ? t('settings.admin.translation.formEditTitle') : t('settings.admin.translation.formAddTitle') }}
         </h3>
         <div class="mt-4 grid gap-4 sm:grid-cols-2">
+          <div class="space-y-1.5 sm:col-span-2">
+            <label class="text-xs font-medium text-muted-foreground" for="translation-provider-type">{{
+              t('settings.admin.translation.formType')
+            }}</label>
+            <select
+              id="translation-provider-type"
+              class="select-field w-full sm:w-72"
+              data-testid="translation-provider-type"
+              :value="draft.type"
+              @change="handleTypeChange"
+            >
+              <option value="openai-compatible">{{ t('settings.admin.translation.types.openai-compatible') }}</option>
+              <option value="libretranslate">{{ t('settings.admin.translation.types.libretranslate') }}</option>
+            </select>
+            <p v-if="draft.type === 'libretranslate'" class="text-xs text-muted-foreground">{{ t('settings.admin.translation.libreHint') }}</p>
+          </div>
           <div class="space-y-1.5">
             <label class="text-xs font-medium text-muted-foreground" for="translation-provider-name">{{
               t('settings.admin.translation.formName')
@@ -164,9 +215,9 @@ function setMaxConcurrency(value: string | number) {
             <label class="text-xs font-medium text-muted-foreground" for="translation-provider-url">{{
               t('settings.admin.translation.formBaseUrl')
             }}</label>
-            <Input id="translation-provider-url" v-model="draft.baseUrl" type="url" placeholder="https://api.openai.com/v1" required />
+            <Input id="translation-provider-url" v-model="draft.baseUrl" type="url" :placeholder="baseUrlPlaceholder" required />
           </div>
-          <div class="space-y-1.5">
+          <div v-if="showModel" class="space-y-1.5" data-testid="translation-provider-model-field">
             <label class="text-xs font-medium text-muted-foreground" for="translation-provider-model">{{
               t('settings.admin.translation.formModel')
             }}</label>
@@ -206,6 +257,21 @@ function setMaxConcurrency(value: string | number) {
               @update:model-value="setMaxConcurrency"
             />
           </div>
+          <div class="space-y-1.5">
+            <label class="text-xs font-medium text-muted-foreground" for="translation-provider-delay">
+              {{ t('settings.admin.translation.formMinDelay') }}
+            </label>
+            <Input
+              id="translation-provider-delay"
+              :model-value="draft.minDelayMs"
+              type="number"
+              min="0"
+              :max="MAX_MIN_DELAY_MS"
+              step="100"
+              @update:model-value="setMinDelay"
+            />
+            <p class="text-xs text-muted-foreground">{{ t('settings.admin.translation.formMinDelayHint') }}</p>
+          </div>
         </div>
         <label class="mt-4 flex items-center gap-2 text-sm text-foreground">
           <input v-model="draft.isDefault" type="checkbox" class="size-4 rounded border-border accent-primary" />
@@ -237,7 +303,7 @@ function setMaxConcurrency(value: string | number) {
                   {{ t('settings.admin.translation.default') }}
                 </span>
               </p>
-              <p class="mt-0.5 truncate text-xs text-muted-foreground">{{ provider.baseUrl }} · {{ provider.model }}</p>
+              <p class="mt-0.5 truncate text-xs text-muted-foreground">{{ providerSummary(provider) }}</p>
               <p class="mt-0.5 text-xs text-muted-foreground">
                 {{ provider.hasApiKey ? t('settings.admin.translation.apiKeySaved') : t('settings.admin.translation.apiKeyNotSet') }}
               </p>
@@ -268,11 +334,13 @@ function setMaxConcurrency(value: string | number) {
             <span v-if="testResults[provider.id]?.ok">{{
               t('settings.admin.translation.testOk', { text: testResults[provider.id]?.text ?? '' })
             }}</span>
-            <span v-else>{{ testResults[provider.id]?.error || t('settings.admin.translation.testFailed') }}</span>
+            <span v-else>{{ testErrorMessage(testResults[provider.id]?.error) }}</span>
           </p>
         </li>
       </ul>
     </template>
+
+    <TranslationAutoSettings v-if="canManage && !loading && !loadFailed" />
 
     <ConfirmDialog
       :open="pendingDeletion !== null"

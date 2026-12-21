@@ -785,6 +785,13 @@
       "when": 1796641050760,
       "tag": "0111_translation_provider_ondelete_set_null",
       "breakpoints": true
+    },
+    {
+      "idx": 112,
+      "version": "7",
+      "when": 1797865773409,
+      "tag": "0112_libretranslate_auto_translation",
+      "breakpoints": true
     }
   ]
 }

@@ -1,5 +1,5 @@
 import { BadRequestException, Inject, Injectable, Optional } from '@nestjs/common';
-import { SQL, and, asc, count, eq, inArray, isNotNull, isNull, lte, ne, or, sql } from 'drizzle-orm';
+import { SQL, and, asc, count, eq, gt, gte, inArray, isNotNull, isNull, lte, ne, or, sql } from 'drizzle-orm';
 import { SUPPORTED_BOOK_FORMATS } from '../upload/upload-validator.service';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
@@ -28,6 +28,7 @@ import { letterJumpBucketExpr } from './jump-bucket-expr';
 import { DB } from '../../db';
 import * as schema from '../../db/schema';
 import {
+  userLibraryAccess,
   authors,
   bookAuthors,
   bookCommunityRatings,
@@ -526,6 +527,13 @@ function temporalBucketsQuery(opts: {
     FROM result_rows
     ORDER BY item_index
   `;
+}
+
+export interface ContentFileScanOptions {
+  format: 'epub';
+  createdAfter: Date | null;
+  /** Restrict to libraries this user can open; null means every library (superuser scope). */
+  accessibleToUserId: number | null;
 }
 
 @Injectable()
@@ -1559,6 +1567,49 @@ export class BookRepository {
       .where(eq(bookFiles.id, fileId))
       .limit(1);
     return file ?? null;
+  }
+
+  private contentFilesWhere(opts: ContentFileScanOptions): SQL | undefined {
+    return and(
+      eq(bookFiles.role, 'content'),
+      eq(bookFiles.format, opts.format),
+      isNotNull(bookFiles.fileHash),
+      eq(books.status, 'present'),
+      opts.createdAfter ? gte(bookFiles.createdAt, opts.createdAfter) : undefined,
+      opts.accessibleToUserId == null
+        ? undefined
+        : inArray(
+            books.libraryId,
+            this.db.select({ id: userLibraryAccess.libraryId }).from(userLibraryAccess).where(eq(userLibraryAccess.userId, opts.accessibleToUserId)),
+          ),
+    );
+  }
+
+  /** Keyset page over content files in id order, for background scans that must stay bounded. */
+  async listContentFilesAfter(opts: ContentFileScanOptions & { afterId: number; limit: number }) {
+    return this.db
+      .select({
+        id: bookFiles.id,
+        bookId: bookFiles.bookId,
+        fileHash: bookFiles.fileHash,
+        absolutePath: bookFiles.absolutePath,
+        language: bookMetadata.language,
+      })
+      .from(bookFiles)
+      .innerJoin(books, eq(books.id, bookFiles.bookId))
+      .leftJoin(bookMetadata, eq(bookMetadata.bookId, bookFiles.bookId))
+      .where(and(gt(bookFiles.id, opts.afterId), this.contentFilesWhere(opts)))
+      .orderBy(asc(bookFiles.id))
+      .limit(opts.limit) as Promise<{ id: number; bookId: number; fileHash: string; absolutePath: string; language: string | null }[]>;
+  }
+
+  async countContentFiles(opts: ContentFileScanOptions): Promise<number> {
+    const [row] = await this.db
+      .select({ n: count() })
+      .from(bookFiles)
+      .innerJoin(books, eq(books.id, bookFiles.bookId))
+      .where(this.contentFilesWhere(opts));
+    return Number(row?.n ?? 0);
   }
 
   async deleteBookFile(fileId: number): Promise<void> {

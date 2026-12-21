@@ -24,7 +24,7 @@ describe('EPUB conversion', () => {
   afterEach(async () => {
     await rm(dir, { recursive: true, force: true });
   });
-  async function fixture() {
+  async function fixture(body = '<p>Hello <em>there</em></p>') {
     const path = join(dir, 'source.epub');
     const zip = new ZipArchive();
     const closed = pipeline(zip, createWriteStream(path));
@@ -34,7 +34,7 @@ describe('EPUB conversion', () => {
       { name: 'OPS/book.opf' },
     );
     zip.append('<html><body><p>Second</p></body></html>', { name: 'OPS/a.xhtml' });
-    zip.append('<html><body><blockquote><p>Hello <em>there</em></p></blockquote><p>123</p></body></html>', { name: 'OPS/b.xhtml' });
+    zip.append(`<html><body><blockquote>${body}</blockquote><p>123</p></body></html>`, { name: 'OPS/b.xhtml' });
     zip.append(Buffer.from([12, 42, 0, 1]), { name: 'OPS/image.png' });
     await zip.finalize();
     await closed;
@@ -42,6 +42,17 @@ describe('EPUB conversion', () => {
   }
   const mockTranslation = () => ({
     translateBatch: vi.fn((_user, dto: BatchDto) => Promise.resolve({ segments: dto.segments.map((s) => ({ ...s, text: 'Translated <value>' })) })),
+  });
+  it('samples spine text to recognise a Vietnamese book without metadata', async () => {
+    const service = new EpubTranslatorService(mockTranslation() as never);
+    const vietnamese = '<p>Con đường làng ướt đẫm sau cơn mưa, những hàng tre nghiêng mình theo gió và ông lão chậm rãi bước ra hiên nhà.</p>'.repeat(
+      4,
+    );
+    expect(await service.looksVietnamese(await fixture(vietnamese))).toBe(true);
+    await rm(join(dir, 'source.epub'));
+    const english =
+      '<p>The village road was wet after the rain, the bamboo leaned in the wind and the old man walked slowly onto the porch.</p>'.repeat(4);
+    expect(await service.looksVietnamese(await fixture(english))).toBe(false);
   });
   it('writes spine order, preserves inline tags and binary assets, escapes translation and updates OPF', async () => {
     const source = await fixture(),

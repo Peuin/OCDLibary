@@ -240,7 +240,16 @@ const removalTitle = computed(() =>
     <ul v-if="jobs.length > 0" class="mt-3 divide-y divide-border" data-testid="book-translation-jobs">
       <li v-for="job in jobs" :key="job.id" class="py-2.5">
         <div class="flex items-center justify-between gap-2">
-          <p class="min-w-0 truncate text-sm font-medium text-foreground">{{ languageName(job.targetLang) }}</p>
+          <p class="flex min-w-0 items-center gap-1.5 text-sm font-medium text-foreground">
+            <span class="truncate">{{ languageName(job.targetLang) }}</span>
+            <span
+              v-if="job.origin === 'auto'"
+              class="shrink-0 rounded-full bg-primary/10 px-1.5 py-px text-[10px] font-semibold text-primary"
+              data-testid="book-translation-auto-badge"
+            >
+              {{ t('reader.bookTranslations.originAuto') }}
+            </span>
+          </p>
           <span class="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">{{ statusLabel(job) }}</span>
         </div>
 

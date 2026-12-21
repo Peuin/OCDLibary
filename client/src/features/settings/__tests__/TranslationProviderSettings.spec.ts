@@ -23,6 +23,7 @@ const OPENAI: TranslationProvider = {
   model: 'gpt-4o-mini',
   isDefault: true,
   maxConcurrency: 2,
+  minDelayMs: 0,
   hasApiKey: true,
   createdAt: '2026-12-07T00:00:00Z',
   updatedAt: '2026-12-07T00:00:00Z',
@@ -40,6 +41,16 @@ describe('TranslationProviderSettings', () => {
   beforeEach(() => {
     vi.restoreAllMocks()
     permissions.granted = new Set(['manage_app_settings'])
+    vi.spyOn(translationApi, 'getTranslationAutoSettings').mockResolvedValue({
+      enabled: false,
+      targetLang: 'vi',
+      runAsUserId: null,
+      queueLimit: 3,
+      enabledAt: null,
+      cursorFileId: 0,
+      pendingAutoJobs: 0,
+    })
+    vi.spyOn(translationApi, 'getTranslationStatus').mockResolvedValue({ enabled: true, languages: [{ code: 'vi', name: 'Vietnamese' }] })
   })
 
   it('lists providers with their default flag and key state', async () => {
@@ -114,6 +125,51 @@ describe('TranslationProviderSettings', () => {
     expect(wrapper.text()).toContain('Test translation: Xin chào thế giới')
   })
 
+  it('hides the model field for LibreTranslate and sends no model', async () => {
+    vi.spyOn(translationApi, 'listTranslationProviders').mockResolvedValue([])
+    const create = vi
+      .spyOn(translationApi, 'createTranslationProvider')
+      .mockResolvedValue({ ...OPENAI, id: 3, type: 'libretranslate', model: 'libretranslate', name: 'LT' })
+    const wrapper = await mountSettings()
+
+    await wrapper.find('[data-testid="translation-provider-add"]').trigger('click')
+    expect(wrapper.find('[data-testid="translation-provider-model-field"]').exists()).toBe(true)
+    await wrapper.find('[data-testid="translation-provider-type"]').setValue('libretranslate')
+    expect(wrapper.find('[data-testid="translation-provider-model-field"]').exists()).toBe(false)
+    await wrapper.find('[data-testid="translation-provider-type"]').setValue('openai-compatible')
+    expect(wrapper.find('[data-testid="translation-provider-model-field"]').exists()).toBe(true)
+    await wrapper.find('[data-testid="translation-provider-type"]').setValue('libretranslate')
+
+    await wrapper.find('#translation-provider-name').setValue('LT')
+    await wrapper.find('#translation-provider-url').setValue('http://libretranslate:5000')
+    await wrapper.find('#translation-provider-delay').setValue('1500')
+    await wrapper.find('[data-testid="translation-provider-form"]').trigger('submit')
+    await flushPromises()
+
+    expect(create).toHaveBeenCalledWith({
+      type: 'libretranslate',
+      name: 'LT',
+      baseUrl: 'http://libretranslate:5000',
+      maxConcurrency: 2,
+      minDelayMs: 1500,
+      isDefault: true,
+    })
+  })
+
+  it('explains language_not_loaded from the test button', async () => {
+    vi.spyOn(translationApi, 'listTranslationProviders').mockResolvedValue([{ ...OPENAI, type: 'libretranslate', model: 'libretranslate' }])
+    vi.spyOn(translationApi, 'testTranslationProvider').mockResolvedValue({ ok: false, error: 'language_not_loaded' })
+    const wrapper = await mountSettings()
+
+    await wrapper
+      .findAll('button')
+      .find((button) => button.text() === 'Test')!
+      .trigger('click')
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('LT_LOAD_ONLY')
+  })
+
   it('makes another provider the default and clears the old flag locally', async () => {
     vi.spyOn(translationApi, 'listTranslationProviders').mockResolvedValue([OPENAI, OLLAMA])
     vi.spyOn(translationApi, 'updateTranslationProvider').mockResolvedValue({ ...OLLAMA, isDefault: true })
@@ -134,8 +190,39 @@ describe('TranslationProviderSettings', () => {
 
 describe('providerPayload', () => {
   it('trims fields and sends a key only when one was typed', () => {
-    const base = { name: ' A ', baseUrl: ' https://x/v1 ', model: ' m ', apiKey: '  ', maxConcurrency: 2, isDefault: false }
-    expect(providerPayload(base)).toEqual({ name: 'A', baseUrl: 'https://x/v1', model: 'm', maxConcurrency: 2, isDefault: false })
+    const base = {
+      type: 'openai-compatible' as const,
+      name: ' A ',
+      baseUrl: ' https://x/v1 ',
+      model: ' m ',
+      apiKey: '  ',
+      maxConcurrency: 2,
+      minDelayMs: 0,
+      isDefault: false,
+    }
+    expect(providerPayload(base)).toEqual({
+      type: 'openai-compatible',
+      name: 'A',
+      baseUrl: 'https://x/v1',
+      model: 'm',
+      maxConcurrency: 2,
+      minDelayMs: 0,
+      isDefault: false,
+    })
     expect(providerPayload({ ...base, apiKey: ' sk-1 ' })).toMatchObject({ apiKey: 'sk-1' })
+  })
+  it('leaves model out for LibreTranslate', () => {
+    expect(
+      providerPayload({
+        type: 'libretranslate',
+        name: 'LT',
+        baseUrl: 'http://lt:5000',
+        model: 'x',
+        apiKey: '',
+        maxConcurrency: 1,
+        minDelayMs: 0,
+        isDefault: false,
+      }),
+    ).not.toHaveProperty('model')
   })
 })

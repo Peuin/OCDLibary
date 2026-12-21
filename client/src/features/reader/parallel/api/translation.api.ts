@@ -1,103 +1,45 @@
 import { apiJson, apiSend, jsonBody } from '@/lib/api-json'
 
-// Mirrors the contract in docs/plans/reader-parallel-translation-plan.md (sections 4.3 and 4.4).
-// Move these to @bookorbit/types once the server module lands, so both sides share one definition.
+import type {
+  BookTranslationJob,
+  TranslationAutoSettings,
+  TranslationAutoSettingsInput,
+  TranslationBackfillResult,
+  TranslationBatchRequest,
+  TranslationBatchResponse,
+  TranslationJobEstimate,
+  TranslationPreferences,
+  TranslationProvider,
+  TranslationProviderInput,
+  TranslationProviderTestResult,
+  TranslationStatus,
+} from '@bookorbit/types'
 
-export type ParallelLayout = 'split' | 'tabs' | 'interleaved'
-
-export interface TranslationLanguage {
-  code: string
-  name: string
-}
-
-export interface TranslationStatus {
-  enabled: boolean
-  languages: TranslationLanguage[]
-}
-
-export interface TranslationPreferences {
-  targetLang: string
-  layout: ParallelLayout
-  syncScroll: boolean
-}
-
-export interface TranslationSegmentInput {
-  id: string
-  text: string
-}
-
-export interface TranslationBatchRequest {
-  bookFileId: number
-  targetLang: string
-  sourceLang?: string
-  segments: TranslationSegmentInput[]
-}
-
-export interface TranslationSegmentResult {
-  id: string
-  text: string
-  cached: boolean
-}
-
-export interface TranslationBatchResponse {
-  segments: TranslationSegmentResult[]
-}
-
-export interface TranslationProvider {
-  id: number
-  name: string
-  type: 'openai-compatible'
-  baseUrl: string
-  model: string
-  isDefault: boolean
-  maxConcurrency: number
-  hasApiKey: boolean
-  createdAt: string
-  updatedAt: string
-}
-
-export interface TranslationProviderInput {
-  name: string
-  baseUrl: string
-  model: string
-  apiKey?: string
-  isDefault?: boolean
-  maxConcurrency?: number
-}
-
-export interface TranslationProviderTestResult {
-  ok: boolean
-  text?: string | null
-  error?: string | null
-  durationMs?: number | null
-}
-
-export type BookTranslationJobStatus = 'pending' | 'processing' | 'ready' | 'failed' | 'cancelled'
-
-export interface BookTranslationJob {
-  id: number
-  bookFileId: number
-  targetLang: string
-  providerId: number | null
-  status: BookTranslationJobStatus
-  totalSegments: number | null
-  doneSegments: number
-  errorCode: string | null
-  lastError: string | null
-  sizeBytes: number | null
-  updatedAt: string
-  /** The source EPUB changed after the job ran, so its file can no longer be read or downloaded. */
-  stale?: boolean
-}
-
-export interface TranslationJobEstimate {
-  targetLang: string
-  totalSegments: number
-  totalCharacters: number
-}
+export type {
+  BookTranslationJob,
+  BookTranslationJobOrigin,
+  BookTranslationJobStatus,
+  ParallelLayout,
+  TranslationAutoSettings,
+  TranslationAutoSettingsInput,
+  TranslationBackfillResult,
+  TranslationBatchRequest,
+  TranslationBatchResponse,
+  TranslationJobEstimate,
+  TranslationLanguage,
+  TranslationPreferences,
+  TranslationProvider,
+  TranslationProviderInput,
+  TranslationProviderTestResult,
+  TranslationProviderType,
+  TranslationSegmentInput,
+  TranslationSegmentResult,
+  TranslationStatus,
+} from '@bookorbit/types'
 
 const BASE = '/api/v1/translation'
 const ADMIN_BASE = '/api/v1/admin/translation/providers'
+const AUTO_BASE = '/api/v1/admin/translation/auto-settings'
 
 export function getTranslationStatus(): Promise<TranslationStatus> {
   return apiJson<TranslationStatus>(`${BASE}/status`, undefined, 'reader.parallel.errors.statusFailed')
@@ -133,6 +75,22 @@ export function deleteTranslationProvider(id: number): Promise<void> {
 
 export function testTranslationProvider(id: number): Promise<TranslationProviderTestResult> {
   return apiJson<TranslationProviderTestResult>(`${ADMIN_BASE}/${id}/test`, { method: 'POST' }, 'settings.admin.translation.testFailed')
+}
+
+export function getTranslationAutoSettings(): Promise<TranslationAutoSettings> {
+  return apiJson<TranslationAutoSettings>(AUTO_BASE, undefined, 'settings.admin.translation.auto.loadFailed')
+}
+
+export function updateTranslationAutoSettings(input: TranslationAutoSettingsInput): Promise<TranslationAutoSettings> {
+  return apiJson<TranslationAutoSettings>(AUTO_BASE, jsonBody('PATCH', input), 'settings.admin.translation.auto.saveFailed')
+}
+
+export function estimateTranslationBackfill(): Promise<TranslationBackfillResult> {
+  return apiJson<TranslationBackfillResult>(`${AUTO_BASE}/backfill/estimate`, undefined, 'settings.admin.translation.auto.backfillFailed')
+}
+
+export function backfillTranslationLibrary(): Promise<TranslationBackfillResult> {
+  return apiJson<TranslationBackfillResult>(`${AUTO_BASE}/backfill`, { method: 'POST' }, 'settings.admin.translation.auto.backfillFailed')
 }
 
 function jobsPath(bookId: number, fileId: number): string {

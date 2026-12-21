@@ -4,7 +4,7 @@ import { basename, dirname, join } from 'node:path';
 import { BadRequestException, ForbiddenException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Interval } from '@nestjs/schedule';
 import { Permission } from '@bookorbit/types';
-import { and, eq, gte, inArray, lt, sql } from 'drizzle-orm';
+import { and, eq, gte, inArray, lt, ne, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { DB } from '../../db';
 import * as schema from '../../db/schema';
@@ -14,16 +14,24 @@ import { BookService } from '../book/book.service';
 import { TranslationAdminService } from './translation-admin.service';
 import { EpubTranslatorService } from './epub-translator.service';
 import { TranslationJobService } from './translation-job.service';
-import { DrmProtectedError, ProviderRemovedError } from './translation.errors';
+import { TranslationAutoService } from './translation-auto.service';
+import { DrmProtectedError, ProviderRemovedError, ProviderThrottledError } from './translation.errors';
 
 const MAX_ATTEMPTS = 3;
 const CLEANUP_MS = 24 * 3600_000;
+export const JOB_SLICE_MS = 10 * 60_000;
+const SLICE_CHECK_MS = 30_000;
+const AUTO_ENQUEUE_MS = 60_000;
+
+/** The job yielded its turn to another pending job; it resumes later from the segment cache. */
+class JobSlicedError extends Error {}
 const running = (j: TranslationJob) =>
   and(eq(jobs.id, j.id), eq(jobs.status, 'processing'), eq(jobs.attemptCount, j.attemptCount), eq(jobs.sourceKey, j.sourceKey));
 @Injectable()
 export class TranslationJobWorker {
   private readonly logger = new Logger(TranslationJobWorker.name);
   private busy = false;
+  private lastEnqueueAt = 0;
   constructor(
     @Inject(DB) private readonly db: NodePgDatabase<typeof schema>,
     private readonly service: TranslationJobService,
@@ -31,6 +39,7 @@ export class TranslationJobWorker {
     private readonly epub: EpubTranslatorService,
     private readonly auth: AuthService,
     private readonly books: BookService,
+    private readonly auto: TranslationAutoService,
   ) {}
   // The lock is released by Postgres even if the process dies. A new worker can recover immediately
   // without stealing a slow section from another instance. Job state uses independent short transactions.
@@ -59,12 +68,17 @@ export class TranslationJobWorker {
     return this.exclusive(async () => {
       if (!(await this.admin.current())) return;
       await this.recoverInterrupted();
+      if (Date.now() - this.lastEnqueueAt >= AUTO_ENQUEUE_MS) {
+        this.lastEnqueueAt = Date.now();
+        await this.auto.enqueue();
+      }
       const job = await this.db.transaction(async (tx) => {
         const [next] = await tx
           .select({ id: jobs.id })
           .from(jobs)
           .where(and(eq(jobs.status, 'pending'), lt(jobs.attemptCount, MAX_ATTEMPTS)))
-          .orderBy(jobs.updatedAt, jobs.id)
+          // Manual requests jump ahead of the automatic backlog.
+          .orderBy(sql`(${jobs.origin} = 'auto')`, jobs.updatedAt, jobs.id)
           .limit(1)
           .for('update', { skipLocked: true });
         if (!next) return;
@@ -92,7 +106,12 @@ export class TranslationJobWorker {
       const path = this.service.path(job);
       await mkdir(dirname(path), { recursive: true });
       temp = `${path}.${randomUUID()}.part`;
+      let lastSliceCheck = start;
       const done = await this.epub.write(source.absolutePath, temp, job, user, p, async (count, total) => {
+        if (total !== undefined && Date.now() - start >= JOB_SLICE_MS && Date.now() - lastSliceCheck >= SLICE_CHECK_MS) {
+          lastSliceCheck = Date.now();
+          if (await this.hasOtherPending(job)) throw new JobSlicedError();
+        }
         const current = await this.auth.findActingUser(user.id);
         if (!current || (!current.isSuperuser && !current.permissions.includes(Permission.ReaderAiTranslate))) throw new ForbiddenException();
         const verified = await this.books.verifyFileAccess(job.bookFileId, current);
@@ -110,6 +129,21 @@ export class TranslationJobWorker {
       });
       this.logger.log(`[translation.book_job] [end] jobId=${job.id} durationMs=${Date.now() - start} segments=${done} - EPUB ready`);
     } catch (e) {
+      if (e instanceof JobSlicedError || e instanceof ProviderThrottledError) {
+        const sliced = e instanceof JobSlicedError;
+        // Not a failure: give the attempt back so a busy provider or a long book never exhausts retries.
+        await this.db
+          .update(jobs)
+          .set({ status: 'pending', attemptCount: job.attemptCount - 1, errorCode: sliced ? null : 'provider_throttled' })
+          .where(running(job));
+        if (sliced)
+          this.logger.log(`[translation.book_job] [end] jobId=${job.id} durationMs=${Date.now() - start} sliced=true - yielded to next job`);
+        else
+          this.logger.warn(
+            `[translation.book_job] [fail] jobId=${job.id} durationMs=${Date.now() - start} errorClass=provider_throttled error="provider throttled" - job requeued`,
+          );
+        return;
+      }
       const code =
         e instanceof DrmProtectedError
           ? 'DRM_PROTECTED'
@@ -130,6 +164,17 @@ export class TranslationJobWorker {
     } finally {
       if (temp) await rm(temp, { force: true });
     }
+  }
+  private async hasOtherPending(job: TranslationJob) {
+    const waiting = and(eq(jobs.status, 'pending'), ne(jobs.id, job.id), lt(jobs.attemptCount, MAX_ATTEMPTS));
+    const [other] = await this.db
+      .select({ id: jobs.id })
+      .from(jobs)
+      // Manual jobs are claimed first, so yielding one to the automatic backlog would hand the turn straight back
+      // and only restart the EPUB from scratch.
+      .where(job.origin === 'manual' ? and(waiting, eq(jobs.origin, 'manual')) : waiting)
+      .limit(1);
+    return Boolean(other);
   }
   @Interval(CLEANUP_MS) cleanup() {
     return this.exclusive(async () => {

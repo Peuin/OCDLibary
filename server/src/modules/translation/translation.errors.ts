@@ -14,3 +14,11 @@ export class ProviderRemovedError extends Error {
     this.name = 'ProviderRemovedError';
   }
 }
+
+/** The provider kept answering 429/5xx/timeout after every backoff attempt; a job should wait, not fail. */
+export class ProviderThrottledError extends Error {
+  constructor() {
+    super('Translation provider throttled');
+    this.name = 'ProviderThrottledError';
+  }
+}
