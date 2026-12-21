@@ -74,7 +74,7 @@ export class TranslationJobWorker {
       }
       const job = await this.db.transaction(async (tx) => {
         const [next] = await tx
-          .select({ id: jobs.id })
+          .select({ id: jobs.id, doneSegments: jobs.doneSegments })
           .from(jobs)
           .where(and(eq(jobs.status, 'pending'), lt(jobs.attemptCount, MAX_ATTEMPTS)))
           // Manual requests jump ahead of the automatic backlog.
@@ -87,13 +87,15 @@ export class TranslationJobWorker {
           .set({ status: 'processing', doneSegments: 0, attemptCount: sql`${jobs.attemptCount}+1` })
           .where(eq(jobs.id, next.id))
           .returning();
-        return claimed;
+        return claimed && { claimed, previousDone: next.doneSegments };
       });
-      if (job) await this.process(job);
+      if (job) await this.process(job.claimed, job.previousDone);
     });
   }
-  private async process(job: TranslationJob) {
+  /** `previousDone` is how far the last run got, so a throttled run that got no further spends an attempt. */
+  private async process(job: TranslationJob, previousDone = 0) {
     const start = Date.now();
+    let reached = 0;
     let temp: string | undefined;
     this.logger.log(`[translation.book_job] [start] jobId=${job.id} bookFileId=${job.bookFileId} - translating EPUB`);
     try {
@@ -116,6 +118,7 @@ export class TranslationJobWorker {
         if (!current || (!current.isSuperuser && !current.permissions.includes(Permission.ReaderAiTranslate))) throw new ForbiddenException();
         const verified = await this.books.verifyFileAccess(job.bookFileId, current);
         if (verified.fileHash !== job.sourceKey) throw new BadRequestException();
+        reached = Math.max(reached, count);
         const updated = await this.db.update(jobs).set({ doneSegments: count, totalSegments: total }).where(running(job)).returning({ id: jobs.id });
         if (!updated.length) throw new NotFoundException();
       });
@@ -129,6 +132,19 @@ export class TranslationJobWorker {
       });
       this.logger.log(`[translation.book_job] [end] jobId=${job.id} durationMs=${Date.now() - start} segments=${done} - EPUB ready`);
     } catch (e) {
+      // A provider that keeps failing the same section is not busy but broken: without this the job
+      // would be requeued for free forever instead of failing after MAX_ATTEMPTS.
+      const stalled = e instanceof ProviderThrottledError && reached <= previousDone;
+      if (stalled) {
+        await this.db
+          .update(jobs)
+          .set({ status: job.attemptCount < MAX_ATTEMPTS ? 'pending' : 'failed', errorCode: 'provider_throttled' })
+          .where(running(job));
+        this.logger.warn(
+          `[translation.book_job] [fail] jobId=${job.id} durationMs=${Date.now() - start} doneSegments=${reached} attempt=${job.attemptCount} errorClass=provider_throttled error="no progress" - attempt spent`,
+        );
+        return;
+      }
       if (e instanceof JobSlicedError || e instanceof ProviderThrottledError) {
         const sliced = e instanceof JobSlicedError;
         // Not a failure: give the attempt back so a busy provider or a long book never exhausts retries.

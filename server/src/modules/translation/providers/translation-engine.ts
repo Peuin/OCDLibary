@@ -23,7 +23,11 @@ export class RetryableProviderError extends TranslationProviderError {
 }
 
 export interface TranslationEngine {
-  translate(p: TranslationProvider, texts: string[], target: string, source?: string): Promise<string[]>;
+  /**
+   * One entry per input. `null` means the provider rejected that segment on its own while it still
+   * works for others; the caller shows the source text and must not cache it.
+   */
+  translate(p: TranslationProvider, texts: string[], target: string, source?: string): Promise<(string | null)[]>;
   /** Returns a sample translation, or throws TranslationProviderError with a safe code. */
   test(p: TranslationProvider): Promise<string>;
 }

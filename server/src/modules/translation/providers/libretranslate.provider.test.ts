@@ -59,12 +59,34 @@ describe('LibreTranslateProvider', () => {
     [403, TranslationProviderError, 'unauthorized'],
     [400, TranslationProviderError, 'invalid_response'],
     [429, RetryableProviderError, 'throttled'],
-    [500, RetryableProviderError, 'throttled'],
+    [502, RetryableProviderError, 'throttled'],
+    [500, TranslationProviderError, 'invalid_response'],
   ])('maps HTTP %i', async (status, type, code) => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('provider detail', { status })));
     const error = await new LibreTranslateProvider().translate(p, ['a'], 'vi').catch((e) => e);
     expect(error).toBeInstanceOf(type);
     expect(error.code).toBe(code);
+  });
+
+  it('isolates the segment LibreTranslate rejects with 500 and keeps the rest of the batch', async () => {
+    const fetch = vi.fn((_url: string, init: { body: string }) => {
+      const q = (JSON.parse(init.body) as { q: string[] }).q;
+      if (q.includes('x. Lc 1,35; Mc 1,24')) return Promise.resolve(new Response('crash', { status: 500 }));
+      return Promise.resolve(Response.json({ translatedText: q.map((s) => `vi:${s}`) }));
+    });
+    vi.stubGlobal('fetch', fetch);
+    const out = await new LibreTranslateProvider().translate(p, ['a', 'b', 'x. Lc 1,35; Mc 1,24', 'c'], 'vi');
+    expect(out).toEqual(['vi:a', 'vi:b', null, 'vi:c']);
+  });
+
+  it('keeps rejected segments when the server still translates a probe', async () => {
+    const fetch = vi.fn((_url: string, init: { body: string }) => {
+      const q = (JSON.parse(init.body) as { q: string[] }).q;
+      if (q[0] === 'Hello') return Promise.resolve(Response.json({ translatedText: ['Xin chào'] }));
+      return Promise.resolve(new Response('crash', { status: 500 }));
+    });
+    vi.stubGlobal('fetch', fetch);
+    expect(await new LibreTranslateProvider().translate(p, ['a', 'b'], 'vi')).toEqual([null, null]);
   });
 
   it('reads Retry-After on 429', async () => {

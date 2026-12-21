@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import type { TranslationProvider } from '../../../db/schema';
 import {
   baseUrlOf,
@@ -12,12 +12,21 @@ import {
 export const LIBRE_MAX_SEGMENTS = 10;
 export const LIBRE_MAX_CHARS = 2000;
 export const LIBRE_MODEL = 'libretranslate';
+const PROBE_TEXT = 'Hello';
+
+/**
+ * LibreTranslate answers 500 when its sentence splitter crashes on one input (dense citations such as
+ * "x. Lc 1,35; Mc 1,24" in Vietnamese), so a 500 is about the text, not the server being busy.
+ */
+class SegmentRejectedError extends Error {}
 
 /** Self-hosted LibreTranslate (CPU, slower than an LLM), so requests stay small. */
 @Injectable()
 export class LibreTranslateProvider implements TranslationEngine {
-  async translate(p: TranslationProvider, texts: string[], target: string, source?: string): Promise<string[]> {
-    const out: string[] = [];
+  private readonly logger = new Logger(LibreTranslateProvider.name);
+
+  async translate(p: TranslationProvider, texts: string[], target: string, source?: string): Promise<(string | null)[]> {
+    const out: (string | null)[] = [];
     for (let i = 0; i < texts.length;) {
       const group: string[] = [];
       let chars = 0;
@@ -28,6 +37,13 @@ export class LibreTranslateProvider implements TranslationEngine {
       }
       out.push(...(await this.chunk(p, group, target, source)));
     }
+    const rejected = out.filter((t) => t === null).length;
+    if (rejected === out.length && (await this.chunk(p, [PROBE_TEXT], target)).every((t) => t === null))
+      throw new TranslationProviderError('invalid_response');
+    if (rejected)
+      this.logger.warn(
+        `[translation.provider_segment] [fail] providerId=${p.id} segments=${texts.length} rejected=${rejected} errorClass=rejected - segments kept untranslated`,
+      );
     return out;
   }
 
@@ -36,14 +52,22 @@ export class LibreTranslateProvider implements TranslationEngine {
     if (!Array.isArray(languages) || !languages.some((l) => l?.code === 'vi' || l?.targets?.includes('vi')))
       throw new TranslationProviderError('language_not_loaded');
     const [text] = await this.translate(p, ['Hello world'], 'vi', 'en');
+    if (!text) throw new TranslationProviderError('invalid_response');
     return text;
   }
 
-  private async chunk(p: TranslationProvider, texts: string[], target: string, source?: string): Promise<string[]> {
-    const body = await this.request<{ translatedText?: unknown }>(p, '/translate', {
-      method: 'POST',
-      body: JSON.stringify({ q: texts, source: source ?? 'auto', target, format: 'text', ...(p.apiKey ? { api_key: p.apiKey } : {}) }),
-    });
+  private async chunk(p: TranslationProvider, texts: string[], target: string, source?: string): Promise<(string | null)[]> {
+    let body: { translatedText?: unknown };
+    try {
+      body = await this.request<{ translatedText?: unknown }>(p, '/translate', {
+        method: 'POST',
+        body: JSON.stringify({ q: texts, source: source ?? 'auto', target, format: 'text', ...(p.apiKey ? { api_key: p.apiKey } : {}) }),
+      });
+    } catch (error) {
+      if (!(error instanceof SegmentRejectedError)) throw error;
+      if (texts.length === 1) return [null];
+      body = {};
+    }
     const items = body?.translatedText;
     if (Array.isArray(items) && items.length === texts.length && items.every((s) => typeof s === 'string')) {
       if (items.every((s: string) => s.trim())) return items as string[];
@@ -73,6 +97,7 @@ export class LibreTranslateProvider implements TranslationEngine {
       }
       if (!res.ok) {
         await res.body?.cancel();
+        if (res.status === 500) throw new SegmentRejectedError();
         const retryable = retryableStatus(res);
         if (retryable) throw retryable;
         throw new TranslationProviderError(res.status === 401 || res.status === 403 ? 'unauthorized' : 'invalid_response');

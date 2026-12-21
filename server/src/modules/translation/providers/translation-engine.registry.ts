@@ -31,7 +31,7 @@ export class TranslationEngineRegistry {
     return p.type === 'libretranslate' ? this.libre : this.openai;
   }
 
-  translate(p: TranslationProvider, texts: string[], target: string, opts: TranslateOptions): Promise<string[]> {
+  translate(p: TranslationProvider, texts: string[], target: string, opts: TranslateOptions): Promise<(string | null)[]> {
     return this.call(p, texts.length, opts, () => this.for(p).translate(p, texts, target, opts.source));
   }
 

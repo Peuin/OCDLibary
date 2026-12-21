@@ -88,10 +88,19 @@ describe('translation job failure codes', () => {
     await worker.runOnce();
     expect(new PgDialect().sqlToQuery(orderBy[0][0] as SQL).sql).toBe(`("book_translation_jobs"."origin" = 'auto')`);
   });
-  it('requeues a throttled job without spending an attempt', async () => {
-    const { worker, writes } = harness(new ProviderThrottledError(), 3);
+  it('requeues a throttled job without spending an attempt when it got further than last time', async () => {
+    const write = async (...args: unknown[]) => {
+      await (args[5] as (done: number, total?: number) => Promise<void>)(4, 10);
+      throw new ProviderThrottledError();
+    };
+    const { worker, writes } = harness(write as never, 3);
     await worker.runOnce();
     expect(writes.at(-1)).toEqual({ status: 'pending', attemptCount: 0, errorCode: 'provider_throttled' });
+  });
+  it('spends an attempt when a throttled run makes no progress, so a broken provider cannot loop forever', async () => {
+    const { worker, writes } = harness(new ProviderThrottledError(), 3);
+    await worker.runOnce();
+    expect(writes.at(-1)).toEqual({ status: 'pending', errorCode: 'provider_throttled' });
   });
   it('yields a long job to another pending job after the time slice', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });

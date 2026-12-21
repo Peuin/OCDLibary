@@ -85,26 +85,25 @@ export class TranslationService {
         dto.targetLang,
         { source: dto.sourceLang, kind: jobProvider ? 'job' : 'interactive' },
       );
-      await this.db
-        .insert(cache)
-        .values(
-          chunk.map((s, j) => ({
-            sourceHash: s.hash,
-            targetLang: dto.targetLang,
-            sourceLang: dto.sourceLang,
-            providerId: p.id,
-            model: p.model,
-            translatedText: translated[j],
-          })),
-        )
-        .onConflictDoNothing()
-        .catch(() => {
-          this.logger.warn(
-            `[translation.batch] [fail] userId=${user.id} bookFileId=${dto.bookFileId} durationMs=${Date.now() - start} errorClass=CacheWrite error="cache unavailable" - translation not cached`,
-          );
-          throw new ServiceUnavailableException('Translation cache unavailable');
-        });
-      chunk.forEach((s, j) => results.set(s.hash, translated[j]));
+      const rows = chunk.flatMap((s, j) => {
+        const text = translated[j];
+        // A rejected segment is shown as source text but stays uncached, so a later run can try again.
+        return text === null
+          ? []
+          : [{ sourceHash: s.hash, targetLang: dto.targetLang, sourceLang: dto.sourceLang, providerId: p.id, model: p.model, translatedText: text }];
+      });
+      if (rows.length)
+        await this.db
+          .insert(cache)
+          .values(rows)
+          .onConflictDoNothing()
+          .catch(() => {
+            this.logger.warn(
+              `[translation.batch] [fail] userId=${user.id} bookFileId=${dto.bookFileId} durationMs=${Date.now() - start} errorClass=CacheWrite error="cache unavailable" - translation not cached`,
+            );
+            throw new ServiceUnavailableException('Translation cache unavailable');
+          });
+      chunk.forEach((s, j) => results.set(s.hash, translated[j] ?? s.text));
     }
     this.logger.log(
       `[translation.batch] [end] userId=${user.id} bookFileId=${dto.bookFileId} durationMs=${Date.now() - start} cached=${cached.size} translated=${missing.length} - batch translated`,

@@ -145,6 +145,24 @@ describe('reader translation', () => {
     expect(f.books.verifyFileAccess).toHaveBeenCalledWith(42, user);
     expect(f.provider.translate).toHaveBeenCalledWith(p, ['new'], 'vi', { source: undefined, kind: 'interactive' });
   });
+  it('shows a rejected segment as source text and does not cache it', async () => {
+    const f = fixture();
+    const values = vi.fn(() => ({ onConflictDoNothing: vi.fn().mockResolvedValue(undefined) }));
+    f.db.insert.mockReturnValue({ values } as never);
+    f.provider.translate.mockResolvedValueOnce([null, 'DỊCH'] as never);
+    const out = await f.service.translateBatch(user, {
+      ...dto,
+      segments: [
+        { id: '0', text: 'x. Lc 1,35' },
+        { id: '1', text: 'b' },
+      ],
+    });
+    expect(out.segments).toEqual([
+      { id: '0', text: 'x. Lc 1,35', cached: false },
+      { id: '1', text: 'DỊCH', cached: false },
+    ]);
+    expect(values).toHaveBeenCalledWith([expect.objectContaining({ translatedText: 'DỊCH' })]);
+  });
   it('rejects access before looking at cache or charging quota', async () => {
     const f = fixture();
     f.books.verifyFileAccess.mockRejectedValue(new ForbiddenException());
