@@ -1500,7 +1500,53 @@
         "default": "Mặc định",
         "makeDefault": "Đặt mặc định",
         "delete": "Xoá nhà cung cấp",
-        "deleteConfirm": "Xoá {name}? Các bản dịch nhà cung cấp này đã tạo vẫn được giữ trong bộ nhớ đệm."
+        "deleteConfirm": "Xoá {name}? Các bản dịch nhà cung cấp này đã tạo vẫn được giữ trong bộ nhớ đệm.",
+        "formType": "Loại provider",
+        "types": {
+          "openai-compatible": "Tương thích OpenAI",
+          "libretranslate": "LibreTranslate (tự host)"
+        },
+        "libreHint": "Không cần model hay API trả phí. Dùng http://libretranslate:5000 trong Docker hoặc http://localhost:5000 khi dev.",
+        "formMinDelay": "Khoảng nghỉ tối thiểu giữa các lần gọi (ms)",
+        "formMinDelayHint": "Giãn nhịp để giảm tải máy chủ. Từ 0 đến 60000.",
+        "testErrors": {
+          "unauthorized": "Provider từ chối API key.",
+          "model_not_found": "Không tìm thấy model trên provider này.",
+          "timeout": "Provider không phản hồi kịp.",
+          "connect_failed": "Không kết nối được tới provider. Kiểm tra lại Base URL.",
+          "invalid_response": "Provider trả về dữ liệu không như mong đợi.",
+          "throttled": "Provider đang quá tải. Thử lại sau ít phút.",
+          "busy": "Provider đang bận xử lý yêu cầu khác. Thử lại sau ít phút.",
+          "language_not_loaded": "LibreTranslate chưa tải tiếng Việt. Thêm vi vào LT_LOAD_ONLY rồi khởi động lại container."
+        },
+        "auto": {
+          "title": "Tự dịch sách mới",
+          "subtitle": "Tự xếp hàng dịch EPUB mới ở chế độ nền, mỗi lần vài cuốn, bỏ qua sách đã ở ngôn ngữ đích.",
+          "enabled": "Tự động dịch sách mới",
+          "targetLang": "Ngôn ngữ đích",
+          "queueLimit": "Giới hạn hàng đợi",
+          "queueLimitHint": "Số job tự động chờ cùng lúc tối đa (1 đến 50).",
+          "runAs": "Tài khoản chạy job",
+          "runAsNone": "Chưa chọn",
+          "runAsMe": "Tôi ({name})",
+          "runAsUser": "Người dùng #{id}",
+          "runAsHint": "Phải là superuser hoặc có quyền dịch trong trình đọc. Chỉ dịch những sách tài khoản này mở được.",
+          "runAsRequired": "Hãy chọn tài khoản chạy job trước khi bật.",
+          "userSearch": "Tìm",
+          "userSearchPlaceholder": "Tìm người dùng",
+          "userSearchFailed": "Không tìm được người dùng.",
+          "pendingJobs": "Job tự động đang chờ",
+          "enabledAt": "Áp dụng cho sách thêm từ",
+          "enabledAtNone": "Cả thư viện",
+          "saved": "Đã lưu cài đặt tự dịch.",
+          "loadFailed": "Không tải được cài đặt tự dịch.",
+          "saveFailed": "Không lưu được cài đặt tự dịch.",
+          "backfill": "Dịch cả thư viện cũ",
+          "backfillConfirm": "Số EPUB ước tính sẽ được xếp hàng: {count}. Sách được dịch dần mỗi lần vài cuốn. Thư viện lớn chạy trên CPU có thể mất nhiều ngày, và mỗi bản dịch tốn thêm dung lượng gần bằng sách gốc.",
+          "backfillConfirmLabel": "Bắt đầu",
+          "backfillStarted": "Thư viện cũ sẽ được dịch dần ở chế độ nền.",
+          "backfillFailed": "Không bắt đầu dịch thư viện cũ được."
+        }
       }
     },
     "common": {
@@ -10279,7 +10325,8 @@
       },
       "estimating": "Đang đếm lượng văn bản cần dịch sang {language}...",
       "confirmWithCount": "Dịch sang {language} sẽ gửi {characters} ký tự ({segments, plural, other {# đoạn}}) tới nhà cung cấp AI và có thể tốn phí. Tiếp tục?",
-      "staleHint": "File sách đã thay đổi sau khi dịch. Hãy xoá bản dịch này và dịch lại."
+      "staleHint": "File sách đã thay đổi sau khi dịch. Hãy xoá bản dịch này và dịch lại.",
+      "originAuto": "Tự động"
     }
   },
   "scanner": {

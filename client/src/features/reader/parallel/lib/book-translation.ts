@@ -15,12 +15,12 @@ export function isActiveJob(job: Pick<BookTranslationJob, 'status'>): boolean {
 }
 
 /** A job whose result is unusable, so the same language can be requested again. */
-export function isRetryableJob(job: Pick<BookTranslationJob, 'status' | 'stale'>): boolean {
+export function isRetryableJob(job: Pick<BookTranslationJob, 'status'> & Partial<Pick<BookTranslationJob, 'stale'>>): boolean {
   return job.status === 'failed' || job.status === 'cancelled' || job.stale === true
 }
 
 /** Ready and still built from the current file, so it can be opened and downloaded. */
-export function isReadableJob(job: Pick<BookTranslationJob, 'status' | 'stale'>): boolean {
+export function isReadableJob(job: Pick<BookTranslationJob, 'status'> & Partial<Pick<BookTranslationJob, 'stale'>>): boolean {
   return job.status === 'ready' && job.stale !== true
 }
 
@@ -52,7 +52,7 @@ export function estimateBookCharacters(input: { pageCount?: number | null; sizeB
  */
 export function availableJobLanguages<T extends { code: string }>(
   languages: readonly T[],
-  jobs: readonly Pick<BookTranslationJob, 'targetLang' | 'status' | 'stale'>[],
+  jobs: readonly (Pick<BookTranslationJob, 'targetLang' | 'status'> & Partial<Pick<BookTranslationJob, 'stale'>>)[],
 ): T[] {
   const taken = new Set(jobs.filter((job) => !isRetryableJob(job)).map((job) => job.targetLang))
   return languages.filter((language) => !taken.has(language.code))

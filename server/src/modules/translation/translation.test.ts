@@ -7,6 +7,11 @@ import type { TranslationProvider } from '../../db/schema';
 import type { RequestUser } from '../../common/types/request-user';
 import { PERMISSION_KEY } from '../../common/decorators/require-permission.decorator';
 import { OpenAiTranslationProvider } from './providers/openai-compatible-translation.provider';
+import { LibreTranslateProvider } from './providers/libretranslate.provider';
+import { ProviderGate } from './providers/provider-gate';
+import { RetryableProviderError } from './providers/translation-engine';
+import { TranslationEngineRegistry } from './providers/translation-engine.registry';
+import { ProviderThrottledError } from './translation.errors';
 import { TranslationService } from './translation.service';
 import { TranslationJobService } from './translation-job.service';
 import { TranslationAdminController } from './translation-admin.controller';
@@ -14,7 +19,15 @@ import { TranslationJobController } from './translation-job.controller';
 import { TranslationController } from './translation.controller';
 import { TranslationAdminService } from './translation-admin.service';
 
-const p = { id: 2, baseUrl: 'https://example.invalid/v1', model: 'test', maxConcurrency: 1 } as TranslationProvider;
+const p = {
+  id: 2,
+  type: 'openai-compatible',
+  baseUrl: 'https://example.invalid/v1',
+  model: 'test',
+  maxConcurrency: 1,
+  minDelayMs: 0,
+} as TranslationProvider;
+const engines = () => new TranslationEngineRegistry(new ProviderGate(), new OpenAiTranslationProvider(), new LibreTranslateProvider());
 const user = { id: 23 } as RequestUser;
 const items = (strings: string[]) => Response.json({ choices: [{ message: { content: JSON.stringify({ items: strings }) } }] });
 describe('provider reliability', () => {
@@ -34,7 +47,8 @@ describe('provider reliability', () => {
     expect(await module.get(OpenAiTranslationProvider).translate(p, ['a', 'b'], 'vi')).toEqual(['A', 'B']);
     expect(fetch).toHaveBeenCalledTimes(4);
   });
-  it.each([429, 503])('retries HTTP %i', async (status) => {
+  it.each([429, 503])('backs off and retries HTTP %i', async (status) => {
+    vi.useFakeTimers();
     vi.stubGlobal(
       'fetch',
       vi
@@ -42,46 +56,63 @@ describe('provider reliability', () => {
         .mockResolvedValueOnce(new Response(null, { status }))
         .mockResolvedValueOnce(items(['ok'])),
     );
-    expect(await new OpenAiTranslationProvider().translate(p, ['a'], 'vi')).toEqual(['ok']);
+    const result = engines().translate(p, ['a'], 'vi', { kind: 'job' });
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(await result).toEqual(['ok']);
   });
   it.each([
     [401, 'unauthorized'],
     [404, 'model_not_found'],
-    [500, 'invalid_response'],
+    [400, 'invalid_response'],
   ])('classifies HTTP %i as %s without exposing provider text', async (status, code) => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('secret provider body', { status })));
-    const error = await new OpenAiTranslationProvider().translate(p, ['a'], 'vi').catch((e) => e);
+    const error = await engines()
+      .translate(p, ['a'], 'vi', { kind: 'interactive' })
+      .catch((e) => e);
     expect(error).toBeInstanceOf(ServiceUnavailableException);
     expect(error.getResponse()).toMatchObject({ code });
     expect(JSON.stringify(error.getResponse())).not.toContain('secret');
   });
-  it('classifies connection failures and fetch aborts', async () => {
+  it('classifies connection failures immediately and retries fetch aborts as timeouts', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('fetch failed')));
-    const connect = await new OpenAiTranslationProvider().translate(p, ['a'], 'vi').catch((e) => e);
+    const connect = await engines()
+      .translate(p, ['a'], 'vi', { kind: 'interactive' })
+      .catch((e) => e);
     expect(connect.getResponse()).toMatchObject({ code: 'connect_failed' });
-    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new DOMException('aborted', 'AbortError')));
-    const timeout = await new OpenAiTranslationProvider().translate(p, ['a'], 'vi').catch((e) => e);
-    expect(timeout.getResponse()).toMatchObject({ code: 'timeout' });
-  });
-  it('aborts a stalled body at 60 seconds and releases the provider slot', async () => {
     vi.useFakeTimers();
-    const fetch = vi
-      .fn()
-      .mockImplementationOnce((_url, init) =>
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new DOMException('aborted', 'AbortError')));
+    const timeout = engines()
+      .translate(p, ['a'], 'vi', { kind: 'interactive' })
+      .catch((e) => e);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect((await timeout).getResponse()).toMatchObject({ code: 'timeout' });
+  });
+  it('turns exhausted backoff into ProviderThrottledError for jobs', async () => {
+    vi.useFakeTimers();
+    const fetch = vi.fn().mockImplementation(() => Promise.resolve(new Response(null, { status: 429 })));
+    vi.stubGlobal('fetch', fetch);
+    const result = engines()
+      .translate(p, ['a'], 'vi', { kind: 'job' })
+      .catch((e) => e);
+    await vi.advanceTimersByTimeAsync(1000 + 2000 + 4000 + 8000 + 16000);
+    expect(await result).toBeInstanceOf(ProviderThrottledError);
+    expect(fetch).toHaveBeenCalledTimes(6);
+  });
+  it('aborts a stalled body at 60 seconds as a retryable timeout', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((_url, init) =>
         Promise.resolve({
           ok: true,
           json: () =>
             new Promise((_resolve, reject) => init.signal.addEventListener('abort', () => reject(new DOMException('timeout', 'AbortError')))),
         }),
-      )
-      .mockResolvedValueOnce(items(['ok']));
-    vi.stubGlobal('fetch', fetch);
-    const provider = new OpenAiTranslationProvider();
-    const stalled = expect(provider.translate(p, ['a'], 'vi')).rejects.toThrow('unavailable');
-    await expect(provider.translate(p, ['b'], 'vi')).rejects.toThrow('busy');
+      ),
+    );
+    const stalled = new OpenAiTranslationProvider().translate(p, ['a'], 'vi').catch((e) => e);
     await vi.advanceTimersByTimeAsync(60_000);
-    await stalled;
-    expect(await provider.translate(p, ['b'], 'vi')).toEqual(['ok']);
+    expect(await stalled).toBeInstanceOf(RetryableProviderError);
   });
 });
 function fixture() {
@@ -112,7 +143,7 @@ describe('reader translation', () => {
       { id: '2', text: 'NEW', cached: false },
     ]);
     expect(f.books.verifyFileAccess).toHaveBeenCalledWith(42, user);
-    expect(f.provider.translate).toHaveBeenCalledWith(p, ['new'], 'vi', undefined);
+    expect(f.provider.translate).toHaveBeenCalledWith(p, ['new'], 'vi', { source: undefined, kind: 'interactive' });
   });
   it('rejects access before looking at cache or charging quota', async () => {
     const f = fixture();

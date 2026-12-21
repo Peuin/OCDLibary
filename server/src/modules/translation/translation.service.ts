@@ -11,7 +11,7 @@ import { BookService } from '../book/book.service';
 import type { RequestUser } from '../../common/types/request-user';
 import { BatchDto, languages, PreferencesDto } from './dto/translation.dto';
 import { TranslationAdminService } from './translation-admin.service';
-import { OpenAiTranslationProvider } from './providers/openai-compatible-translation.provider';
+import { TranslationEngineRegistry } from './providers/translation-engine.registry';
 
 @Injectable()
 export class TranslationService {
@@ -20,7 +20,7 @@ export class TranslationService {
     @Inject(DB) private readonly db: NodePgDatabase<typeof schema>,
     private readonly books: BookService,
     private readonly admin: TranslationAdminService,
-    private readonly provider: OpenAiTranslationProvider,
+    private readonly engines: TranslationEngineRegistry,
     @Inject(ThrottlerStorage) private readonly limiter: ThrottlerStorage,
   ) {}
   async status(): Promise<TranslationStatus> {
@@ -79,11 +79,11 @@ export class TranslationService {
         chars += missing[i].text.length;
         chunk.push(missing[i++]);
       }
-      const translated = await this.provider.translate(
+      const translated = await this.engines.translate(
         p,
         chunk.map((s) => s.text),
         dto.targetLang,
-        dto.sourceLang,
+        { source: dto.sourceLang, kind: jobProvider ? 'job' : 'interactive' },
       );
       await this.db
         .insert(cache)

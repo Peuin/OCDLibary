@@ -543,6 +543,19 @@ export class BookService {
     return file;
   }
 
+  /** Bounded keyset scan used by background jobs; scoped to what the acting user may open. */
+  listContentFilesAfter(opts: { afterId: number; createdAfter: Date | null; format: 'epub'; limit: number }, user: RequestUser) {
+    return this.bookRepo.listContentFilesAfter({
+      ...opts,
+      limit: Math.min(opts.limit, 500),
+      accessibleToUserId: this.isSuperuser(user) ? null : user.id,
+    });
+  }
+
+  countContentFiles(opts: { createdAfter: Date | null; format: 'epub' }, user: RequestUser): Promise<number> {
+    return this.bookRepo.countContentFiles({ ...opts, accessibleToUserId: this.isSuperuser(user) ? null : user.id });
+  }
+
   async resolveSelectionToIds(dto: BulkSelectionDto, user: RequestUser): Promise<number[]> {
     if (dto.bookIds && dto.query) {
       throw new BadRequestException('bookIds and query are mutually exclusive');

@@ -38,14 +38,17 @@ export interface TranslationBatchResponse {
   segments: TranslationSegmentResult[];
 }
 
+export type TranslationProviderType = "openai-compatible" | "libretranslate";
+
 export interface TranslationProvider {
   id: number;
   name: string;
-  type: "openai-compatible";
+  type: TranslationProviderType;
   baseUrl: string;
   model: string;
   isDefault: boolean;
   maxConcurrency: number;
+  minDelayMs: number;
   hasApiKey: boolean;
   createdAt: string;
   updatedAt: string;
@@ -53,11 +56,14 @@ export interface TranslationProvider {
 
 export interface TranslationProviderInput {
   name: string;
+  type?: TranslationProviderType;
   baseUrl: string;
-  model: string;
+  /** Required for openai-compatible; ignored for libretranslate. */
+  model?: string;
   apiKey?: string;
   isDefault?: boolean;
   maxConcurrency?: number;
+  minDelayMs?: number;
 }
 
 export interface TranslationProviderTestResult {
@@ -70,6 +76,8 @@ export interface TranslationProviderTestResult {
 export type BookTranslationJobStatus =
   "pending" | "processing" | "ready" | "failed" | "cancelled";
 
+export type BookTranslationJobOrigin = "manual" | "auto";
+
 export interface BookTranslationJob {
   id: number;
   bookFileId: number;
@@ -81,6 +89,7 @@ export interface BookTranslationJob {
   errorCode: string | null;
   lastError: string | null;
   sizeBytes: number | null;
+  origin: BookTranslationJobOrigin;
   updatedAt: string;
   /** The source EPUB changed after this job ran; the artifact is no longer downloadable. */
   stale: boolean;
@@ -90,4 +99,25 @@ export interface TranslationJobEstimate {
   targetLang: string;
   totalSegments: number;
   totalCharacters: number;
+}
+
+export interface TranslationAutoSettings {
+  enabled: boolean;
+  targetLang: string;
+  runAsUserId: number | null;
+  queueLimit: number;
+  enabledAt: string | null;
+  cursorFileId: number;
+  pendingAutoJobs: number;
+}
+
+export type TranslationAutoSettingsInput = Partial<
+  Pick<
+    TranslationAutoSettings,
+    "enabled" | "targetLang" | "runAsUserId" | "queueLimit"
+  >
+>;
+
+export interface TranslationBackfillResult {
+  estimatedFiles: number;
 }

@@ -35,7 +35,9 @@ function job(overrides: Partial<BookTranslationJob> = {}): BookTranslationJob {
     errorCode: null,
     lastError: null,
     sizeBytes: 1000,
+    origin: 'manual',
     updatedAt: '2026-12-07T00:00:00Z',
+    stale: false,
     ...overrides,
   }
 }
@@ -144,6 +146,15 @@ describe('BookTranslationsPanel', () => {
     expect(wrapper.text()).toContain('Outdated')
     expect(wrapper.text()).toContain('The book file changed')
     expect(wrapper.findAll('#book-translation-language option').map((option) => option.attributes('value'))).toEqual(['vi', 'fr'])
+  })
+
+  it('marks automatic jobs with a badge and leaves manual ones plain', async () => {
+    vi.spyOn(translationApi, 'listBookTranslationJobs').mockResolvedValue([job(), job({ id: 6, targetLang: 'fr', origin: 'auto' })])
+    const wrapper = await mountPanel()
+
+    const badges = wrapper.findAll('[data-testid="book-translation-auto-badge"]')
+    expect(badges).toHaveLength(1)
+    expect(badges[0]!.text()).toBe('Automatic')
   })
 
   it('shows nothing, existing jobs included, without the translate permission', async () => {

@@ -45,13 +45,17 @@ describe.skipIf(!socket)('translation queue on PostgreSQL', () => {
     await pool.query(
       'CREATE TABLE users (id integer PRIMARY KEY); CREATE TABLE book_files (id integer PRIMARY KEY); INSERT INTO users VALUES (1); INSERT INTO book_files VALUES (2)',
     );
-    for (const migration of ['0110_reader_translation.sql', '0111_translation_provider_ondelete_set_null.sql'])
+    for (const migration of [
+      '0110_reader_translation.sql',
+      '0111_translation_provider_ondelete_set_null.sql',
+      '0112_libretranslate_auto_translation.sql',
+    ])
       await pool.query(await readFile(join(__dirname, `../../db/migrations/${migration}`), 'utf8'));
     root = await mkdtemp(join(tmpdir(), 'forge-translation-worker-'));
     admin = new TranslationAdminService(db, provider as never);
     await admin.create({ name: 'fixture', baseUrl: 'https://example.invalid/v1', model: 'fixture', isDefault: true });
     service = new TranslationJobService(db, books, admin, { estimate: vi.fn() } as never, { appDataPath: root } as never);
-    worker = new TranslationJobWorker(db, service, admin, { write } as never, auth, books);
+    worker = new TranslationJobWorker(db, service, admin, { write } as never, auth, books, { enqueue: () => Promise.resolve() } as never);
   });
   afterAll(async () => {
     await pool?.end();
@@ -113,7 +117,7 @@ describe.skipIf(!socket)('translation queue on PostgreSQL', () => {
       await writeFile(temp, 'ok');
       return 1;
     });
-    const other = new TranslationJobWorker(db, service, admin, { write } as never, auth, books);
+    const other = new TranslationJobWorker(db, service, admin, { write } as never, auth, books, { enqueue: () => Promise.resolve() } as never);
     const task = worker.runOnce();
     try {
       await entered.promise;

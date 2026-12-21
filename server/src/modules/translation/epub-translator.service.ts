@@ -100,6 +100,20 @@ async function translateSection($: ReturnType<typeof load>, translate?: (texts: 
   return { segments: done, characters };
 }
 
+// Letters only Vietnamese uses: breve/horn/stroke, plus tones stacked on circumflex, breve or horn and
+// hook-above/dot-below tones. Plain acute/grave/circumflex are left out because French and Portuguese use them.
+const VIETNAMESE_ONLY = /[ăđơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹĩũ]/giu;
+export const VIETNAMESE_RATIO = 0.02;
+const SNIFF_CHARS = 16 * 1024;
+const SNIFF_SECTIONS = 8;
+
+export function vietnameseRatio(text: string) {
+  const normalized = text.normalize('NFC');
+  const letters = normalized.match(/\p{L}/gu)?.length ?? 0;
+  if (letters < 200) return 0;
+  return (normalized.match(VIETNAMESE_ONLY)?.length ?? 0) / letters;
+}
+
 function splitBlock(text: string) {
   if (text.length <= 4000) return [text];
   const chunks: string[] = [];
@@ -150,6 +164,18 @@ export class EpubTranslatorService {
     }
     if (!spine.size) throw invalid();
     return { files, opf, opfPath, spine };
+  }
+  /** Samples about 16 KB of text from the first spine sections; never reads the whole book. */
+  async looksVietnamese(source: string) {
+    const { files, spine } = await this.open(source);
+    let text = '';
+    let sections = 0;
+    for (const name of spine) {
+      if (text.length >= SNIFF_CHARS || ++sections > SNIFF_SECTIONS) break;
+      const $ = await readXml(files.get(name));
+      text += ' ' + $('body').text().replace(/\s+/gu, ' ');
+    }
+    return vietnameseRatio(text.slice(0, SNIFF_CHARS)) >= VIETNAMESE_RATIO;
   }
   /** Counts the translation workload without calling a provider or writing an artifact. */
   async estimate(source: string) {

@@ -1,58 +1,31 @@
-import { Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
-import { setTimeout as sleep } from 'node:timers/promises';
+import { Injectable } from '@nestjs/common';
 import type { TranslationProvider } from '../../../db/schema';
-import { sanitizeLogValue } from '../../../common/utils/log-sanitize.utils';
-
-export type TranslationErrorCode = 'unauthorized' | 'model_not_found' | 'timeout' | 'connect_failed' | 'invalid_response';
-
-/** Safe classification used by the admin test endpoint; never carries provider text. */
-export class TranslationProviderError extends Error {
-  constructor(readonly code: TranslationErrorCode) {
-    super(code);
-    this.name = 'TranslationProviderError';
-  }
-}
+import {
+  baseUrlOf,
+  PROVIDER_TIMEOUT_MS,
+  RetryableProviderError,
+  retryableStatus,
+  TranslationProviderError,
+  type TranslationEngine,
+} from './translation-engine';
 
 @Injectable()
-export class OpenAiTranslationProvider {
-  private readonly logger = new Logger(OpenAiTranslationProvider.name);
-  private readonly active = new Map<number, number>();
-
-  async translate(p: TranslationProvider, texts: string[], target: string, source?: string): Promise<string[]> {
-    // Bound concurrent calls across HTTP requests and the worker, not just within one batch.
-    if ((this.active.get(p.id) ?? 0) >= p.maxConcurrency) throw new ServiceUnavailableException('Translation provider busy');
-    this.active.set(p.id, (this.active.get(p.id) ?? 0) + 1);
-    const start = Date.now();
-    this.logger.log(`[translation.provider_call] [start] providerId=${p.id} segments=${texts.length} - translating`);
-    try {
-      const result = await this.chunk(p, texts, target, source);
-      this.logger.log(`[translation.provider_call] [end] providerId=${p.id} durationMs=${Date.now() - start} segments=${texts.length} - translated`);
-      return result;
-    } catch (error) {
-      const code = error instanceof TranslationProviderError ? error.code : this.classify(error);
-      this.logger.warn(
-        `[translation.provider_call] [fail] providerId=${p.id} durationMs=${Date.now() - start} errorClass=${sanitizeLogValue(code)} error="provider unavailable" - translation failed`,
-      );
-      throw new ServiceUnavailableException({ code, message: 'Translation provider unavailable' });
-    } finally {
-      const remaining = this.active.get(p.id)! - 1;
-      if (remaining) this.active.set(p.id, remaining);
-      else this.active.delete(p.id);
-    }
+export class OpenAiTranslationProvider implements TranslationEngine {
+  translate(p: TranslationProvider, texts: string[], target: string, source?: string): Promise<string[]> {
+    return this.chunk(p, texts, target, source);
   }
-  private classify(error: unknown): TranslationErrorCode {
-    if (error instanceof Error && error.name === 'AbortError') return 'timeout';
-    if (error instanceof TypeError) return 'connect_failed';
-    return 'invalid_response';
+  async test(p: TranslationProvider) {
+    const [text] = await this.translate(p, ['Hello world'], 'vi');
+    return text;
   }
   private async chunk(p: TranslationProvider, texts: string[], target: string, source?: string, jsonMode = true): Promise<string[]> {
     for (let i = 0; i < 2; i++) {
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 60_000);
+      const timer = setTimeout(() => controller.abort(), PROVIDER_TIMEOUT_MS);
       try {
         let res: Response;
         try {
-          res = await fetch(`${p.baseUrl.replace(/\/+$/, '')}/chat/completions`, {
+          res = await fetch(`${baseUrlOf(p)}/chat/completions`, {
             method: 'POST',
             redirect: 'error',
             signal: controller.signal,
@@ -71,7 +44,7 @@ export class OpenAiTranslationProvider {
           });
         } catch (error) {
           const aborted = controller.signal.aborted || (error instanceof Error && error.name === 'AbortError');
-          throw new TranslationProviderError(aborted ? 'timeout' : 'connect_failed');
+          throw aborted ? new RetryableProviderError('timeout') : new TranslationProviderError('connect_failed');
         }
         if (!res.ok) {
           await res.body?.cancel();
@@ -80,25 +53,18 @@ export class OpenAiTranslationProvider {
             i--;
             continue;
           }
-          if (!i && (res.status === 429 || res.status >= 500)) {
-            await sleep(500);
-            continue;
-          }
+          const retryable = retryableStatus(res);
+          if (retryable) throw retryable;
           throw new TranslationProviderError(
-            res.status === 401 || res.status === 403
-              ? 'unauthorized'
-              : res.status === 404
-                ? 'model_not_found'
-                : res.status === 408 || res.status === 504
-                  ? 'timeout'
-                  : 'invalid_response',
+            res.status === 401 || res.status === 403 ? 'unauthorized' : res.status === 404 ? 'model_not_found' : 'invalid_response',
           );
         }
         let envelope: { choices?: { message?: { content?: string } }[] };
         try {
           envelope = await res.json();
         } catch {
-          throw new TranslationProviderError(controller.signal.aborted ? 'timeout' : 'invalid_response');
+          if (controller.signal.aborted) throw new RetryableProviderError('timeout');
+          throw new TranslationProviderError('invalid_response');
         }
         try {
           const items = JSON.parse(envelope?.choices?.[0]?.message?.content ?? '')?.items;

@@ -1500,7 +1500,53 @@
         "default": "Default",
         "makeDefault": "Make default",
         "delete": "Delete provider",
-        "deleteConfirm": "Delete {name}? Translations it already made stay in the cache."
+        "deleteConfirm": "Delete {name}? Translations it already made stay in the cache.",
+        "formType": "Provider type",
+        "types": {
+          "openai-compatible": "OpenAI-compatible",
+          "libretranslate": "LibreTranslate (self-hosted)"
+        },
+        "libreHint": "No model or paid API needed. Use http://libretranslate:5000 in Docker or http://localhost:5000 in development.",
+        "formMinDelay": "Minimum delay between calls (ms)",
+        "formMinDelayHint": "Spaces out requests to reduce server load. 0 to 60000.",
+        "testErrors": {
+          "unauthorized": "The provider rejected the API key.",
+          "model_not_found": "The model was not found on this provider.",
+          "timeout": "The provider did not answer in time.",
+          "connect_failed": "Could not connect to the provider. Check the base URL.",
+          "invalid_response": "The provider returned an unexpected response.",
+          "throttled": "The provider is overloaded. Try again shortly.",
+          "busy": "The provider is busy with other requests. Try again shortly.",
+          "language_not_loaded": "Vietnamese is not loaded in LibreTranslate. Add vi to LT_LOAD_ONLY and restart the container."
+        },
+        "auto": {
+          "title": "Automatically translate new books",
+          "subtitle": "Queue new EPUBs for translation in the background, a few at a time, skipping books already in the target language.",
+          "enabled": "Translate new books automatically",
+          "targetLang": "Target language",
+          "queueLimit": "Queue limit",
+          "queueLimitHint": "Maximum automatic jobs waiting at once (1 to 50).",
+          "runAs": "Run jobs as",
+          "runAsNone": "Not selected",
+          "runAsMe": "Me ({name})",
+          "runAsUser": "User #{id}",
+          "runAsHint": "Must be a superuser or have the reader translation permission. Only books this account can open are translated.",
+          "runAsRequired": "Choose an account to run the jobs before enabling.",
+          "userSearch": "Search",
+          "userSearchPlaceholder": "Search users",
+          "userSearchFailed": "Could not search users.",
+          "pendingJobs": "Automatic jobs waiting",
+          "enabledAt": "Covers books added since",
+          "enabledAtNone": "Whole library",
+          "saved": "Automatic translation settings saved.",
+          "loadFailed": "Could not load automatic translation settings.",
+          "saveFailed": "Could not save automatic translation settings.",
+          "backfill": "Translate the existing library",
+          "backfillConfirm": "Estimated EPUB files to queue: {count}. They are translated a few at a time. A large library on CPU can take days, and each translation uses about as much disk space as the original book.",
+          "backfillConfirmLabel": "Start",
+          "backfillStarted": "The existing library will be translated in the background.",
+          "backfillFailed": "Could not start translating the existing library."
+        }
       }
     },
     "common": {
@@ -10279,7 +10325,8 @@
       },
       "estimating": "Counting the text to translate into {language}...",
       "confirmWithCount": "Translating into {language} sends {characters} characters ({segments, plural, one {# segment} other {# segments}}) to the AI provider, which may cost money. Continue?",
-      "staleHint": "The book file changed after this translation was made. Delete it and translate again."
+      "staleHint": "The book file changed after this translation was made. Delete it and translate again.",
+      "originAuto": "Automatic"
     }
   },
   "scanner": {

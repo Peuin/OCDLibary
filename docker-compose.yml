@@ -86,6 +86,42 @@ services:
       retries: 5
       start_period: 60s
 
+  # Opt-in: add `--profile translate`. Self-hosted machine translation for the reader and the
+  # automatic translation queue; BookOrbit reaches it at http://libretranslate:5000. State lives in
+  # BookOrbit's Postgres, so this container only keeps downloaded language models in its volume.
+  # LT_API_KEYS stays off because it would add a separate SQLite database.
+  libretranslate:
+    container_name: bookorbit-libretranslate
+    image: ${LIBRETRANSLATE_IMAGE:-libretranslate/libretranslate:v1.7.3}
+    profiles: ["translate"]
+    restart: unless-stopped
+    init: true
+    expose:
+      - "5000"
+    environment:
+      # Keep `en`: pairs without English are translated through it.
+      LT_LOAD_ONLY: ${LT_LOAD_ONLY:-en,vi,fr,de,es,zh,ja,ko,ru}
+      LT_DISABLE_WEB_UI: "true"
+      LT_THREADS: ${LT_THREADS:-2}
+    volumes:
+      - libretranslate-models:/home/libretranslate/.local
+    # The main levers that keep a small VPS responsive; minDelayMs on the provider is the second one.
+    mem_limit: ${LT_MEM_LIMIT:-3g}
+    cpus: ${LT_CPUS:-1.5}
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          'python -c "import urllib.request;urllib.request.urlopen(''http://127.0.0.1:5000/languages'')"',
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      # The first start downloads every model in LT_LOAD_ONLY.
+      start_period: 300s
+
   # Opt-in: add `--profile convert` and set CONVERTER_URL=http://converter:8090. It parses untrusted
   # book files, so it sits on an internal network with no route out.
   converter:
@@ -147,6 +183,7 @@ services:
 
 volumes:
   embeddings-models:
+  libretranslate-models:
 
 networks:
   converter:
