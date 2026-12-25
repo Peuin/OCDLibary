@@ -199,6 +199,7 @@ export const WIDGET_TYPE = {
   LIBRARY_OVERVIEW: "library-overview",
   YEAR_PROJECTION: "year-projection",
   LONG_WAIT: "long-wait",
+  HOA_THIEN_LIEN: "hoa-thien-lien",
 } as const;
 
 export type WidgetType = (typeof WIDGET_TYPE)[keyof typeof WIDGET_TYPE];
@@ -383,13 +384,21 @@ export interface WidgetDataByType {
   "long-wait": LongWaitWidgetData | null;
 }
 
-export const DASHBOARD_WIDGET_BATCH_MAX = WIDGET_TYPES.length;
+/** Widgets served by the batch endpoint. The image widget rotates on its own schedule, so it loads itself. */
+export type DataWidgetType = keyof WidgetDataByType;
+export const DATA_WIDGET_TYPES = WIDGET_TYPES.filter(
+  (type): type is DataWidgetType => type !== WIDGET_TYPE.HOA_THIEN_LIEN,
+);
+
+export const DASHBOARD_WIDGET_BATCH_MAX = DATA_WIDGET_TYPES.length;
 
 export interface DashboardWidgetBatchRequest {
-  widgets: WidgetType[];
+  widgets: DataWidgetType[];
 }
 
-export interface DashboardWidgetBatchResult<T extends WidgetType = WidgetType> {
+export interface DashboardWidgetBatchResult<
+  T extends DataWidgetType = DataWidgetType,
+> {
   type: T;
   data: WidgetDataByType[T] | null;
   // One widget that throws must not cost the other eleven their data.
@@ -407,7 +416,9 @@ export const DASHBOARD_QUOTE_IMPORT_MAX_BYTES = 1024 * 1024;
 export const DASHBOARD_QUOTE_IMPORT_MAX_ROWS = 5000;
 
 export const DASHBOARD_QUOTE_EFFECTS = ["fade", "slide", "none"] as const;
-export const DASHBOARD_QUOTE_INTERVALS = [0, 5, 10, 15, 30, 60, 120, 300] as const;
+export const DASHBOARD_QUOTE_INTERVALS = [
+  0, 5, 10, 15, 30, 60, 120, 300,
+] as const;
 
 export interface DashboardQuoteRotation {
   effect: (typeof DASHBOARD_QUOTE_EFFECTS)[number];

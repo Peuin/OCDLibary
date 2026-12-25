@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight, GripVertical } from '@lucide/vue'
 import { VueDraggable } from 'vue-draggable-plus'
 
 import type { WidgetConfig, WidgetType } from '@bookorbit/types'
+import HoaThienLienWidget from '@/features/hoa-thien-lien/components/HoaThienLienWidget.vue'
 import { useDashboardWidgets } from '../composables/useDashboardWidgets'
 import ReadingGoalWidget from './widgets/ReadingGoalWidget.vue'
 import CurrentlyReadingWidget from './widgets/CurrentlyReadingWidget.vue'
@@ -54,9 +55,10 @@ const widgetComponents: Record<WidgetType, Component> = {
   'long-wait': LongWaitWidget,
   'diversity-score': DiversityScoreWidget,
   'reading-rhythm': ReadingRhythmWidget,
+  'hoa-thien-lien': HoaThienLienWidget,
 }
 
-type DashboardWidgetSize = '1x1' | '1x1.5'
+type DashboardWidgetSize = '1x1' | '1x1.5' | 'auto'
 
 const widgetLayout: Record<WidgetType, { size: DashboardWidgetSize }> = {
   'reading-goal': { size: '1x1' },
@@ -71,11 +73,13 @@ const widgetLayout: Record<WidgetType, { size: DashboardWidgetSize }> = {
   'long-wait': { size: '1x1' },
   'diversity-score': { size: '1x1' },
   'reading-rhythm': { size: '1x1.5' },
+  'hoa-thien-lien': { size: 'auto' },
 }
 
 const widgetSizeClass: Record<DashboardWidgetSize, string> = {
   '1x1': 'w-[220px]',
   '1x1.5': 'w-[336px]',
+  auto: 'w-auto',
 }
 </script>
 
@@ -120,6 +124,7 @@ const widgetSizeClass: Record<DashboardWidgetSize, string> = {
         <!-- Drag handle — visible on card hover -->
         <div
           class="widget-drag-handle absolute right-2 top-2 flex h-6 w-6 cursor-grab items-center justify-center rounded-md text-muted-foreground opacity-0 transition-all duration-150 hover:bg-background/80 hover:opacity-100 group-hover/card:opacity-100 active:cursor-grabbing"
+          :class="{ 'bg-background/80': widget.type === 'hoa-thien-lien' }"
         >
           <GripVertical :size="14" />
         </div>

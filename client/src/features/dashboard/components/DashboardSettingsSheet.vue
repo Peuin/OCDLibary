@@ -10,6 +10,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sh
 import { useLibraries } from '@/features/library/composables/useLibraries'
 import { usePermissions } from '@/features/auth/composables/usePermissions'
 import { saveDashboardDefaultLayout } from '../api/dashboard-featured-shelf.api'
+import HoaThienLienDisplayForm from '@/features/hoa-thien-lien/components/HoaThienLienDisplayForm.vue'
 import DashboardQuotesManager from './DashboardQuotesManager.vue'
 import DashboardShelvesManager from './DashboardShelvesManager.vue'
 import { SHELF_LAYOUT, useDashboardConfig, type DashboardShelfLayout } from '../composables/useDashboardConfig'
@@ -18,7 +19,7 @@ import { useDashboardWidgets } from '../composables/useDashboardWidgets'
 import { useDraggableList } from '../composables/useDraggableList'
 
 const props = defineProps<{ open: boolean }>()
-const emit = defineEmits<{ 'update:open': [value: boolean]; saved: []; 'shared-changed': []; 'quotes-changed': [] }>()
+const emit = defineEmits<{ 'update:open': [value: boolean]; saved: []; 'shared-changed': []; 'quotes-changed': []; 'images-changed': [] }>()
 
 const { t } = useI18n()
 
@@ -29,8 +30,11 @@ const { widgets, libraryIds, saveWidgets, saveLibraryScope, DEFAULT_WIDGETS } = 
 const { libraries, fetchLibraries } = useLibraries()
 const { widgetName } = useDashboardLabels()
 
-const activeTab = ref<'widgets' | 'shelves' | 'quotes'>('shelves')
+const activeTab = ref<'widgets' | 'shelves' | 'quotes' | 'images'>('shelves')
 const isQuotesTab = computed(() => activeTab.value === 'quotes')
+const isImagesTab = computed(() => activeTab.value === 'images')
+// These tabs save on their own, so the sheet has no draft to save or reset.
+const savesItself = computed(() => isQuotesTab.value || isImagesTab.value)
 const savingDefault = ref(false)
 const shelfLayoutDraft = ref<DashboardShelfLayout>(SHELF_LAYOUT.WIDE)
 const widgetDraft = ref<WidgetConfig[]>([])
@@ -62,7 +66,7 @@ watch(
       widgetDraft.value = widgets.value.map((w) => ({ ...w }))
       libraryIdsDraft.value = libraryIds.value ? [...libraryIds.value] : null
       libraryScopeOpen.value = false
-      if (activeTab.value === 'quotes' && !canManageShared.value) activeTab.value = 'shelves'
+      if (savesItself.value && !canManageShared.value) activeTab.value = 'shelves'
       fetchLibraries()
     }
   },
@@ -93,6 +97,14 @@ function handleQuotesChanged() {
 
 function selectQuotesTab() {
   activeTab.value = 'quotes'
+}
+
+function handleImagesChanged() {
+  emit('images-changed')
+}
+
+function selectImagesTab() {
+  activeTab.value = 'images'
 }
 
 function handleClose() {
@@ -185,10 +197,10 @@ function resetToDefault() {
 
       <!-- Tabs -->
       <div class="border-b border-border px-5 py-2">
-        <div class="flex items-center gap-1 rounded-lg bg-muted p-1">
+        <div class="flex items-center gap-1 overflow-x-auto rounded-lg bg-muted p-1">
           <button
             :class="[
-              'flex-1 rounded-md px-3 py-1.5 text-sm font-medium transition-colors',
+              'flex-1 whitespace-nowrap rounded-md px-2 py-1.5 text-sm font-medium transition-colors',
               activeTab === 'shelves' ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
             ]"
             @click="selectShelvesTab"
@@ -197,7 +209,7 @@ function resetToDefault() {
           </button>
           <button
             :class="[
-              'flex-1 rounded-md px-3 py-1.5 text-sm font-medium transition-colors',
+              'flex-1 whitespace-nowrap rounded-md px-2 py-1.5 text-sm font-medium transition-colors',
               activeTab === 'widgets' ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
             ]"
             @click="selectWidgetsTab"
@@ -207,7 +219,7 @@ function resetToDefault() {
           <button
             v-if="canManageShared"
             :class="[
-              'flex-1 rounded-md px-3 py-1.5 text-sm font-medium transition-colors',
+              'flex-1 whitespace-nowrap rounded-md px-2 py-1.5 text-sm font-medium transition-colors',
               activeTab === 'quotes' ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
             ]"
             data-testid="dashboard-quotes-tab"
@@ -215,12 +227,23 @@ function resetToDefault() {
           >
             {{ t('dashboard.settings.tabs.quotes') }}
           </button>
+          <button
+            v-if="canManageShared"
+            :class="[
+              'flex-1 whitespace-nowrap rounded-md px-2 py-1.5 text-sm font-medium transition-colors',
+              activeTab === 'images' ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
+            ]"
+            data-testid="dashboard-images-tab"
+            @click="selectImagesTab"
+          >
+            {{ t('settings.hoaThienLien.title') }}
+          </button>
         </div>
       </div>
 
       <!-- Body -->
       <div class="flex-1 overflow-y-auto px-5 py-4">
-        <div v-if="!isQuotesTab" class="mb-4 rounded-lg border border-border bg-card">
+        <div v-if="!savesItself" class="mb-4 rounded-lg border border-border bg-card">
           <button
             type="button"
             class="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-start transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -339,6 +362,8 @@ function resetToDefault() {
         <!-- QUOTES TAB: changes save immediately, so it has no draft to save or reset. -->
         <DashboardQuotesManager v-if="canManageShared && isQuotesTab" @changed="handleQuotesChanged" />
 
+        <HoaThienLienDisplayForm v-if="canManageShared && isImagesTab" @changed="handleImagesChanged" />
+
         <!-- WIDGETS TAB -->
         <div v-show="activeTab === 'widgets'">
           <p class="mb-4 text-xs text-muted-foreground">{{ t('dashboard.settings.reorderHintWidget') }}</p>
@@ -398,7 +423,7 @@ function resetToDefault() {
       </div>
 
       <!-- Footer -->
-      <div v-if="isQuotesTab" class="flex items-center justify-end border-t border-border px-5 py-4">
+      <div v-if="savesItself" class="flex items-center justify-end border-t border-border px-5 py-4">
         <button
           class="h-8 rounded-md border border-input px-3 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
           @click="handleClose"

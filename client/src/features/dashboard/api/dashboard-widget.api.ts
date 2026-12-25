@@ -4,12 +4,12 @@ import {
   type DashboardWidgetBatchRequest,
   type DashboardWidgetBatchResponse,
   type WidgetDataByType,
-  type WidgetType,
+  type DataWidgetType,
 } from '@bookorbit/types'
 import { api } from '@/lib/api'
 
 type PendingWidgetRequest = {
-  type: WidgetType
+  type: DataWidgetType
   resolve: (data: never) => void
   reject: (reason?: unknown) => void
 }
@@ -58,7 +58,7 @@ async function flushBatch(): Promise<void> {
  * dashboard load far past the six connections a browser opens to one origin. The queued requests
  * are the ones that go missing, and a widget that loses its request has no way back.
  */
-function requestWidget<T extends WidgetType>(type: T): Promise<WidgetDataByType[T]> {
+function requestWidget<T extends DataWidgetType>(type: T): Promise<WidgetDataByType[T]> {
   return new Promise<WidgetDataByType[T]>((resolve, reject) => {
     pendingRequests.push({ type, resolve: resolve as (data: never) => void, reject })
     scheduleBatch()

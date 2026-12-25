@@ -66,6 +66,10 @@ vi.mock('./DashboardQuotesManager.vue', () => ({
   default: { name: 'DashboardQuotesManager', template: '<div data-testid="quotes-manager" />' },
 }))
 
+vi.mock('@/features/hoa-thien-lien/components/HoaThienLienDisplayForm.vue', () => ({
+  default: { name: 'HoaThienLienDisplayForm', emits: ['changed'], template: '<button data-testid="images-form" @click="$emit(`changed`)" />' },
+}))
+
 import DashboardSettingsSheet from './DashboardSettingsSheet.vue'
 
 const ALL_WIDGETS: WidgetConfig[] = WIDGET_TYPES.map((type, index) => ({
@@ -247,6 +251,7 @@ describe('DashboardSettingsSheet', () => {
       en.dashboard.settings.widgetNames.libraryOverview,
       en.dashboard.settings.widgetNames.yearProjection,
       en.dashboard.settings.widgetNames.longWait,
+      en.dashboard.settings.widgetNames.hoaThienLien,
     ])
   })
 
@@ -272,6 +277,7 @@ describe('DashboardSettingsSheet', () => {
       PT_WIDGET_NAMES.libraryOverview,
       PT_WIDGET_NAMES.yearProjection,
       PT_WIDGET_NAMES.longWait,
+      PT_WIDGET_NAMES.hoaThienLien,
     ])
 
     // Only meaningful for names Portuguese actually translates. A name that falls
@@ -289,6 +295,18 @@ describe('DashboardSettingsSheet', () => {
 
     expect(wrapper.find('[data-testid="dashboard-quotes-tab"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="quotes-manager"]').exists()).toBe(false)
+  })
+
+  it('offers the image display settings to administrators only', async () => {
+    expect((await openSheet()).find('[data-testid="dashboard-images-tab"]').exists()).toBe(false)
+
+    permissions.admin = true
+    const wrapper = await openSheet()
+    await wrapper.find('[data-testid="dashboard-images-tab"]').trigger('click')
+    await wrapper.find('[data-testid="images-form"]').trigger('click')
+
+    expect(wrapper.emitted('images-changed')).toHaveLength(1)
+    expect(wrapper.find('[aria-controls="dashboard-library-scope"]').exists()).toBe(false)
   })
 
   it('shows the quotes manager to administrators', async () => {

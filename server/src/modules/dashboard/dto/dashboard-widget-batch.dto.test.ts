@@ -3,7 +3,7 @@ import 'reflect-metadata';
 import { plainToInstance } from 'class-transformer';
 import { validate, type ValidationError } from 'class-validator';
 
-import { DASHBOARD_WIDGET_BATCH_MAX, WIDGET_TYPES } from '@bookorbit/types';
+import { DASHBOARD_WIDGET_BATCH_MAX, DATA_WIDGET_TYPES } from '@bookorbit/types';
 import { DashboardWidgetBatchDto } from './dashboard-widget-batch.dto';
 
 function constraintNames(errors: ValidationError[]): string[] {
@@ -12,7 +12,7 @@ function constraintNames(errors: ValidationError[]): string[] {
 
 describe('DashboardWidgetBatchDto', () => {
   it('accepts the widgets a dashboard can hold', async () => {
-    const dto = plainToInstance(DashboardWidgetBatchDto, { widgets: [...WIDGET_TYPES] });
+    const dto = plainToInstance(DashboardWidgetBatchDto, { widgets: [...DATA_WIDGET_TYPES] });
 
     await expect(validate(dto)).resolves.toEqual([]);
   });

@@ -3018,6 +3018,68 @@
         "fonts": "Phông chữ"
       }
     },
+    "hoaThienLien": {
+      "title": "Hoa thiên liên",
+      "uploadPrompt": "Kéo thả hình ảnh vào đây hoặc bấm để chọn",
+      "uploadHint": "JPEG, PNG, WebP hoặc GIF, tối đa 20 MB mỗi ảnh",
+      "uploading": "Đang tải lên {done}/{total}...",
+      "uploaded": "{count, plural, other {Đã tải lên # ảnh}}",
+      "manage": "Quản lý ảnh",
+      "widgetEmpty": "Chưa có ảnh nào",
+      "allImages": "Ảnh đã tải lên",
+      "imageCount": "{count, plural, other {# ảnh}}",
+      "empty": "Chưa có ảnh nào. Hãy tải ảnh đầu tiên lên ở phía trên.",
+      "loadFailed": "Không thể tải danh sách ảnh.",
+      "deleteImage": "Xóa {name}",
+      "deleteTitle": "Xóa ảnh?",
+      "deleteDescription": "{name} sẽ bị xóa vĩnh viễn.",
+      "deleted": "Đã xóa ảnh",
+      "deleteFailed": "Không thể xóa ảnh",
+      "previousPage": "Trang trước",
+      "nextPage": "Trang sau",
+      "pageOf": "Trang {page}/{total}",
+      "display": {
+        "description": "Cách ảnh hiển thị ở trang chủ của mọi người.",
+        "interval": "Tự động đổi ảnh sau",
+        "seconds": "{seconds} giây",
+        "off": "Chỉ đổi khi mở trang",
+        "effect": "Hiệu ứng",
+        "fade": "Mờ dần",
+        "slide": "Trượt ngang",
+        "zoom": "Phóng nhẹ",
+        "none": "Không hiệu ứng",
+        "saved": "Đã lưu cách hiển thị",
+        "saveFailed": "Không thể lưu cách hiển thị",
+        "pause": "Tạm dừng đổi ảnh",
+        "resume": "Tiếp tục đổi ảnh"
+      },
+      "editImage": "Sửa {name}",
+      "random": "Ngẫu nhiên",
+      "feast": "Mừng kính: {date}",
+      "details": {
+        "title": "Sửa nội dung",
+        "description": "Khi có câu trích, nửa trái của ô ở trang chủ hiện nội dung này thay cho ảnh.",
+        "pictureDescription": "Nội dung này hiện cạnh ảnh ở nửa phải của ô trên trang chủ. Đặt trùng tên với ảnh trong Hoa thiên liên để hai bên hiện cùng nhau.",
+        "name": "Tên",
+        "years": "Năm sinh - mất",
+        "feastDay": "Ngày mừng kính",
+        "feastDayExample": "Ngày 14/12",
+        "biography": "Tiểu sử ngắn",
+        "quote": "Câu trích",
+        "quoteTitle": "Tiêu đề câu trích",
+        "quoteTitleExample": "Trích Lời Các Thánh",
+        "quoteSource": "Nguồn trích",
+        "quoteSourceExample": "Châm ngôn 50",
+        "saved": "Đã lưu nội dung",
+        "saveFailed": "Không thể lưu nội dung"
+      },
+      "errors": {
+        "tooLarge": "Lớn hơn 20 MB",
+        "duplicate": "Ảnh này đã được tải lên",
+        "unsupported": "Không phải định dạng ảnh được hỗ trợ",
+        "failed": "Tải lên thất bại, vui lòng thử lại"
+      }
+    },
     "system": {
       "tabs": {
         "file-naming": "Đặt tên tệp",
@@ -3618,6 +3680,8 @@
         "restrictions": "Xếp hạng độ tuổi và nội dung ẩn cho tài khoản này.",
         "libraries": "Đường dẫn quét, thư mục theo dõi và quy tắc tiếp nhận.",
         "fileNaming": "Mẫu thư mục và tên cho tệp được lưu.",
+        "hoaThienLien": "Tải lên hình ảnh hiển thị cho mọi người ở trang chủ.",
+        "images": "Tải lên hình ảnh hiện ở nửa phải của ô Hoa thiên liên trên trang chủ.",
         "maintenance": "Quét lại, trùng lặp, mục mồ côi và tạo lại bộ nhớ đệm.",
         "kobo": "Điểm cuối đồng bộ, proxy cửa hàng và ánh xạ kệ sách.",
         "koreader": "Đồng bộ tiến độ và đối chiếu tài liệu.",
@@ -8318,7 +8382,8 @@
         "diversityScore": "Điểm đa dạng",
         "libraryOverview": "Tổng quan thư viện",
         "yearProjection": "Dự báo cả năm",
-        "longWait": "Chờ bạn đọc"
+        "longWait": "Chờ bạn đọc",
+        "hoaThienLien": "Hoa thiên liên"
       },
       "shelfNames": {
         "recentlyAdded": "Mới thêm",
@@ -12281,6 +12346,7 @@
   },
   "titles": {
     "dashboard": "Tổng quan",
+    "images": "Hình ảnh",
     "libraries": "Thư viện",
     "podcastLibraries": "Thư viện podcast",
     "podcastScope": "Danh sách phát thông minh",

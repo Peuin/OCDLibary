@@ -407,6 +407,26 @@ export const routes: RouteRecordRaw[] = [
             props: { embedded: true },
             meta: { maxWidth: 'max-w-3xl', title: () => t('titles.system.maintenance') },
           },
+          {
+            path: 'library/hoa-thien-lien',
+            name: 'settings-hoa-thien-lien',
+            component: () => import('@/features/settings/HoaThienLienSettings.vue'),
+            meta: {
+              maxWidth: 'max-w-[100rem]',
+              title: () => t('settings.hoaThienLien.title'),
+              requiredPermission: Permission.ManageAppSettings,
+            },
+          },
+          {
+            path: 'library/images',
+            name: 'settings-images',
+            component: () => import('@/features/settings/ImagesSettings.vue'),
+            meta: {
+              maxWidth: 'max-w-[100rem]',
+              title: () => t('titles.images'),
+              requiredPermission: Permission.ManageAppSettings,
+            },
+          },
 
           // ── Devices & sync ─────────────────────────────────────────────────
           {

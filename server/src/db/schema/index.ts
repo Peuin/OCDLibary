@@ -48,3 +48,4 @@ export * from './dashboard-shelf-books';
 export * from './dashboard-quotes';
 export * from './content-index';
 export * from './pdf-conversion';
+export * from './hoa-thien-lien';

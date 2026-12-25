@@ -3018,6 +3018,68 @@
         "fonts": "Fonts"
       }
     },
+    "hoaThienLien": {
+      "title": "Hoa thiên liên",
+      "uploadPrompt": "Drop images here or click to choose",
+      "uploadHint": "JPEG, PNG, WebP or GIF, up to 20 MB each",
+      "uploading": "Uploading {done} of {total}...",
+      "uploaded": "{count, plural, one {# image uploaded} other {# images uploaded}}",
+      "manage": "Manage images",
+      "widgetEmpty": "No images yet",
+      "allImages": "Uploaded images",
+      "imageCount": "{count, plural, one {# image} other {# images}}",
+      "empty": "No images yet. Upload the first one above.",
+      "loadFailed": "Could not load images.",
+      "deleteImage": "Delete {name}",
+      "deleteTitle": "Delete image?",
+      "deleteDescription": "{name} will be permanently deleted.",
+      "deleted": "Image deleted",
+      "deleteFailed": "Could not delete the image",
+      "previousPage": "Previous page",
+      "nextPage": "Next page",
+      "pageOf": "Page {page} of {total}",
+      "display": {
+        "description": "How images appear on everyone's home page.",
+        "interval": "Change image every",
+        "seconds": "{seconds} seconds",
+        "off": "Only when the page opens",
+        "effect": "Transition",
+        "fade": "Fade",
+        "slide": "Slide",
+        "zoom": "Zoom",
+        "none": "No effect",
+        "saved": "Display settings saved",
+        "saveFailed": "Could not save display settings",
+        "pause": "Pause slideshow",
+        "resume": "Resume slideshow"
+      },
+      "editImage": "Edit {name}",
+      "random": "Random",
+      "feast": "Feast day: {date}",
+      "details": {
+        "title": "Edit content",
+        "description": "With a quote, the left half of the home page card shows these texts instead of the image.",
+        "pictureDescription": "These texts appear beside the picture on the right half of the home page card. Give it the same name as an image in Hoa thiên liên to show the two together.",
+        "name": "Name",
+        "years": "Years",
+        "feastDay": "Feast day",
+        "feastDayExample": "14 December",
+        "biography": "Short biography",
+        "quote": "Quote",
+        "quoteTitle": "Quote heading",
+        "quoteTitleExample": "Sayings of the Saints",
+        "quoteSource": "Source",
+        "quoteSourceExample": "Maxim 50",
+        "saved": "Content saved",
+        "saveFailed": "Could not save the content"
+      },
+      "errors": {
+        "tooLarge": "Larger than 20 MB",
+        "duplicate": "Already uploaded",
+        "unsupported": "Not a supported image",
+        "failed": "Upload failed, please try again"
+      }
+    },
     "system": {
       "tabs": {
         "file-naming": "File Naming",
@@ -3618,6 +3680,8 @@
         "restrictions": "Age ratings and hidden content for this account.",
         "libraries": "Scan paths, watched folders, and ingest rules.",
         "fileNaming": "Folder and filename patterns for stored files.",
+        "hoaThienLien": "Upload images shown to everyone on the home page.",
+        "images": "Upload pictures shown on the right half of the Hoa thiên liên card.",
         "maintenance": "Rescans, duplicates, orphans, and cache rebuilds.",
         "kobo": "Sync endpoint, store proxy, and shelf mapping.",
         "koreader": "Progress sync and document matching.",
@@ -8318,7 +8382,8 @@
         "diversityScore": "Diversity Score",
         "libraryOverview": "Library Overview",
         "yearProjection": "Year Projection",
-        "longWait": "The Long Wait"
+        "longWait": "The Long Wait",
+        "hoaThienLien": "Hoa thiên liên"
       },
       "shelfNames": {
         "recentlyAdded": "Recently Added",
@@ -12281,6 +12346,7 @@
   },
   "titles": {
     "dashboard": "Dashboard",
+    "images": "Images",
     "libraries": "Libraries",
     "podcastLibraries": "Podcast Libraries",
     "podcastScope": "Smart Playlist",

@@ -30,6 +30,7 @@ const transitionStart = computed(() => {
 
 const settingsOpen = ref(false)
 const dashboardRevision = ref(0)
+const imagesRevision = ref(0)
 
 // Every dashboard shelf can hold up to this many books, so a shelf always loads all of them.
 const SHELF_BOOK_LIMIT = DASHBOARD_SHELF_BOOKS_MAX
@@ -56,6 +57,10 @@ function handleRetryLibraries() {
 
 function handleOpenSettings() {
   settingsOpen.value = true
+}
+
+function handleImagesChanged() {
+  imagesRevision.value += 1
 }
 
 function handleDashboardSettingsSaved() {
@@ -157,7 +162,7 @@ onMounted(() => {
             </button>
           </div>
 
-          <DashboardWidgetRow :key="`widgets-${dashboardRevision}`" class="animate-fade-up" />
+          <DashboardWidgetRow :key="`widgets-${dashboardRevision}-${imagesRevision}`" class="animate-fade-up" />
           <div v-if="shelves.length > 0" :class="shelfLayoutClass">
             <DashboardScroller
               v-for="(shelf, index) in shelves"
@@ -185,6 +190,7 @@ onMounted(() => {
 
     <DashboardSettingsSheet
       v-model:open="settingsOpen"
+      @images-changed="handleImagesChanged"
       @quotes-changed="refreshQuotes"
       @saved="handleDashboardSettingsSaved"
       @shared-changed="refreshSharedConfig"

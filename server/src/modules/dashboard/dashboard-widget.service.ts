@@ -15,7 +15,7 @@ import type {
   ReadingRhythmWidgetData,
   ReadingStreakWidgetData,
   UserSettings,
-  WidgetType,
+  DataWidgetType,
   YearProjectionWidgetData,
 } from '@bookorbit/types';
 
@@ -240,7 +240,7 @@ export class DashboardWidgetService {
     });
   }
 
-  private readonly widgetLoaders: Record<WidgetType, (user: RequestUser) => Promise<DashboardWidgetBatchResult['data']>> = {
+  private readonly widgetLoaders: Record<DataWidgetType, (user: RequestUser) => Promise<DashboardWidgetBatchResult['data']>> = {
     'reading-goal': (user) => this.getReadingGoal(user),
     'currently-reading': (user) => this.getCurrentlyReading(user),
     'reading-streak': (user) => this.getReadingStreak(user),
@@ -263,7 +263,7 @@ export class DashboardWidgetService {
    * retry, so a request lost in that crowd leaves a tile stuck on "Failed to load" for the life of
    * the page. Failures are reported per widget rather than failing the batch.
    */
-  async getWidgets(types: readonly WidgetType[], user: RequestUser): Promise<DashboardWidgetBatchResponse> {
+  async getWidgets(types: readonly DataWidgetType[], user: RequestUser): Promise<DashboardWidgetBatchResponse> {
     const startedAt = Date.now();
     this.logger.debug(`[dashboard.widget_batch] [start] userId=${user.id} widgetCount=${types.length} - widget batch started`);
 

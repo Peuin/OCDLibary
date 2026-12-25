@@ -65,6 +65,7 @@ export * from "./table-layout";
 export * from "./series-collapse";
 export * from "./entity-manager";
 export * from "./font";
+export * from "./hoa-thien-lien";
 export * from "./dictionary";
 export * from "./achievement";
 export * from "./activity";
