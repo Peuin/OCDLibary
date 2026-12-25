@@ -368,7 +368,7 @@ export const SETTINGS_NAV: readonly SettingsNavGroup[] = [
         labelKey: 'settings.hoaThienLien.title',
         descriptionKey: 'settings.nav.descriptions.hoaThienLien',
         icon: Flower2,
-        keywords: 'hoa thien lien image picture photo upload gallery lotus',
+        keywords: 'hoa thien lieng image picture photo upload gallery lotus',
         isVisible: anyPermission(Permission.ManageAppSettings),
       },
       {

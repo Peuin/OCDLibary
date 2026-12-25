@@ -3019,7 +3019,7 @@
       }
     },
     "hoaThienLien": {
-      "title": "Hoa thiên liên",
+      "title": "Hoa thiên liêng",
       "uploadPrompt": "Drop images here or click to choose",
       "uploadHint": "JPEG, PNG, WebP or GIF, up to 20 MB each",
       "uploading": "Uploading {done} of {total}...",
@@ -3058,8 +3058,8 @@
       "feast": "Feast day: {date}",
       "details": {
         "title": "Edit content",
-        "description": "With a quote, the left half of the home page card shows these texts instead of the image.",
-        "pictureDescription": "These texts appear beside the picture on the right half of the home page card. Give it the same name as an image in Hoa thiên liên to show the two together.",
+        "description": "With a quote, the home page card shows these texts instead of the image.",
+        "pictureDescription": "These texts appear beside the picture on its home page card. Give it the same name as an image in Hoa thiên liêng to show the two together.",
         "name": "Name",
         "years": "Years",
         "feastDay": "Feast day",
@@ -3681,7 +3681,7 @@
         "libraries": "Scan paths, watched folders, and ingest rules.",
         "fileNaming": "Folder and filename patterns for stored files.",
         "hoaThienLien": "Upload images shown to everyone on the home page.",
-        "images": "Upload pictures shown on the right half of the Hoa thiên liên card.",
+        "images": "Upload pictures shown on the home page, in a card next to Hoa thiên liêng.",
         "maintenance": "Rescans, duplicates, orphans, and cache rebuilds.",
         "kobo": "Sync endpoint, store proxy, and shelf mapping.",
         "koreader": "Progress sync and document matching.",
@@ -8383,7 +8383,8 @@
         "libraryOverview": "Library Overview",
         "yearProjection": "Year Projection",
         "longWait": "The Long Wait",
-        "hoaThienLien": "Hoa thiên liên"
+        "hoaThienLien": "Hoa thiên liêng",
+        "images": "Images"
       },
       "shelfNames": {
         "recentlyAdded": "Recently Added",

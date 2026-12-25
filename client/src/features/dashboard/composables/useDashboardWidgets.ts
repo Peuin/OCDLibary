@@ -7,18 +7,19 @@ import { useAuth } from '@/features/auth/composables/useAuth'
 
 const DEFAULT_WIDGETS: WidgetConfig[] = [
   { id: '13', type: 'hoa-thien-lien', enabled: true, order: 1 },
-  { id: '1', type: 'reading-streak', enabled: true, order: 2 },
-  { id: '2', type: 'currently-reading', enabled: true, order: 3 },
-  { id: '3', type: 'reading-goal', enabled: true, order: 4 },
-  { id: '4', type: 'reading-dna', enabled: true, order: 5 },
-  { id: '5', type: 'monthly-challenge', enabled: true, order: 6 },
-  { id: '6', type: 'highlight-of-the-day', enabled: true, order: 7 },
-  { id: '7', type: 'neglected-gems', enabled: true, order: 8 },
-  { id: '8', type: 'reading-rhythm', enabled: true, order: 9 },
-  { id: '9', type: 'diversity-score', enabled: true, order: 10 },
-  { id: '10', type: 'library-overview', enabled: false, order: 11 },
-  { id: '11', type: 'year-projection', enabled: false, order: 12 },
-  { id: '12', type: 'long-wait', enabled: false, order: 13 },
+  { id: '14', type: 'images', enabled: true, order: 2 },
+  { id: '1', type: 'reading-streak', enabled: true, order: 3 },
+  { id: '2', type: 'currently-reading', enabled: true, order: 4 },
+  { id: '3', type: 'reading-goal', enabled: true, order: 5 },
+  { id: '4', type: 'reading-dna', enabled: true, order: 6 },
+  { id: '5', type: 'monthly-challenge', enabled: true, order: 7 },
+  { id: '6', type: 'highlight-of-the-day', enabled: true, order: 8 },
+  { id: '7', type: 'neglected-gems', enabled: true, order: 9 },
+  { id: '8', type: 'reading-rhythm', enabled: true, order: 10 },
+  { id: '9', type: 'diversity-score', enabled: true, order: 11 },
+  { id: '10', type: 'library-overview', enabled: false, order: 12 },
+  { id: '11', type: 'year-projection', enabled: false, order: 13 },
+  { id: '12', type: 'long-wait', enabled: false, order: 14 },
 ]
 
 const VALID_TYPES = new Set<WidgetType>(WIDGET_TYPES)
@@ -65,11 +66,13 @@ function normalizeWidgets(raw: unknown): WidgetConfig[] {
     order: nextOrder + i,
   }))
 
-  // The row scrolls sideways, so appending the image widget would leave it out of sight for anyone
-  // with a saved layout. It leads the row until the user moves it.
-  const leading = missing.filter((w) => w.type === 'hoa-thien-lien')
-  const trailing = missing.filter((w) => w.type !== 'hoa-thien-lien')
-  return [...leading, ...normalized, ...trailing].map((w, i) => ({ ...w, order: i + 1 }))
+  // The row scrolls sideways, so appending the image widgets would leave them out of sight for anyone
+  // with a saved layout. They lead the row, side by side, until the user moves them.
+  const missingImages = missing.filter((w) => w.type === 'images')
+  const arranged = [...missing.filter((w) => w.type === 'hoa-thien-lien'), ...normalized]
+  arranged.splice(arranged.findIndex((w) => w.type === 'hoa-thien-lien') + 1, 0, ...missingImages)
+  const trailing = missing.filter((w) => w.type !== 'hoa-thien-lien' && w.type !== 'images')
+  return [...arranged, ...trailing].map((w, i) => ({ ...w, order: i + 1 }))
 }
 
 function normalizeLibraryIds(raw: unknown): number[] | null {

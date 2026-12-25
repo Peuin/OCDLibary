@@ -1,7 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, RouterLinkStub, type VueWrapper } from '@vue/test-utils'
 import type { HoaThienLienDetails, HoaThienLienDisplay } from '@bookorbit/types'
+import { defineComponent, h } from 'vue'
 import HoaThienLienWidget from '../HoaThienLienWidget.vue'
+import ImagesWidget from '../ImagesWidget.vue'
+
+const Row = defineComponent({ render: () => h('div', [h(HoaThienLienWidget), h(ImagesWidget)]) })
 
 const api = vi.hoisted(() => vi.fn<(input: string, init?: RequestInit) => Promise<Response>>())
 vi.mock('@/lib/api', () => ({ api }))
@@ -42,11 +46,11 @@ const shownId = () => wrapper.get('[data-testid="hoa-thien-lien-widget"] a').att
 
 async function mountWidget(canManage = true) {
   permissions.manage = canManage
-  wrapper = mount(HoaThienLienWidget, { global: { stubs: { RouterLink: RouterLinkStub, Transition: false } } })
+  wrapper = mount(Row, { global: { stubs: { RouterLink: RouterLinkStub, Transition: false } } })
   await flushPromises()
 }
 
-describe('HoaThienLienWidget', () => {
+describe('home page image widgets', () => {
   beforeEach(() => {
     vi.useFakeTimers()
     display = { effect: 'none', intervalSeconds: 5 }
@@ -120,10 +124,11 @@ describe('HoaThienLienWidget', () => {
     gallery = []
     await mountWidget(canManage)
     expect(wrapper.text()).toContain('No images yet')
-    expect(wrapper.findComponent(RouterLinkStub).exists()).toBe(linked)
+    const links = wrapper.findAllComponents(RouterLinkStub).map((link) => (link.props('to') as { name: string }).name)
+    expect(links).toEqual(linked ? ['settings-hoa-thien-lien', 'settings-images'] : [])
   })
 
-  it('shows the quote on the left and the portrait with its biography on the right', async () => {
+  it('shows the quote in one card and the portrait with its biography in the other', async () => {
     pictures = [11]
     details = {
       name: 'Test Saint',
@@ -135,9 +140,9 @@ describe('HoaThienLienWidget', () => {
       quoteSource: 'No. 5',
     }
     await mountWidget()
-    const quote = wrapper.get('[data-testid="hoa-thien-lien-quote"]').text()
+    const quote = wrapper.get('[data-testid="hoa-thien-lien-widget"] [data-testid="hoa-thien-lien-quote"]').text()
     for (const text of ['Test Saint', 'Sayings', '\u201cBe kind.\u201d', '(No. 5)']) expect(quote).toContain(text)
-    const profile = wrapper.get('[data-testid="hoa-thien-lien-profile"]').text()
+    const profile = wrapper.get('[data-testid="images-widget"] [data-testid="hoa-thien-lien-profile"]').text()
     for (const text of ['Test Saint', '1500-1550', 'Feast day: 1 May', 'A short life.']) expect(profile).toContain(text)
   })
 
@@ -158,14 +163,13 @@ describe('HoaThienLienWidget', () => {
     expect(wrapper.find('[data-testid="hoa-thien-lien-profile"]').exists()).toBe(false)
   })
 
-  it('sizes each half to its picture or its texts', async () => {
+  it('sizes each card to its picture or its texts', async () => {
     await mountWidget()
-    expect(wrapper.get('[data-testid="hoa-thien-lien-left"]').attributes('style')).toContain('width: 309px')
-    expect(wrapper.find('[data-testid="hoa-thien-lien-right"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="hoa-thien-lien-widget"]').attributes('style')).toContain('width: 309px')
     wrapper.unmount()
     details = { quote: 'Be kind.' }
     await mountWidget()
-    expect(wrapper.get('[data-testid="hoa-thien-lien-left"]').attributes('style')).toContain('width: 228px')
+    expect(wrapper.get('[data-testid="hoa-thien-lien-widget"]').attributes('style')).toContain('width: 240px')
   })
 
   it('enlarges the picture in place and closes again', async () => {
@@ -179,13 +183,14 @@ describe('HoaThienLienWidget', () => {
     expect(viewer()).toBeNull()
   })
 
-  it('changes both halves together', async () => {
+  it('changes both cards together with one request', async () => {
     pictures = [11, 12]
     await mountWidget()
-    const shown = () => wrapper.findAll('[data-testid="hoa-thien-lien-widget"] a').map((link) => link.attributes('href'))
+    const shown = () => wrapper.findAll('a[href$="/file"]').map((link) => link.attributes('href'))
     expect(shown()).toEqual(['/api/v1/hoa-thien-lien/1/file', '/api/v1/hoa-thien-lien/11/file'])
     await vi.advanceTimersByTimeAsync(5000)
     expect(shown()).toEqual(['/api/v1/hoa-thien-lien/2/file', '/api/v1/hoa-thien-lien/12/file'])
+    expect(randomCalls()).toHaveLength(2)
   })
 
   it('recovers from a failed first load', async () => {

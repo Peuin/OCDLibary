@@ -3019,7 +3019,7 @@
       }
     },
     "hoaThienLien": {
-      "title": "Hoa thiên liên",
+      "title": "Hoa thiên liêng",
       "uploadPrompt": "Kéo thả hình ảnh vào đây hoặc bấm để chọn",
       "uploadHint": "JPEG, PNG, WebP hoặc GIF, tối đa 20 MB mỗi ảnh",
       "uploading": "Đang tải lên {done}/{total}...",
@@ -3058,8 +3058,8 @@
       "feast": "Mừng kính: {date}",
       "details": {
         "title": "Sửa nội dung",
-        "description": "Khi có câu trích, nửa trái của ô ở trang chủ hiện nội dung này thay cho ảnh.",
-        "pictureDescription": "Nội dung này hiện cạnh ảnh ở nửa phải của ô trên trang chủ. Đặt trùng tên với ảnh trong Hoa thiên liên để hai bên hiện cùng nhau.",
+        "description": "Khi có câu trích, thẻ ở trang chủ hiện nội dung này thay cho ảnh.",
+        "pictureDescription": "Nội dung này hiện cạnh ảnh trong thẻ Hình ảnh ở trang chủ. Đặt trùng tên với ảnh trong Hoa thiên liêng để hai bên hiện cùng nhau.",
         "name": "Tên",
         "years": "Năm sinh - mất",
         "feastDay": "Ngày mừng kính",
@@ -3681,7 +3681,7 @@
         "libraries": "Đường dẫn quét, thư mục theo dõi và quy tắc tiếp nhận.",
         "fileNaming": "Mẫu thư mục và tên cho tệp được lưu.",
         "hoaThienLien": "Tải lên hình ảnh hiển thị cho mọi người ở trang chủ.",
-        "images": "Tải lên hình ảnh hiện ở nửa phải của ô Hoa thiên liên trên trang chủ.",
+        "images": "Tải lên hình ảnh hiện ở trang chủ, trong thẻ cạnh Hoa thiên liêng.",
         "maintenance": "Quét lại, trùng lặp, mục mồ côi và tạo lại bộ nhớ đệm.",
         "kobo": "Điểm cuối đồng bộ, proxy cửa hàng và ánh xạ kệ sách.",
         "koreader": "Đồng bộ tiến độ và đối chiếu tài liệu.",
@@ -8383,7 +8383,8 @@
         "libraryOverview": "Tổng quan thư viện",
         "yearProjection": "Dự báo cả năm",
         "longWait": "Chờ bạn đọc",
-        "hoaThienLien": "Hoa thiên liên"
+        "hoaThienLien": "Hoa thiên liêng",
+        "images": "Hình ảnh"
       },
       "shelfNames": {
         "recentlyAdded": "Mới thêm",

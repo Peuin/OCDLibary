@@ -53,8 +53,9 @@ describe('useDashboardWidgets', () => {
       const { widgets } = useDashboardWidgets()
 
       expect(widgets.value).toHaveLength(WIDGET_TYPES.length)
-      expect(widgets.value.slice(0, 5).map((w) => w.type)).toEqual([
+      expect(widgets.value.slice(0, 6).map((w) => w.type)).toEqual([
         'hoa-thien-lien',
+        'images',
         'reading-streak',
         'currently-reading',
         'reading-goal',
@@ -64,16 +65,29 @@ describe('useDashboardWidgets', () => {
       expect(widgets.value.slice(-3).map((w) => w.enabled)).toEqual([false, false, false])
     })
 
-    it('keeps the image widget where the user put it', () => {
+    it('puts a missing images widget next to a saved Hoa thien lieng widget', () => {
+      const saved: WidgetConfig[] = [
+        { id: 'a', type: 'reading-goal', enabled: true, order: 1 },
+        { id: 'b', type: 'hoa-thien-lien', enabled: true, order: 2 },
+        { id: 'c', type: 'reading-dna', enabled: true, order: 3 },
+      ]
+      setupAuth({ dashboardConfig: { widgets: saved } })
+      const types = useDashboardWidgets().widgets.value.map((w) => w.type)
+      expect(types.slice(0, 4)).toEqual(['reading-goal', 'hoa-thien-lien', 'images', 'reading-dna'])
+    })
+
+    it('keeps the image widgets where the user put them', () => {
       const saved: WidgetConfig[] = [
         { id: 'a', type: 'reading-goal', enabled: true, order: 1 },
         { id: 'b', type: 'hoa-thien-lien', enabled: false, order: 2 },
+        { id: 'c', type: 'reading-dna', enabled: true, order: 3 },
+        { id: 'd', type: 'images', enabled: true, order: 4 },
       ]
       setupAuth({ dashboardConfig: { widgets: saved } })
-      expect(useDashboardWidgets().widgets.value.slice(0, 2)).toEqual(saved)
+      expect(useDashboardWidgets().widgets.value.slice(0, 4)).toEqual(saved)
     })
 
-    it('leads with the image widget, then saved widgets, then any other missing types', () => {
+    it('leads with the image widgets, then saved widgets, then any other missing types', () => {
       const widgets: WidgetConfig[] = [
         { id: 'a', type: 'library-overview', enabled: true, order: 1 },
         { id: 'b', type: 'reading-goal', enabled: false, order: 2 },
@@ -84,11 +98,12 @@ describe('useDashboardWidgets', () => {
       expect(result.value).toHaveLength(WIDGET_TYPES.length)
       expect(result.value[0]!.type).toBe('hoa-thien-lien')
       expect(result.value[0]!.enabled).toBe(true)
-      expect(result.value[1]!.type).toBe('library-overview')
-      expect(result.value[2]!.type).toBe('reading-goal')
-      expect(result.value[2]!.enabled).toBe(false)
+      expect(result.value[1]!.type).toBe('images')
+      expect(result.value[2]!.type).toBe('library-overview')
+      expect(result.value[3]!.type).toBe('reading-goal')
+      expect(result.value[3]!.enabled).toBe(false)
       // Missing types appended after saved ones
-      const appendedTypes = result.value.slice(3).map((w) => w.type)
+      const appendedTypes = result.value.slice(4).map((w) => w.type)
       expect(appendedTypes).toContain('currently-reading')
       expect(appendedTypes).toContain('reading-streak')
     })
@@ -113,7 +128,7 @@ describe('useDashboardWidgets', () => {
 
       // Only reading-goal is valid; the other types are appended
       expect(widgets.value).toHaveLength(WIDGET_TYPES.length)
-      expect(widgets.value[1]!.type).toBe('reading-goal')
+      expect(widgets.value[2]!.type).toBe('reading-goal')
     })
 
     it('normalizes missing enabled field to true', () => {
@@ -210,7 +225,7 @@ describe('useDashboardWidgets', () => {
       const body = JSON.parse((mockApi.mock.calls[0]![1] as { body: string }).body)
       expect(body.settings.dashboardConfig.readingGoal).toBe(12)
       expect(body.settings.dashboardConfig.widgets).toHaveLength(WIDGET_TYPES.length)
-      expect(body.settings.dashboardConfig.widgets[1].type).toBe('reading-goal')
+      expect(body.settings.dashboardConfig.widgets[2].type).toBe('reading-goal')
       expect(me).toHaveBeenCalled()
     })
 

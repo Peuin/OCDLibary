@@ -1,4 +1,5 @@
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, onScopeDispose, ref, watch } from 'vue'
+import { createSharedComposable } from '@vueuse/core'
 import { DEFAULT_HOA_THIEN_LIEN_DISPLAY, type HoaThienLienDisplay, type HoaThienLienImage, type HoaThienLienRandomResponse } from '@bookorbit/types'
 import { api } from '@/lib/api'
 import { fetchHoaThienLienDisplay } from '../api/hoa-thien-lien-display.api'
@@ -20,7 +21,8 @@ async function preload(id: number): Promise<void> {
   await element.decode?.().catch(() => undefined)
 }
 
-export function useHoaThienLienSlideshow() {
+/** Shared by both image widgets, so they change together and a quote can sit beside its own portrait. */
+export const useHoaThienLienSlideshow = createSharedComposable(() => {
   const display = ref<HoaThienLienDisplay>(DEFAULT_HOA_THIEN_LIEN_DISPLAY)
   const image = ref<HoaThienLienImage | null>(null)
   const picture = ref<HoaThienLienImage | null>(null)
@@ -83,15 +85,14 @@ export function useHoaThienLienSlideshow() {
   }
 
   watch([paused, pageVisible], schedule)
-  onMounted(() => {
-    document.addEventListener('visibilitychange', updateVisibility)
-    void reload()
-  })
-  onUnmounted(() => {
+  document.addEventListener('visibilitychange', updateVisibility)
+  onScopeDispose(() => {
     disposed = true
     window.clearTimeout(timer)
     document.removeEventListener('visibilitychange', updateVisibility)
   })
 
-  return { display, image, picture, hasImage, loading, loadFailed, paused, canRotate, canShuffle, togglePause, showNext, reload }
-}
+  void reload()
+
+  return { display, image, picture, loading, loadFailed, paused, canRotate, canShuffle, togglePause, showNext, reload }
+})

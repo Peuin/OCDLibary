@@ -200,6 +200,7 @@ export const WIDGET_TYPE = {
   YEAR_PROJECTION: "year-projection",
   LONG_WAIT: "long-wait",
   HOA_THIEN_LIEN: "hoa-thien-lien",
+  IMAGES: "images",
 } as const;
 
 export type WidgetType = (typeof WIDGET_TYPE)[keyof typeof WIDGET_TYPE];
@@ -384,10 +385,11 @@ export interface WidgetDataByType {
   "long-wait": LongWaitWidgetData | null;
 }
 
-/** Widgets served by the batch endpoint. The image widget rotates on its own schedule, so it loads itself. */
+/** Widgets served by the batch endpoint. The image widgets rotate on their own schedule, so they load themselves. */
 export type DataWidgetType = keyof WidgetDataByType;
 export const DATA_WIDGET_TYPES = WIDGET_TYPES.filter(
-  (type): type is DataWidgetType => type !== WIDGET_TYPE.HOA_THIEN_LIEN,
+  (type): type is DataWidgetType =>
+    type !== WIDGET_TYPE.HOA_THIEN_LIEN && type !== WIDGET_TYPE.IMAGES,
 );
 
 export const DASHBOARD_WIDGET_BATCH_MAX = DATA_WIDGET_TYPES.length;

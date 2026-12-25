@@ -5,6 +5,7 @@ import { VueDraggable } from 'vue-draggable-plus'
 
 import type { WidgetConfig, WidgetType } from '@bookorbit/types'
 import HoaThienLienWidget from '@/features/hoa-thien-lien/components/HoaThienLienWidget.vue'
+import ImagesWidget from '@/features/hoa-thien-lien/components/ImagesWidget.vue'
 import { useDashboardWidgets } from '../composables/useDashboardWidgets'
 import ReadingGoalWidget from './widgets/ReadingGoalWidget.vue'
 import CurrentlyReadingWidget from './widgets/CurrentlyReadingWidget.vue'
@@ -56,6 +57,7 @@ const widgetComponents: Record<WidgetType, Component> = {
   'diversity-score': DiversityScoreWidget,
   'reading-rhythm': ReadingRhythmWidget,
   'hoa-thien-lien': HoaThienLienWidget,
+  images: ImagesWidget,
 }
 
 type DashboardWidgetSize = '1x1' | '1x1.5' | 'auto'
@@ -74,6 +76,7 @@ const widgetLayout: Record<WidgetType, { size: DashboardWidgetSize }> = {
   'diversity-score': { size: '1x1' },
   'reading-rhythm': { size: '1x1.5' },
   'hoa-thien-lien': { size: 'auto' },
+  images: { size: 'auto' },
 }
 
 const widgetSizeClass: Record<DashboardWidgetSize, string> = {
@@ -124,7 +127,7 @@ const widgetSizeClass: Record<DashboardWidgetSize, string> = {
         <!-- Drag handle — visible on card hover -->
         <div
           class="widget-drag-handle absolute right-2 top-2 flex h-6 w-6 cursor-grab items-center justify-center rounded-md text-muted-foreground opacity-0 transition-all duration-150 hover:bg-background/80 hover:opacity-100 group-hover/card:opacity-100 active:cursor-grabbing"
-          :class="{ 'bg-background/80': widget.type === 'hoa-thien-lien' }"
+          :class="{ 'bg-background/80': widgetLayout[widget.type].size === 'auto' }"
         >
           <GripVertical :size="14" />
         </div>

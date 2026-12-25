@@ -10,7 +10,7 @@ export const HOA_THIEN_LIEN_MIME_TYPES: Record<
   gif: "image/gif",
 };
 
-/** Galleries kept apart in settings and on disk. The home page widget shows them side by side. */
+/** Galleries kept apart in settings and on disk. Each one has its own home page widget. */
 export const HOA_THIEN_LIEN_FOLDERS = ["hoa-thien-lien", "hinh-anh"] as const;
 export type HoaThienLienFolder = (typeof HOA_THIEN_LIEN_FOLDERS)[number];
 
@@ -51,11 +51,11 @@ export interface HoaThienLienImagePage {
   size: number;
 }
 
-/** The two halves of the home page widget. */
+/** What the two home page image widgets show at the same time. */
 export interface HoaThienLienRandomResponse {
-  /** From "hoa-thien-lien", shown on the left. */
+  /** From "hoa-thien-lien". */
   image: HoaThienLienImage | null;
-  /** From "hinh-anh", shown on the right. Carries the same name as `image` when such a picture exists. */
+  /** From "hinh-anh". Carries the same name as `image` when such a picture exists. */
   picture: HoaThienLienImage | null;
 }
 

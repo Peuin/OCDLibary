@@ -22,6 +22,7 @@ const WIDGET_NAME_KEYS: Record<WidgetType, WidgetNameKey> = {
   'year-projection': 'yearProjection',
   'long-wait': 'longWait',
   'hoa-thien-lien': 'hoaThienLien',
+  images: 'images',
 }
 
 const SHELF_NAME_KEYS: Record<ScrollerType, ShelfNameKey> = {

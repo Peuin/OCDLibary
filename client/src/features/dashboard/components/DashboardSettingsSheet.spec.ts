@@ -252,6 +252,7 @@ describe('DashboardSettingsSheet', () => {
       en.dashboard.settings.widgetNames.yearProjection,
       en.dashboard.settings.widgetNames.longWait,
       en.dashboard.settings.widgetNames.hoaThienLien,
+      en.dashboard.settings.widgetNames.images,
     ])
   })
 
@@ -278,6 +279,7 @@ describe('DashboardSettingsSheet', () => {
       PT_WIDGET_NAMES.yearProjection,
       PT_WIDGET_NAMES.longWait,
       PT_WIDGET_NAMES.hoaThienLien,
+      PT_WIDGET_NAMES.images,
     ])
 
     // Only meaningful for names Portuguese actually translates. A name that falls

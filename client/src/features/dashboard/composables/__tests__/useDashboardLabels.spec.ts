@@ -52,6 +52,7 @@ const WIDGET_KEY_BY_TYPE: Record<WidgetType, string> = {
   'year-projection': 'yearProjection',
   'long-wait': 'longWait',
   'hoa-thien-lien': 'hoaThienLien',
+  images: 'images',
 }
 
 // A widget whose Portuguese name genuinely differs from English. Assertions that a
