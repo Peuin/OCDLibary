@@ -9,7 +9,7 @@ import { useHoaThienLienSlideshow } from '../composables/useHoaThienLienSlidesho
 const { t } = useI18n()
 const { picture } = useHoaThienLienSlideshow()
 
-const hasProfile = computed(() => !!(picture.value?.name || picture.value?.years || picture.value?.feastDay || picture.value?.biography))
+const hasProfile = computed(() => !!(picture.value?.title || picture.value?.date || picture.value?.description))
 </script>
 
 <template>
@@ -26,20 +26,17 @@ const hasProfile = computed(() => !!(picture.value?.name || picture.value?.years
       <div class="flex min-w-0 gap-2.5">
         <HoaThienLienPicture :image="picture" fit="cover" class="h-[88px] w-[72px] shrink-0 rounded-md bg-muted shadow-sm" @open="open" />
         <div class="min-w-0 flex-1">
-          <p v-if="picture.name" class="line-clamp-2 font-serif text-sm font-bold leading-snug text-foreground" :title="picture.name">
-            {{ picture.name }}
+          <p v-if="picture.title" class="line-clamp-2 font-serif text-sm font-bold leading-snug text-foreground" :title="picture.title">
+            {{ picture.title }}
           </p>
-          <p v-if="picture.years" class="truncate text-xs text-muted-foreground">{{ picture.years }}</p>
-          <p v-if="picture.feastDay" class="mt-1 line-clamp-2 text-xs font-semibold text-primary">
-            {{ t('settings.hoaThienLien.feast', { date: picture.feastDay }) }}
-          </p>
+          <p v-if="picture.date" class="mt-1 line-clamp-2 text-xs font-semibold text-primary" :title="picture.date">{{ picture.date }}</p>
         </div>
       </div>
       <p
-        v-if="picture.biography"
+        v-if="picture.description"
         class="mt-auto min-h-0 overflow-y-auto whitespace-pre-line break-words text-xs leading-snug text-muted-foreground [scrollbar-width:thin]"
       >
-        {{ picture.biography }}
+        {{ picture.description }}
       </p>
     </section>
   </HoaThienLienCard>

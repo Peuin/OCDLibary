@@ -18,20 +18,18 @@ export const MAX_HOA_THIEN_LIEN_IMAGE_BYTES = 20 * 1024 * 1024;
 
 /** Longest value accepted for each text shown beside an image. */
 export const HOA_THIEN_LIEN_TEXT_LIMITS = {
-  name: 200,
-  years: 50,
-  feastDay: 100,
-  biography: 1000,
-  quoteTitle: 120,
-  quote: 1000,
-  quoteSource: 120,
+  title: 200,
+  description: 3000,
+  date: 200,
 } as const;
 
-/** Texts shown beside an image. Every one is optional; an empty string means not set. */
-export type HoaThienLienDetails = Record<
-  keyof typeof HOA_THIEN_LIEN_TEXT_LIMITS,
-  string
->;
+/** Texts shown beside an image. Title and description may be empty; date is null when not set. */
+export interface HoaThienLienDetails {
+  title: string;
+  description: string;
+  /** Free-form date text such as "13/12" or "1542-1591". It is never parsed as a calendar date. */
+  date: string | null;
+}
 
 export interface HoaThienLienImage extends HoaThienLienDetails {
   id: number;
@@ -55,7 +53,7 @@ export interface HoaThienLienImagePage {
 export interface HoaThienLienRandomResponse {
   /** From "hoa-thien-lien". */
   image: HoaThienLienImage | null;
-  /** From "hinh-anh". Carries the same name as `image` when such a picture exists. */
+  /** From "hinh-anh". Carries the same title as `image` when such a picture exists. */
   picture: HoaThienLienImage | null;
 }
 

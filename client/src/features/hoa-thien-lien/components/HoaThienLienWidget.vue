@@ -8,13 +8,13 @@ import { useHoaThienLienSlideshow } from '../composables/useHoaThienLienSlidesho
 const { t } = useI18n()
 const { image, canShuffle, showNext } = useHoaThienLienSlideshow()
 
-const hasQuote = computed(() => !!image.value?.quote)
+const hasDescription = computed(() => !!image.value?.description)
 </script>
 
 <template>
   <HoaThienLienCard
     :item="image"
-    :has-text="hasQuote"
+    :has-text="hasDescription"
     :title="t('settings.hoaThienLien.title')"
     :icon="Flower2"
     manage-route="settings-hoa-thien-lien"
@@ -23,10 +23,8 @@ const hasQuote = computed(() => !!image.value?.quote)
     <section v-if="image" class="absolute inset-0 flex flex-col bg-[var(--saint-card-ink)] p-3 text-white" data-testid="hoa-thien-lien-quote">
       <div class="flex items-start justify-between gap-2">
         <div class="min-w-0">
-          <p v-if="image.name" class="line-clamp-2 font-serif text-sm font-bold leading-snug" :title="image.name">{{ image.name }}</p>
-          <p v-if="image.quoteTitle" class="truncate text-[11px] text-[var(--saint-caption)]" :title="image.quoteTitle">
-            {{ image.quoteTitle }}
-          </p>
+          <p v-if="image.title" class="line-clamp-2 font-serif text-sm font-bold leading-snug" :title="image.title">{{ image.title }}</p>
+          <p v-if="image.date" class="truncate text-[11px] text-[var(--saint-caption)]" :title="image.date">{{ image.date }}</p>
         </div>
         <button
           v-if="canShuffle"
@@ -38,10 +36,9 @@ const hasQuote = computed(() => !!image.value?.quote)
           {{ t('settings.hoaThienLien.random') }}
         </button>
       </div>
-      <figure class="mt-2 min-h-0 flex-1 overflow-y-auto font-serif text-[13px] leading-snug [scrollbar-width:thin]">
-        <blockquote class="whitespace-pre-line break-words">“{{ image.quote }}”</blockquote>
-        <figcaption v-if="image.quoteSource" class="mt-1.5 text-[11px] text-[var(--saint-caption)]">({{ image.quoteSource }})</figcaption>
-      </figure>
+      <p class="mt-2 min-h-0 flex-1 overflow-y-auto whitespace-pre-line break-words font-serif text-[13px] leading-snug [scrollbar-width:thin]">
+        {{ image.description }}
+      </p>
     </section>
   </HoaThienLienCard>
 </template>

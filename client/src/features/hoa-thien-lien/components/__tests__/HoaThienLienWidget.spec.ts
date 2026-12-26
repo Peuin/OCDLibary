@@ -18,13 +18,9 @@ vi.mock('@/features/auth/composables/usePermissions', () => ({
 let details: Partial<HoaThienLienDetails>
 
 const image = (id: number) => ({
-  name: '',
-  years: '',
-  feastDay: '',
-  biography: '',
-  quoteTitle: '',
-  quote: '',
-  quoteSource: '',
+  title: '',
+  description: '',
+  date: null,
   id,
   originalFileName: `sen-${id}.png`,
   format: 'png',
@@ -128,26 +124,26 @@ describe('home page image widgets', () => {
     expect(links).toEqual(linked ? ['settings-hoa-thien-lien', 'settings-images'] : [])
   })
 
-  it('shows the quote in one card and the portrait with its biography in the other', async () => {
+  it('shows the title, date and description in both cards', async () => {
     pictures = [11]
-    details = {
-      name: 'Test Saint',
-      years: '1500-1550',
-      feastDay: '1 May',
-      biography: 'A short life.',
-      quoteTitle: 'Sayings',
-      quote: 'Be kind.',
-      quoteSource: 'No. 5',
-    }
+    details = { title: 'Test Saint', date: '1 May · 1500-1550', description: 'A short life.\n\nBe kind.' }
     await mountWidget()
-    const quote = wrapper.get('[data-testid="hoa-thien-lien-widget"] [data-testid="hoa-thien-lien-quote"]').text()
-    for (const text of ['Test Saint', 'Sayings', '\u201cBe kind.\u201d', '(No. 5)']) expect(quote).toContain(text)
-    const profile = wrapper.get('[data-testid="images-widget"] [data-testid="hoa-thien-lien-profile"]').text()
-    for (const text of ['Test Saint', '1500-1550', 'Feast day: 1 May', 'A short life.']) expect(profile).toContain(text)
+    for (const card of ['hoa-thien-lien-widget"] [data-testid="hoa-thien-lien-quote', 'images-widget"] [data-testid="hoa-thien-lien-profile']) {
+      const text = wrapper.get(`[data-testid="${card}"]`).text()
+      for (const part of ['Test Saint', '1 May · 1500-1550', 'A short life.', 'Be kind.']) expect(text).toContain(part)
+    }
+  })
+
+  it('keeps the picture alone in Hoa thiên liêng when only a title is set', async () => {
+    pictures = [11]
+    details = { title: 'Test Saint' }
+    await mountWidget()
+    expect(wrapper.find('[data-testid="hoa-thien-lien-quote"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="hoa-thien-lien-profile"]').exists()).toBe(true)
   })
 
   it('shows another image on request and restarts the timer', async () => {
-    details = { quote: 'Be kind.' }
+    details = { description: 'Be kind.' }
     await mountWidget()
     await vi.advanceTimersByTimeAsync(4000)
     await wrapper.get('[data-testid="hoa-thien-lien-quote"] button').trigger('click')
@@ -167,7 +163,7 @@ describe('home page image widgets', () => {
     await mountWidget()
     expect(wrapper.get('[data-testid="hoa-thien-lien-widget"]').attributes('style')).toContain('width: 309px')
     wrapper.unmount()
-    details = { quote: 'Be kind.' }
+    details = { description: 'Be kind.' }
     await mountWidget()
     expect(wrapper.get('[data-testid="hoa-thien-lien-widget"]').attributes('style')).toContain('width: 240px')
   })

@@ -60,7 +60,7 @@ export class HoaThienLienService {
 
   async pickRandom({ excludeId, excludePictureId }: RandomHoaThienLienDto): Promise<HoaThienLienRandomResponse> {
     const image = await this.pickFrom('hoa-thien-lien', excludeId);
-    const matching = image?.name ? await this.pickFrom('hinh-anh', excludePictureId, image.name) : undefined;
+    const matching = image?.title ? await this.pickFrom('hinh-anh', excludePictureId, image.title) : undefined;
     const picture = matching ?? (await this.pickFrom('hinh-anh', excludePictureId));
     return { image: image ? toResponse(image) : null, picture: picture ? toResponse(picture) : null };
   }
@@ -146,9 +146,9 @@ export class HoaThienLienService {
   }
 
   /** A different image from `excludeId` whenever there are at least two to choose from. */
-  private async pickFrom(folder: HoaThienLienFolder, excludeId?: number, name?: string): Promise<HoaThienLienImageRow | undefined> {
-    const other = await this.repo.findRandom(folder, { excludeId, name });
-    return other ?? (excludeId === undefined ? undefined : this.repo.findRandom(folder, { name }));
+  private async pickFrom(folder: HoaThienLienFolder, excludeId?: number, title?: string): Promise<HoaThienLienImageRow | undefined> {
+    const other = await this.repo.findRandom(folder, { excludeId, title });
+    return other ?? (excludeId === undefined ? undefined : this.repo.findRandom(folder, { title }));
   }
 
   private async findExisting(id: number): Promise<HoaThienLienImageRow> {
@@ -193,13 +193,9 @@ function isSupportedFormat(format: string | undefined): format is HoaThienLienIm
 
 function pickDetails(source: HoaThienLienDetails): HoaThienLienDetails {
   return {
-    name: source.name,
-    years: source.years,
-    feastDay: source.feastDay,
-    biography: source.biography,
-    quoteTitle: source.quoteTitle,
-    quote: source.quote,
-    quoteSource: source.quoteSource,
+    title: source.title,
+    description: source.description,
+    date: source.date,
   };
 }
 

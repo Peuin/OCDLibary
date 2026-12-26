@@ -124,10 +124,10 @@ describe('HoaThienLienService', () => {
   });
 
   describe('pickRandom', () => {
-    const row = (id: number, folder: string, name = '') => ({ id, folder, name, createdAt: new Date(0) });
+    const row = (id: number, folder: string, title = '') => ({ id, folder, title, createdAt: new Date(0) });
     const useGallery = (rows: ReturnType<typeof row>[]) =>
-      repo.findRandom.mockImplementation((folder: string, { excludeId, name }: { excludeId?: number; name?: string }) =>
-        Promise.resolve(rows.find((r) => r.folder === folder && r.id !== excludeId && (name === undefined || r.name === name))),
+      repo.findRandom.mockImplementation((folder: string, { excludeId, title }: { excludeId?: number; title?: string }) =>
+        Promise.resolve(rows.find((r) => r.folder === folder && r.id !== excludeId && (title === undefined || r.title === title))),
       );
     const pick = async (query: object) => {
       const { image, picture } = await service.pickRandom(query);
@@ -140,7 +140,7 @@ describe('HoaThienLienService', () => {
       expect(await pick({ excludeId: 1, excludePictureId: 3 })).toEqual([2, 4]);
     });
 
-    it('prefers a picture with the same name, even when it is already shown', async () => {
+    it('prefers a picture with the same title, even when it is already shown', async () => {
       useGallery([row(1, 'hoa-thien-lien', 'A'), row(3, 'hinh-anh', 'B'), row(4, 'hinh-anh', 'A')]);
       expect(await pick({})).toEqual([1, 4]);
       expect(await pick({ excludePictureId: 4 })).toEqual([1, 4]);
@@ -171,7 +171,7 @@ describe('HoaThienLienService', () => {
 
   it('saves the texts shown beside an image', async () => {
     repo.updateDetails.mockImplementation((id: number, details: object) => Promise.resolve({ id, createdAt: new Date(0), ...details }));
-    const details = { name: 'A', years: 'B', feastDay: 'C', biography: 'D', quoteTitle: 'E', quote: 'F', quoteSource: 'G' };
+    const details = { title: 'A', description: 'B', date: '1542-1591' };
     expect(await service.updateDetails(3, details)).toMatchObject({ id: 3, ...details });
     expect(repo.updateDetails).toHaveBeenCalledWith(3, details);
   });

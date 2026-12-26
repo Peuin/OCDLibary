@@ -16,15 +16,7 @@ const isQuote = computed(() => props.folder === 'hoa-thien-lien')
 const draft = ref<HoaThienLienDetails>(detailsOf(null))
 
 function detailsOf(image: HoaThienLienImage | null): HoaThienLienDetails {
-  return {
-    name: image?.name ?? '',
-    years: image?.years ?? '',
-    feastDay: image?.feastDay ?? '',
-    biography: image?.biography ?? '',
-    quoteTitle: image?.quoteTitle ?? '',
-    quote: image?.quote ?? '',
-    quoteSource: image?.quoteSource ?? '',
-  }
+  return { title: image?.title ?? '', description: image?.description ?? '', date: image?.date ?? null }
 }
 
 watch(
@@ -44,7 +36,10 @@ function handleCancel() {
 }
 
 function handleSave() {
-  if (!props.busy) emit('save', { ...draft.value })
+  if (props.busy) return
+  // A blank date is saved as "not set" rather than an empty text.
+  const date = draft.value.date?.trim() ?? ''
+  emit('save', { title: draft.value.title, description: draft.value.description, date: date === '' ? null : date })
 }
 </script>
 
@@ -63,45 +58,28 @@ function handleSave() {
               isQuote ? t('settings.hoaThienLien.details.description') : t('settings.hoaThienLien.details.pictureDescription')
             }}</DialogDescription>
           </div>
-          <fieldset :disabled="busy" class="grid min-h-0 gap-3 overflow-y-auto px-5 py-4 text-xs font-medium text-foreground sm:grid-cols-2">
-            <label class="grid gap-1.5 sm:col-span-2">
-              {{ t('settings.hoaThienLien.details.name') }}
-              <Input v-model="draft.name" :maxlength="HOA_THIEN_LIEN_TEXT_LIMITS.name" />
+          <fieldset :disabled="busy" class="grid min-h-0 gap-3 overflow-y-auto px-5 py-4 text-xs font-medium text-foreground">
+            <label class="grid gap-1.5">
+              {{ t('settings.hoaThienLien.details.fieldTitle') }}
+              <Input v-model="draft.title" :maxlength="HOA_THIEN_LIEN_TEXT_LIMITS.title" data-testid="hoa-thien-lien-field-title" />
             </label>
-            <label v-if="!isQuote" class="grid gap-1.5">
-              {{ t('settings.hoaThienLien.details.years') }}
-              <Input v-model="draft.years" :maxlength="HOA_THIEN_LIEN_TEXT_LIMITS.years" placeholder="1542-1591" />
-            </label>
-            <label v-if="!isQuote" class="grid gap-1.5">
-              {{ t('settings.hoaThienLien.details.feastDay') }}
+            <label class="grid gap-1.5">
+              {{ t('settings.hoaThienLien.details.fieldDate') }}
               <Input
-                v-model="draft.feastDay"
-                :maxlength="HOA_THIEN_LIEN_TEXT_LIMITS.feastDay"
-                :placeholder="t('settings.hoaThienLien.details.feastDayExample')"
+                :model-value="draft.date ?? ''"
+                :maxlength="HOA_THIEN_LIEN_TEXT_LIMITS.date"
+                :placeholder="t('settings.hoaThienLien.details.dateExample')"
+                data-testid="hoa-thien-lien-field-date"
+                @update:model-value="draft.date = String($event)"
               />
             </label>
-            <label v-if="!isQuote" class="grid gap-1.5 sm:col-span-2">
-              {{ t('settings.hoaThienLien.details.biography') }}
-              <Textarea v-model="draft.biography" rows="3" :maxlength="HOA_THIEN_LIEN_TEXT_LIMITS.biography" />
-            </label>
-            <label v-if="isQuote" class="grid gap-1.5 sm:col-span-2">
-              {{ t('settings.hoaThienLien.details.quote') }}
-              <Textarea v-model="draft.quote" rows="4" :maxlength="HOA_THIEN_LIEN_TEXT_LIMITS.quote" />
-            </label>
-            <label v-if="isQuote" class="grid gap-1.5">
-              {{ t('settings.hoaThienLien.details.quoteTitle') }}
-              <Input
-                v-model="draft.quoteTitle"
-                :maxlength="HOA_THIEN_LIEN_TEXT_LIMITS.quoteTitle"
-                :placeholder="t('settings.hoaThienLien.details.quoteTitleExample')"
-              />
-            </label>
-            <label v-if="isQuote" class="grid gap-1.5">
-              {{ t('settings.hoaThienLien.details.quoteSource') }}
-              <Input
-                v-model="draft.quoteSource"
-                :maxlength="HOA_THIEN_LIEN_TEXT_LIMITS.quoteSource"
-                :placeholder="t('settings.hoaThienLien.details.quoteSourceExample')"
+            <label class="grid gap-1.5">
+              {{ t('settings.hoaThienLien.details.fieldDescription') }}
+              <Textarea
+                v-model="draft.description"
+                rows="5"
+                :maxlength="HOA_THIEN_LIEN_TEXT_LIMITS.description"
+                data-testid="hoa-thien-lien-field-description"
               />
             </label>
           </fieldset>

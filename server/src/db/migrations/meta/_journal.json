@@ -813,6 +813,13 @@
       "when": 1798219392344,
       "tag": "0115_hoa_thien_lien_folders",
       "breakpoints": true
+    },
+    {
+      "idx": 116,
+      "version": "7",
+      "when": 1798303292879,
+      "tag": "0116_hoa_thien_lien_common_fields",
+      "breakpoints": true
     }
   ]
 }

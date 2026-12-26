@@ -214,8 +214,8 @@ async function confirmDelete() {
         </a>
         <div class="flex items-center gap-2 p-2">
           <div class="min-w-0 flex-1">
-            <p class="truncate text-xs font-medium text-foreground" :title="image.name || image.originalFileName">
-              {{ image.name || image.originalFileName }}
+            <p class="truncate text-xs font-medium text-foreground" :title="image.title || image.originalFileName">
+              {{ image.title || image.originalFileName }}
             </p>
             <p class="truncate text-xs text-muted-foreground">{{ image.width }} x {{ image.height }}, {{ formatBytes(image.fileSize) }}</p>
           </div>
@@ -224,7 +224,7 @@ async function confirmDelete() {
             variant="ghost"
             size="icon-sm"
             class="shrink-0"
-            :aria-label="t('settings.hoaThienLien.editImage', { name: image.name || image.originalFileName })"
+            :aria-label="t('settings.hoaThienLien.editImage', { name: image.title || image.originalFileName })"
             @click="startEdit(image)"
           >
             <Pencil :size="14" />

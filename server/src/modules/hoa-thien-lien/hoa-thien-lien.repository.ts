@@ -32,13 +32,13 @@ export class HoaThienLienRepository {
 
   async findRandom(
     folder: HoaThienLienFolder,
-    { excludeId, name }: { excludeId?: number; name?: string } = {},
+    { excludeId, title }: { excludeId?: number; title?: string } = {},
     random: () => number = Math.random,
   ): Promise<HoaThienLienImageRow | undefined> {
     const where = and(
       eq(images.folder, folder),
       excludeId === undefined ? undefined : ne(images.id, excludeId),
-      name === undefined ? undefined : eq(sql`lower(${images.name})`, name.toLowerCase()),
+      title === undefined ? undefined : eq(sql`lower(${images.title})`, title.toLowerCase()),
     );
     const [counted] = await this.db.select({ count: count() }).from(images).where(where);
     const total = counted?.count ?? 0;

@@ -63,10 +63,12 @@ describe('useHoaThienLien', () => {
     const store = useHoaThienLien()
     api.mockResolvedValueOnce(json({ items: [image, { ...image, id: 2 }], total: 2, page: 0, size: 24 }))
     await store.load()
-    api.mockResolvedValueOnce(json({ ...image, name: 'New name' }))
-    expect(await store.updateDetails(1, { name: 'New name' } as HoaThienLienDetails)).toBe(true)
+    const details: HoaThienLienDetails = { title: 'New title', description: 'Text', date: '13/12' }
+    api.mockResolvedValueOnce(json({ ...image, ...details }))
+    expect(await store.updateDetails(1, details)).toBe(true)
     expect(api.mock.calls.at(-1)![1]?.method).toBe('PATCH')
-    expect(store.images.value.map((item) => item.name)).toEqual(['New name', undefined])
+    expect(JSON.parse(String(api.mock.calls.at(-1)![1]?.body))).toEqual(details)
+    expect(store.images.value.map((item) => item.title)).toEqual(['New title', undefined])
   })
 
   it('lists and uploads within its own folder', async () => {

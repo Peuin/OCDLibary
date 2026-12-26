@@ -23,7 +23,7 @@ function handleClick(event: MouseEvent) {
   >
     <img
       :src="hoaThienLienThumbnailUrl(image.id)"
-      :alt="image.name || image.originalFileName"
+      :alt="image.title || image.originalFileName"
       draggable="false"
       class="size-full"
       :class="fit === 'cover' ? 'object-cover object-top' : 'object-contain'"

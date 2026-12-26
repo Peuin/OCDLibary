@@ -25,10 +25,10 @@ function handleOpenChange(open: boolean) {
         class="fixed left-1/2 top-1/2 z-[70] -translate-x-1/2 -translate-y-1/2 focus-visible:outline-none"
         data-testid="hoa-thien-lien-viewer"
       >
-        <DialogTitle class="sr-only">{{ image.name || image.originalFileName }}</DialogTitle>
+        <DialogTitle class="sr-only">{{ image.title || image.originalFileName }}</DialogTitle>
         <img
           :src="hoaThienLienImageUrl(image.id)"
-          :alt="image.name || image.originalFileName"
+          :alt="image.title || image.originalFileName"
           :width="image.width"
           :height="image.height"
           class="h-auto max-h-[90dvh] w-auto max-w-[94vw] rounded-lg object-contain shadow-xl"
