@@ -41,6 +41,8 @@ import ReaderSidebar from './epub/components/ReaderSidebar.vue'
 import ReaderSettingsPanel from './epub/components/ReaderSettingsPanel.vue'
 import SelectionPopup from './epub/components/SelectionPopup.vue'
 import NoteDialog from './shared/components/NoteDialog.vue'
+import InlineNoteComposer from './shared/components/InlineNoteComposer.vue'
+import { copyToClipboard } from '@/lib/clipboard'
 import SelectionLookup, { type SelectionLookupRequest } from './shared/components/SelectionLookup.vue'
 import KeyboardShortcutsModal from './epub/components/KeyboardShortcutsModal.vue'
 import CbzReaderView from './cbz/CbzReaderView.vue'
@@ -52,7 +54,7 @@ import { relocateAnchorCfi, type CfiResolver } from './parallel/lib/segment-extr
 import { driveViewToPosition, relocateFraction, type PositionView } from './parallel/lib/parallel-sync'
 import { bookTranslationDownloadUrl } from './parallel/api/translation.api'
 import type { ReaderState } from './epub/composables/useReaderState'
-import type { FoliateLocationContext, FoliateRenderer } from './epub/composables/useFoliate'
+import type { FoliateLocationContext, FoliateRenderer, ReaderContextMenuDetail } from './epub/composables/useFoliate'
 import type { BookDetail, EpubMediaOverlayPlaylist, EpubReaderSettings } from '@bookorbit/types'
 import { findMatchingCfiRange, type EpubSidebarLayout, type EpubSidebarTab } from './epub/utils'
 import { getFormatGroup } from '@bookorbit/types'
@@ -986,6 +988,9 @@ const {
   setTextSelectedHandler,
   setSelectionInteractionStartHandler,
   setAnnotationClickHandler,
+  setContextMenuHandler,
+  setPagePointerDownHandler,
+  setNoteMarkers,
   view: foliateView,
   bookLanguage,
   isFixedLayout,
@@ -1057,30 +1062,127 @@ const parallelPaneStyleKey = computed(() =>
 const parallelPaneReopenKey = computed(() => `${state.value.flow}|${state.value.fixedLayoutSpread}`)
 const currentFileSizeBytes = computed(() => bookMeta.value?.files?.find((file) => file.id === fileId)?.sizeBytes ?? null)
 
-const { handleHighlight, handleOpenNoteDialog, handleSaveNote, handleCancelNote, noteSaving, noteSaveFailed } = useReaderAnnotationActions({
-  bookId,
-  fileId,
-  chapterTitle,
-  annotations,
-  selection,
-  addAnnotation,
-  redrawAnnotation,
-})
+const { handleHighlight, handleOpenNoteDialog, handleSaveNote, handleCancelNote, commitInlineNote, hasInlineNoteChange, noteSaving, noteSaveFailed } =
+  useReaderAnnotationActions({
+    bookId,
+    fileId,
+    chapterTitle,
+    annotations,
+    selection,
+    addAnnotation,
+    redrawAnnotation,
+  })
 
 function handleTextSelected(detail: SelectionDetail) {
+  // The same selection reported again (e.g. by a right click) keeps the note being written.
+  if (selection.visible.value && detail.cfi && detail.cfi === selection.cfi.value) {
+    selection.reposition(detail)
+    return
+  }
+  if (noteSaving.value) return
   const match = findMatchingCfiRange(annotations.annotations.value, detail.cfi)
-  selection.show(detail, match?.id ?? null)
+  noteSaveFailed.value = false
+  selection.show(detail, match?.id ?? null, match?.note ?? '')
 }
 
 function handleAnnotationClick(cfi: string, popupPosition: { x: number; y: number; showBelow: boolean }) {
   const ann = annotations.annotations.value.find((a) => a.cfi === cfi)
-  if (!ann) return
-  selection.show({ text: ann.text, cfi, range: null, popupPosition }, ann.id)
+  if (!ann || noteSaving.value) return
+  noteSaveFailed.value = false
+  selection.show({ text: ann.text, cfi, range: null, popupPosition }, ann.id, ann.note ?? '')
+}
+
+/** A click or tap on the page outside the composer saves a changed note, or just closes it. */
+function handlePagePointerDown() {
+  selection.closeMenu()
+  if (selection.visible.value) void commitInlineNote()
+}
+
+function handleReaderContextMenu(detail: ReaderContextMenuDetail): boolean {
+  if (noteSaving.value || selection.showNoteDialog.value) return false
+  if (!detail.hasSelection) {
+    const ann = detail.annotationCfi ? annotations.annotations.value.find((a) => a.cfi === detail.annotationCfi) : null
+    if (ann?.cfi && !(selection.visible.value && selection.overlappingAnnotationId.value === ann.id)) {
+      noteSaveFailed.value = false
+      selection.show(
+        { text: ann.text, cfi: ann.cfi, range: null, popupPosition: { x: detail.x, y: detail.y - 12, showBelow: false } },
+        ann.id,
+        ann.note ?? '',
+      )
+    }
+    if (!ann && !selection.visible.value) return false
+  }
+  if (!selection.visible.value) return false
+  selection.openMenu(detail.x, detail.y)
+  return true
+}
+
+function handleComposerMore(anchor: { x: number; y: number }) {
+  selection.openMenu(anchor.x, anchor.y + 8)
+}
+
+async function handleComposerCopy() {
+  await copyToClipboard(selection.text.value)
+}
+
+/** Menu actions that leave the composer save a changed note first, so nothing typed is lost. */
+async function runAfterInlineNote(action: () => void | Promise<void>) {
+  selection.closeMenu()
+  if (hasInlineNoteChange() && !(await commitInlineNote())) return
+  await action()
+}
+
+function handleMenuHighlight(color: string, style: string) {
+  selection.closeMenu()
+  const note = hasInlineNoteChange() ? selection.noteText.value : undefined
+  void handleHighlight(color, style, note).then((ok) => {
+    if (ok) selection.noteText.value = ''
+  })
+}
+
+function handleMenuNote() {
+  selection.closeMenu()
+  handleOpenNoteDialog()
+}
+
+function handleMenuCopy() {
+  selection.closeMenu()
+}
+
+const noteComposerRef = ref<{ focus: () => void } | null>(null)
+
+function handleMenuDismiss() {
+  selection.closeMenu()
+  noteComposerRef.value?.focus()
+}
+
+function handleMenuSearch() {
+  const text = selection.text.value
+  void runAfterInlineNote(() => openSearchWithText(text))
+}
+
+function handleMenuTranslate() {
+  void runAfterInlineNote(handleTranslate)
+}
+
+function handleMenuDefine() {
+  void runAfterInlineNote(handleDefine)
+}
+
+function handleMenuReadFromHere() {
+  void runAfterInlineNote(handleReadFromHere)
 }
 
 setTextSelectedHandler(handleTextSelected)
-setSelectionInteractionStartHandler(selection.dismiss)
+setSelectionInteractionStartHandler(selection.closeMenu)
 setAnnotationClickHandler(handleAnnotationClick)
+setContextMenuHandler(handleReaderContextMenu)
+setPagePointerDownHandler(handlePagePointerDown)
+
+const noteMarkerCfis = computed(() =>
+  annotations.annotations.value.filter((a) => a.cfi && a.note && a.note.trim() !== '').map((a) => a.cfi as string),
+)
+watch(noteMarkerCfis, (cfis) => setNoteMarkers(cfis), { immediate: true })
 
 onUnmounted(clearFoliateSource)
 
@@ -1895,27 +1997,46 @@ onUnmounted(() => {
           :modelValue="selection.noteText.value"
           :saving="noteSaving"
           :saveFailed="noteSaveFailed"
+          :baseline="selection.noteInitial.value"
           @update:modelValue="selection.noteText.value = $event"
           @save="handleSaveNote"
           @cancel="handleCancelNote"
         />
 
+        <Teleport to="body">
+          <InlineNoteComposer
+            v-if="selection.visible.value && !selection.showNoteDialog.value"
+            ref="noteComposerRef"
+            :key="`${selection.cfi.value}-${selection.overlappingAnnotationId.value}`"
+            placement="fixed"
+            :modelValue="selection.noteText.value"
+            :position="selection.position.value"
+            :showBelow="selection.showBelow.value"
+            :saving="noteSaving"
+            :saveFailed="noteSaveFailed"
+            @update:modelValue="selection.noteText.value = $event"
+            @commit="commitInlineNote"
+            @copySelection="handleComposerCopy"
+            @more="handleComposerMore"
+          />
+        </Teleport>
+
         <SelectionPopup
-          :visible="selection.visible.value"
-          :position="selection.position.value"
-          :showBelow="selection.showBelow.value"
+          :visible="selection.menuVisible.value"
+          :position="selection.menuPosition.value"
+          :showBelow="selection.menuShowBelow.value"
           :selectedText="selection.text.value"
           :overlappingAnnotationId="selection.overlappingAnnotationId.value"
           :isTtsAvailable="isTtsAvailable"
-          @copy="selection.dismiss()"
-          @highlight="handleHighlight"
-          @search="() => openSearchWithText(selection.text.value)"
-          @translate="handleTranslate"
-          @define="handleDefine"
-          @note="handleOpenNoteDialog"
+          @copy="handleMenuCopy"
+          @highlight="handleMenuHighlight"
+          @search="handleMenuSearch"
+          @translate="handleMenuTranslate"
+          @define="handleMenuDefine"
+          @note="handleMenuNote"
           @deleteAnnotation="handleDeleteAnnotation"
-          @dismiss="selection.dismiss()"
-          @readFromHere="handleReadFromHere"
+          @dismiss="handleMenuDismiss"
+          @readFromHere="handleMenuReadFromHere"
         />
 
         <Teleport to="body">

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { breakpointsTailwind, useBreakpoints } from '@vueuse/core'
 import ParallelReaderMenu from '../../parallel/ParallelReaderMenu.vue'
 import { useParallelReader } from '../../parallel/composables/useParallelReader'
@@ -40,6 +40,9 @@ import { usePdfSidebarLayout, type PdfSidebarTab } from '../composables/usePdfSi
 import NoteDialog from '../../shared/components/NoteDialog.vue'
 import SelectionLookup, { type SelectionLookupRequest } from '../../shared/components/SelectionLookup.vue'
 import PdfSelectionPopup from './PdfSelectionPopup.vue'
+import InlineNoteComposer from '../../shared/components/InlineNoteComposer.vue'
+import type { PdfNoteMarker } from './PdfNoteMarkerLayer.vue'
+import { copyToClipboard } from '@/lib/clipboard'
 import { usePdfContentHit } from '../composables/usePdfContentHit'
 import type { PdfContentHitRange } from '../lib/content-hit'
 
@@ -103,6 +106,7 @@ const restoredInitialPage = ref(false)
 const viewerSurface = ref<HTMLElement | null>(null)
 const selectionLookup = ref<SelectionLookupRequest | null>(null)
 const selectionPopup = ref<{ getElement: () => HTMLElement | null } | null>(null)
+const noteComposer = ref<{ getElement: () => HTMLElement | null; focus: () => void } | null>(null)
 const currentScrollMode = ref<PdfReaderSettings['scrollMode']>(props.settings.scrollMode)
 const currentSpreadPreference = ref<PdfReaderSettings['spread']>(props.settings.spread)
 const hasExplicitFacingPages = computed(
@@ -210,8 +214,18 @@ const highlights = usePdfHighlights({
   fileId: props.fileId,
   documentId: () => props.documentId,
   getSurface: () => viewerSurface.value,
-  getPopup: () => selectionPopup.value?.getElement() ?? null,
+  getPopup: () => noteComposer.value?.getElement() ?? null,
 })
+
+const noteMarkers = computed<PdfNoteMarker[]>(() =>
+  highlights.annotations.value.flatMap((annotation) => {
+    if (!annotation.pdf || !annotation.note?.trim()) return []
+    const segments = annotation.pdf.rects.length > 0 ? annotation.pdf.rects : [annotation.pdf.rect]
+    const last = segments[segments.length - 1]
+    if (!last) return []
+    return [{ id: annotation.id, pageIndex: annotation.pdf.page, x: last.x + last.width, y: last.y, color: annotation.color, note: annotation.note }]
+  }),
+)
 
 function handleBack() {
   emit('back')
@@ -318,7 +332,90 @@ function handleStartReading() {
 }
 
 function handleHighlightAction(color: string, style: string) {
-  void highlights.applyHighlight(color, style)
+  highlights.closeMenu()
+  // A note typed in the composer travels with the highlight instead of being dropped.
+  const note = highlights.hasDraftChange() ? highlights.noteText.value : undefined
+  void highlights.applyHighlight(color, style, note).then((ok) => {
+    if (ok) highlights.noteText.value = ''
+  })
+}
+
+function handleComposerText(value: string) {
+  highlights.noteText.value = value
+}
+
+function handleComposerCommit() {
+  void highlights.commitDraft()
+}
+
+async function handleComposerCopy() {
+  await copyToClipboard(highlights.selectedText.value)
+}
+
+function handleMenuCopy() {
+  highlights.closeMenu()
+}
+
+function handleMenuDismiss() {
+  highlights.closeMenu()
+  noteComposer.value?.focus()
+}
+
+const MENU_MARGIN = 8
+
+/** Places the menu at the pointer inside the viewer surface, flipped and clamped to stay visible. */
+function openMenuAt(clientX: number, clientY: number) {
+  const surface = viewerSurface.value
+  if (!surface) return
+  const bounds = surface.getBoundingClientRect()
+  highlights.openMenu(clientX - bounds.left, clientY - bounds.top)
+  void nextTick(() => {
+    const menu = selectionPopup.value?.getElement()
+    if (!menu) return
+    const { x, y } = highlights.menuPosition.value
+    const maxX = Math.max(MENU_MARGIN, bounds.width - menu.offsetWidth - MENU_MARGIN)
+    const fitsBelow = y + menu.offsetHeight + MENU_MARGIN <= bounds.height
+    highlights.menuPosition.value = {
+      x: Math.min(Math.max(x, MENU_MARGIN), maxX),
+      y: fitsBelow ? y : Math.max(MENU_MARGIN, y - menu.offsetHeight),
+    }
+  })
+}
+
+/** Right click on a selection or a saved highlight opens the other tools; anywhere else keeps the browser menu. */
+function handleSurfaceContextMenu(event: MouseEvent) {
+  if (highlights.isSaving.value || highlights.showNoteDialog.value) return
+  const target = event.target as Element | null
+  if (target?.closest('[data-reader-note-composer], [data-reader-selection-menu]')) return
+  if (!highlights.popupVisible.value) {
+    const annotation = highlights.annotationAtPoint(event.clientX, event.clientY)
+    if (!annotation || !highlights.openAnnotation(annotation.id)) return
+  }
+  event.preventDefault()
+  openMenuAt(event.clientX, event.clientY)
+}
+
+/** A right press must not clear the PDF selection the menu is about to act on. */
+function handleSurfacePointerDownCapture(event: PointerEvent) {
+  if (event.button === 2 && highlights.popupVisible.value) {
+    event.stopPropagation()
+    return
+  }
+  if (event.button !== 0) return
+  const target = event.target as Element | null
+  if (target?.closest('[data-reader-note-composer], [data-reader-selection-menu]')) return
+  highlights.closeMenu()
+  // Leaving the composer saves a changed note (the PDF selection clearing does the same for selections).
+  if (highlights.popupVisible.value && highlights.overlappingAnnotationId.value !== null) void highlights.commitDraft()
+}
+
+function handleComposerMore(anchor: { x: number; y: number }) {
+  openMenuAt(anchor.x, anchor.y + 8)
+}
+
+function handleOpenNoteMarker(id: number) {
+  if (highlights.popupVisible.value && highlights.hasDraftChange()) return
+  highlights.openAnnotation(id)
 }
 
 const noteSaveFailed = ref(false)
@@ -350,10 +447,6 @@ function handleHighlightCancelNote() {
   highlights.cancelNoteDialog()
 }
 
-function handleHighlightDismiss() {
-  highlights.dismissPopup()
-}
-
 function handleNavigateHighlight(annotation: AnnotationItem) {
   highlights.navigateTo(annotation)
   if (sidebar.layout.value === 'sheet') sidebar.close()
@@ -371,26 +464,28 @@ function handleLoadMoreHighlights() {
   void highlights.loadMore()
 }
 
-function openSelectionLookup(action: SelectionLookupRequest['action']) {
+async function openSelectionLookup(action: SelectionLookupRequest['action']) {
   const text = highlights.selectedText.value.trim()
   const rect = selectionPopup.value?.getElement()?.getBoundingClientRect()
   if (!text || !rect) return
+  highlights.closeMenu()
+  // Save a changed note before the lookup replaces the composer, so nothing typed is lost.
+  if (highlights.hasDraftChange() && !(await highlights.commitDraft())) return
 
-  const showBelow = highlights.popupShowBelow.value
   selectionLookup.value = {
     action,
     text,
-    position: { x: rect.left + rect.width / 2, y: showBelow ? rect.top : rect.bottom, showBelow },
+    position: { x: rect.left + rect.width / 2, y: rect.top, showBelow: true },
   }
   highlights.dismissPopup()
 }
 
 function handleDefineSelection() {
-  openSelectionLookup('define')
+  void openSelectionLookup('define')
 }
 
 function handleTranslateSelection() {
-  openSelectionLookup('translate')
+  void openSelectionLookup('translate')
 }
 
 function closeSelectionLookup() {
@@ -400,6 +495,15 @@ function closeSelectionLookup() {
 function handleSelectionPopupResize() {
   highlights.repositionPopup()
 }
+
+// The composer is measured only once it renders, so place it again with its real size.
+watch(
+  () => highlights.popupVisible.value,
+  (visible) => {
+    if (visible) void nextTick(handleSelectionPopupResize)
+  },
+  { flush: 'post' },
+)
 
 function handleScrollMode(mode: PdfReaderSettings['scrollMode']) {
   currentScrollMode.value = mode
@@ -518,6 +622,10 @@ const letterShortcuts: PdfLetterShortcutHandlers = {
 }
 
 function handleKeydown(event: KeyboardEvent) {
+  if (event.key === 'Escape' && highlights.menuVisible.value) {
+    highlights.closeMenu()
+    return
+  }
   if (selectionLookup.value) {
     if (event.key === 'Escape') closeSelectionLookup()
     return
@@ -800,8 +908,10 @@ onUnmounted(() => {
         @touchstart="handleTouchStart"
         @touchend="handleTouchEnd"
         @touchcancel="handleTouchCancel"
+        @pointerdown.capture="handleSurfacePointerDownCapture"
         @pointerdown="handleSurfacePointerDown"
         @click="handleSurfaceClick"
+        @contextmenu="handleSurfaceContextMenu"
       >
         <DocumentContent :document-id="props.documentId">
           <template #default="{ documentState, isLoading, isError, isLoaded }">
@@ -857,14 +967,29 @@ onUnmounted(() => {
               :document-id="props.documentId"
               :content-hit-rects="contentHitState.rects.value"
               :content-hit-page-index="props.contentHit?.pageIndex ?? null"
+              :note-markers="noteMarkers"
+              @open-note="handleOpenNoteMarker"
             />
           </template>
         </DocumentContent>
+        <InlineNoteComposer
+          v-if="highlights.popupVisible.value && !highlights.showNoteDialog.value"
+          ref="noteComposer"
+          placement="absolute"
+          :model-value="highlights.noteText.value"
+          :position="highlights.popupPosition.value"
+          :saving="highlights.isSaving.value"
+          :save-failed="highlights.noteSaveFailed.value"
+          @update:model-value="handleComposerText"
+          @commit="handleComposerCommit"
+          @copy-selection="handleComposerCopy"
+          @more="handleComposerMore"
+        />
         <PdfSelectionPopup
           ref="selectionPopup"
-          :visible="highlights.popupVisible.value"
-          :position="highlights.popupPosition.value"
-          :show-below="highlights.popupShowBelow.value"
+          :visible="highlights.menuVisible.value"
+          :position="highlights.menuPosition.value"
+          :show-below="true"
           :selected-text="highlights.selectedText.value"
           :overlapping-annotation-id="highlights.overlappingAnnotationId.value"
           :disabled="highlights.isSaving.value"
@@ -874,8 +999,8 @@ onUnmounted(() => {
           @define="handleDefineSelection"
           @translate="handleTranslateSelection"
           @delete-annotation="handleDeleteHighlight"
-          @dismiss="handleHighlightDismiss"
-          @resize="handleSelectionPopupResize"
+          @copy="handleMenuCopy"
+          @dismiss="handleMenuDismiss"
         />
         <SelectionLookup
           :request="selectionLookup"
@@ -944,6 +1069,7 @@ onUnmounted(() => {
         :modelValue="highlights.noteText.value"
         :saving="highlights.isSaving.value"
         :saveFailed="noteSaveFailed"
+        :baseline="highlights.noteInitial.value"
         @update:modelValue="handleHighlightNoteText"
         @save="handleHighlightSaveNote"
         @cancel="handleHighlightCancelNote"

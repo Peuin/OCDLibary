@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Check, Copy, FileText, Headphones, Highlighter, Search, Trash2 } from '@lucide/vue'
 import { ANNOTATION_HIGHLIGHT_COLORS } from '@bookorbit/types'
@@ -32,6 +32,16 @@ const emit = defineEmits<{
 
 const showColorPicker = ref(false)
 const copied = ref(false)
+const menuRef = ref<HTMLElement | null>(null)
+
+// The menu opens from a right click, so move focus into it: Escape then closes it and the tools are reachable by keyboard.
+watch(
+  () => props.visible,
+  (visible) => {
+    if (visible) void nextTick(() => menuRef.value?.focus({ preventScroll: true }))
+    else showColorPicker.value = false
+  },
+)
 
 const colors = ANNOTATION_HIGHLIGHT_COLORS
 
@@ -82,9 +92,15 @@ function handleDefine() {
 <template>
   <Teleport to="body">
     <template v-if="visible">
-      <div class="fixed inset-0 z-[59]" @click="emit('dismiss')" />
+      <div class="fixed inset-0 z-[59]" data-reader-selection-menu @click="emit('dismiss')" @contextmenu.prevent="emit('dismiss')" />
       <div
-        class="fixed z-[60] select-none"
+        class="fixed z-[61] select-none outline-none"
+        role="menu"
+        data-reader-selection-menu
+        data-testid="reader-selection-menu"
+        ref="menuRef"
+        tabindex="-1"
+        @keydown.esc.prevent.stop="emit('dismiss')"
         :style="{
           left: `${position.x}px`,
           top: `${position.y}px`,

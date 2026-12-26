@@ -37,7 +37,11 @@ function makeHarness(initialAnnotations: Annotation[] = []) {
     overlappingAnnotationId: ref<number | null>(null),
     showNoteDialog: ref(false),
     noteText: ref(''),
-    dismiss: vi.fn<() => void>(),
+    noteInitial: ref(''),
+    visible: ref(false),
+    dismiss: vi.fn<() => void>(() => {
+      selection.visible.value = false
+    }),
     openNoteDialog: vi.fn<(initialNote?: string) => void>((initialNote = '') => {
       selection.noteText.value = initialNote
       selection.showNoteDialog.value = true
@@ -227,5 +231,83 @@ describe('useReaderAnnotationActions', () => {
     expect(selection.showNoteDialog.value).toBe(false)
     expect(selection.noteText.value).toBe('')
     expect(actions.noteSaveFailed.value).toBe(false)
+  })
+
+  describe('inline note composer', () => {
+    it('closes an untouched composer without saving anything', async () => {
+      const { actions, create, update, selection } = makeHarness()
+      selection.visible.value = true
+
+      await expect(actions.commitInlineNote()).resolves.toBe(true)
+
+      expect(create).not.toHaveBeenCalled()
+      expect(update).not.toHaveBeenCalled()
+      expect(selection.visible.value).toBe(false)
+    })
+
+    it('creates a highlight with the typed note when the composer closes', async () => {
+      const { actions, create, addAnnotation, selection } = makeHarness()
+      create.mockResolvedValueOnce(makeAnnotation({ id: 7, note: 'Dòng 1\nDòng 2' }))
+      selection.visible.value = true
+      selection.noteText.value = 'Dòng 1\nDòng 2'
+
+      await expect(actions.commitInlineNote()).resolves.toBe(true)
+
+      expect(create).toHaveBeenCalledWith(9, expect.objectContaining({ note: 'Dòng 1\nDòng 2', color: '#FACC15', style: 'highlight' }))
+      expect(addAnnotation).toHaveBeenCalledTimes(1)
+      expect(selection.visible.value).toBe(false)
+      expect(selection.noteText.value).toBe('')
+    })
+
+    it('keeps the composer and the text open when saving fails', async () => {
+      const { actions, create, selection } = makeHarness()
+      create.mockResolvedValueOnce(null)
+      selection.visible.value = true
+      selection.noteText.value = 'Không được mất'
+
+      await expect(actions.commitInlineNote()).resolves.toBe(false)
+
+      expect(selection.visible.value).toBe(true)
+      expect(selection.noteText.value).toBe('Không được mất')
+      expect(actions.noteSaveFailed.value).toBe(true)
+    })
+
+    it('updates only the note of an existing highlight when it changed', async () => {
+      const existing = makeAnnotation({ note: 'cũ' })
+      const { actions, update, selection } = makeHarness([existing])
+      update.mockResolvedValueOnce(makeAnnotation({ note: 'mới' }))
+      selection.visible.value = true
+      selection.overlappingAnnotationId.value = 42
+      selection.noteInitial.value = 'cũ'
+      selection.noteText.value = 'cũ'
+      expect(actions.hasInlineNoteChange()).toBe(false)
+
+      selection.noteText.value = 'mới'
+      await expect(actions.commitInlineNote()).resolves.toBe(true)
+
+      expect(update).toHaveBeenCalledWith(9, 42, { note: 'mới' })
+      expect(selection.visible.value).toBe(false)
+    })
+
+    it('carries the draft into the large note dialog', () => {
+      const { actions, selection } = makeHarness([makeAnnotation({ note: 'saved' })])
+      selection.visible.value = true
+      selection.overlappingAnnotationId.value = 42
+      selection.noteText.value = 'draft in progress'
+
+      actions.handleOpenNoteDialog()
+
+      expect(selection.openNoteDialog).toHaveBeenCalledWith('draft in progress')
+    })
+
+    it('keeps the selection when a highlight fails so a typed note is not lost', async () => {
+      const { actions, create, selection } = makeHarness()
+      create.mockResolvedValueOnce(null)
+      selection.visible.value = true
+
+      await expect(actions.handleHighlight('#38BDF8', 'underline', 'note')).resolves.toBe(false)
+
+      expect(selection.dismiss).not.toHaveBeenCalled()
+    })
   })
 })

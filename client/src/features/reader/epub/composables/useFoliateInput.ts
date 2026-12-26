@@ -24,6 +24,7 @@ export function useFoliateInput(
   canNavigate: (() => boolean) | undefined = undefined,
   handleSelectionInteractionStart: ((doc: Document) => void) | undefined = undefined,
   handleSelectionInteractionEnd: ((doc: Document) => void) | undefined = undefined,
+  handleContextMenu: ((doc: Document, event: MouseEvent) => void) | undefined = undefined,
 ) {
   const documentCleanups = new Map<Document, () => void>()
   const timers = new Set<ReturnType<typeof setTimeout>>()
@@ -210,7 +211,9 @@ export function useFoliateInput(
 
     listen(
       'mousedown',
-      () => {
+      (e: MouseEvent) => {
+        // A right click opens the reader menu for the current selection, so it must not clear it.
+        if (e.button > 0) return
         handleSelectionInteractionStart?.(doc)
         if (longHoldTimeout) cancelTimer(longHoldTimeout)
         longHoldTimeout = schedule(() => {
@@ -220,7 +223,8 @@ export function useFoliateInput(
       true,
     )
 
-    listen('mouseup', () => {
+    listen('mouseup', (e: MouseEvent) => {
+      if (e.button > 0) return
       if (handleSelectionInteractionEnd) handleSelectionInteractionEnd(doc)
       else handleSelectionEnd(doc)
     })
@@ -255,6 +259,8 @@ export function useFoliateInput(
     listen('touchcancel', (e: TouchEvent) => handleTouchEnd(e, doc, true), { passive: true })
 
     listen('selectionchange', () => handleSelectionChange(doc))
+
+    if (handleContextMenu) listen('contextmenu', (e: MouseEvent) => handleContextMenu(doc, e))
   }
 
   function handleWindowMessage(e: MessageEvent) {

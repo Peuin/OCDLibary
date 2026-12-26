@@ -714,4 +714,140 @@ describe('usePdfHighlights', () => {
 
     unmount()
   })
+
+  describe('inline note composer', () => {
+    function savedAnnotation(overrides: Record<string, unknown> = {}) {
+      return {
+        id: 55,
+        bookId: 9,
+        cfi: null,
+        jumpFileId: 33,
+        pageno: 2,
+        text: 'selected text',
+        color: '#FACC15',
+        style: 'highlight',
+        note: null,
+        chapterTitle: null,
+        origin: 'web',
+        positionStatus: 'exact',
+        chapterIndex: null,
+        createdAt: '2026-01-01T00:00:00.000Z',
+        pdf: { page: 1, rect: { x: 12, y: 20, width: 30, height: 8 }, rects: [{ x: 12, y: 20, width: 30, height: 8 }] },
+        ...overrides,
+      }
+    }
+
+    it('saves a typed note when the selection is cleared by clicking away', async () => {
+      apiMock.mockImplementation((_input, init) => {
+        if (init?.method === 'POST') return Promise.resolve(response(true, savedAnnotation({ note: 'dòng 1\ndòng 2' })))
+        return Promise.resolve(response(true, []))
+      })
+      const { highlights, unmount } = mountHighlights()
+      await flushPromises()
+
+      mocks.menuListeners[0](PLACEMENT)
+      await flushPromises()
+      highlights.noteText.value = 'dòng 1\ndòng 2'
+
+      mocks.menuListeners[0](null)
+      await flushPromises()
+
+      const postCall = apiMock.mock.calls.find((call) => call[1]?.method === 'POST')
+      expect(JSON.parse(String(postCall![1]!.body))).toMatchObject({ note: 'dòng 1\ndòng 2', color: '#FACC15', style: 'highlight' })
+      expect(highlights.popupVisible.value).toBe(false)
+      expect(highlights.noteText.value).toBe('')
+
+      unmount()
+    })
+
+    it('closes an untouched composer without creating a highlight', async () => {
+      apiMock.mockResolvedValue(response(true, []))
+      const { highlights, unmount } = mountHighlights()
+      await flushPromises()
+
+      mocks.menuListeners[0](PLACEMENT)
+      await flushPromises()
+      await highlights.commitDraft()
+
+      expect(apiMock.mock.calls.some((call) => call[1]?.method === 'POST')).toBe(false)
+      expect(highlights.popupVisible.value).toBe(false)
+
+      unmount()
+    })
+
+    it('keeps the composer and its text open when saving the note fails', async () => {
+      apiMock.mockImplementation((_input, init) => {
+        if (init?.method === 'POST') return Promise.resolve(response(false))
+        return Promise.resolve(response(true, []))
+      })
+      const { highlights, unmount } = mountHighlights()
+      await flushPromises()
+
+      mocks.menuListeners[0](PLACEMENT)
+      await flushPromises()
+      highlights.noteText.value = 'giữ lại'
+      const ok = await highlights.commitDraft()
+
+      expect(ok).toBe(false)
+      expect(highlights.popupVisible.value).toBe(true)
+      expect(highlights.noteText.value).toBe('giữ lại')
+      expect(highlights.noteSaveFailed.value).toBe(true)
+
+      unmount()
+    })
+
+    it('starts the composer from the saved note of an overlapping highlight and edits it', async () => {
+      apiMock.mockImplementation((_input, init) => {
+        if (init?.method === 'PATCH') return Promise.resolve(response(true, savedAnnotation({ note: 'cũ, sửa' })))
+        return Promise.resolve(response(true, [savedAnnotation({ note: 'cũ' })]))
+      })
+      const { highlights, unmount } = mountHighlights()
+      await flushPromises()
+
+      mocks.menuListeners[0](PLACEMENT)
+      await flushPromises()
+      expect(highlights.overlappingAnnotationId.value).toBe(55)
+      expect(highlights.noteText.value).toBe('cũ')
+      expect(highlights.hasDraftChange()).toBe(false)
+
+      highlights.noteText.value = 'cũ, sửa'
+      expect(await highlights.commitDraft()).toBe(true)
+      const patchCall = apiMock.mock.calls.find((call) => call[1]?.method === 'PATCH')
+      expect(JSON.parse(String(patchCall![1]!.body))).toMatchObject({ note: 'cũ, sửa' })
+
+      unmount()
+    })
+
+    it('opens the composer on a saved highlight from its note marker', async () => {
+      apiMock.mockResolvedValue(response(true, [savedAnnotation({ note: 'ghi chú' })]))
+      const { highlights, unmount } = mountHighlights()
+      await flushPromises()
+
+      expect(highlights.openAnnotation(55)).toBe(true)
+      expect(highlights.popupVisible.value).toBe(true)
+      expect(highlights.overlappingAnnotationId.value).toBe(55)
+      expect(highlights.noteText.value).toBe('ghi chú')
+      expect(highlights.selectedText.value).toBe('selected text')
+
+      unmount()
+    })
+
+    it('finds the saved highlight under a right click and opens and closes the menu', async () => {
+      apiMock.mockResolvedValue(response(true, [savedAnnotation()]))
+      const { highlights, unmount } = mountHighlights()
+      await flushPromises()
+
+      // Page element at (12, 20); the highlight maps to content (100, 200) and page origin to (100, 200) too.
+      expect(highlights.annotationAtPoint(30, 25)?.id).toBe(55)
+      expect(highlights.annotationAtPoint(300, 300)).toBeNull()
+
+      highlights.openMenu(40, 50)
+      expect(highlights.menuVisible.value).toBe(true)
+      expect(highlights.menuPosition.value).toEqual({ x: 40, y: 50 })
+      highlights.closeMenu()
+      expect(highlights.menuVisible.value).toBe(false)
+
+      unmount()
+    })
+  })
 })

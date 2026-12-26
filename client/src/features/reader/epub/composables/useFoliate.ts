@@ -35,6 +35,16 @@ export interface FoliateRenderer {
   getContents?: () => { index: number; doc?: Document; overlayer?: { redraw?: () => void } }[]
 }
 
+export interface ReaderContextMenuDetail {
+  /** Viewport coordinates of the right click. */
+  x: number
+  y: number
+  /** True when the click landed on selected text; the selection has just been reported again. */
+  hasSelection: boolean
+  /** The highlight under the click when nothing is selected. */
+  annotationCfi: string | null
+}
+
 export interface FoliateLocationContext {
   chapterTitle: string | null
   fraction: number | null
@@ -120,8 +130,58 @@ export function useFoliate(
     onAnnotationClick = fn
   }
 
+  let onContextMenu: ((detail: ReaderContextMenuDetail) => boolean) | null = null
+  let onPagePointerDown: (() => void) | null = null
+
+  function setContextMenuHandler(fn: (detail: ReaderContextMenuDetail) => boolean) {
+    onContextMenu = fn
+  }
+
+  function setPagePointerDownHandler(fn: () => void) {
+    onPagePointerDown = fn
+  }
+
   const annotations = useFoliateAnnotations()
   const selection = useFoliateSelection(() => viewRef.value)
+
+  function handlePageInteractionStart(doc: Document) {
+    onPagePointerDown?.()
+    selection.handleInteractionStart(doc)
+  }
+
+  /** Finds the drawn annotation under a point given in the chapter document's own coordinates. */
+  function hitTestAnnotation(doc: Document, x: number, y: number): string | null {
+    const view = getViewEl()
+    const content = view?.renderer?.getContents?.().find((item) => item.doc === doc)
+    if (!view?.resolveCFI || !content) return null
+    const cfis = [...annotations.annotationStyleMap.keys()].reverse()
+    for (const cfi of cfis) {
+      try {
+        const resolved = view.resolveCFI(cfi)
+        if (resolved?.index !== content.index) continue
+        const range = resolved.anchor(doc)
+        for (const rect of Array.from(range.getClientRects())) {
+          if (rect.top <= y && rect.left <= x && rect.bottom > y && rect.right > x) return cfi
+        }
+      } catch {
+        continue
+      }
+    }
+    return null
+  }
+
+  function handleDocContextMenu(doc: Document, event: MouseEvent) {
+    if (!onContextMenu) return
+    const iframe = doc.defaultView?.frameElement as HTMLIFrameElement | null
+    const iframeRect = iframe?.getBoundingClientRect()
+    const x = (iframeRect?.left ?? 0) + event.clientX
+    const y = (iframeRect?.top ?? 0) + event.clientY
+    const current = doc.defaultView?.getSelection()
+    const hasSelection = Boolean(current && !current.isCollapsed && current.rangeCount > 0 && current.toString().trim())
+    const annotationCfi = hasSelection ? null : hitTestAnnotation(doc, event.clientX, event.clientY)
+    if (hasSelection) selection.emitNow(doc)
+    if (onContextMenu({ x, y, hasSelection, annotationCfi })) event.preventDefault()
+  }
   let searchThemeObserver: MutationObserver | null = null
 
   function redrawMountedOverlays() {
@@ -145,8 +205,9 @@ export function useFoliate(
     selection.handleSelectionEnd,
     selection.handleSelectionChange,
     canNavigate,
-    selection.handleInteractionStart,
+    handlePageInteractionStart,
     selection.handleInteractionEnd,
+    handleDocContextMenu,
   )
 
   async function loadScript() {
@@ -426,6 +487,7 @@ export function useFoliate(
           getTOCItemOf?: (target: string | number) => Promise<{ label?: string } | null>
           book?: { toc?: unknown[]; media?: { activeClass?: string } }
           renderer?: FoliateRenderer
+          resolveCFI?: (cfi: string) => { index: number; anchor: (doc: Document) => Range } | null
           destroy?: () => void
           mediaOverlay?: FoliateMediaOverlay | null
           startMediaOverlay?: () => unknown
@@ -506,10 +568,13 @@ export function useFoliate(
     getLocationContext: (target: string): Promise<FoliateLocationContext> => getLocationContext(target),
     addAnnotation: (cfi: string, color = '#FACC15', style = 'highlight') => annotations.addAnnotation(viewRef.value, cfi, color, style),
     addAnnotations: (anns: { cfi: string; color: string; style: string }[]) => annotations.addAnnotations(viewRef.value, anns),
+    setNoteMarkers: (cfis: Iterable<string>) => annotations.setNoteMarkers(viewRef.value, cfis),
     deleteAnnotation: (cfi: string) => annotations.deleteAnnotation(viewRef.value, cfi),
     redrawAnnotation: (cfi: string, color: string, style: string) => annotations.redrawAnnotation(viewRef.value, cfi, color, style),
     setTextSelectedHandler: selection.setHandler,
     setSelectionInteractionStartHandler: selection.setInteractionStartHandler,
     setAnnotationClickHandler,
+    setContextMenuHandler,
+    setPagePointerDownHandler,
   }
 }

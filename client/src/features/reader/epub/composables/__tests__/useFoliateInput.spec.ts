@@ -727,4 +727,38 @@ describe('useFoliateInput', () => {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
     expect(next).not.toHaveBeenCalled()
   })
+
+  it('keeps the selection on a right press and reports the right click to the reader', () => {
+    const handleInteractionStart = vi.fn<(doc: Document) => void>()
+    const handleContextMenu = vi.fn<(doc: Document, event: MouseEvent) => void>()
+    const view: ViewLike = {
+      prev: vi.fn<() => void>(),
+      next: vi.fn<() => void>(),
+      getBoundingClientRect: () => ({ left: 0, width: 100 }) as DOMRect,
+    }
+    const input = useFoliateInput(
+      () => view,
+      undefined,
+      vi.fn<() => void>(),
+      vi.fn<() => void>(),
+      undefined,
+      handleInteractionStart,
+      vi.fn<(doc: Document) => void>(),
+      handleContextMenu,
+    )
+    const doc = makeDocTarget({ isCollapsed: false, rangeCount: 1 } as Selection)
+    input.attachIframeClicks(doc)
+
+    doc.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 2 }))
+    expect(handleInteractionStart).not.toHaveBeenCalled()
+
+    const contextmenu = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 })
+    doc.dispatchEvent(contextmenu)
+    expect(handleContextMenu).toHaveBeenCalledWith(doc, contextmenu)
+
+    doc.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }))
+    expect(handleInteractionStart).toHaveBeenCalledWith(doc)
+
+    input.cleanup()
+  })
 })

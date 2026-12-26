@@ -54,6 +54,15 @@ watch(
   { flush: 'post' },
 )
 
+// The menu opens from a right click, so move focus into it: Escape then closes it and the tools are reachable by keyboard.
+watch(
+  () => props.visible,
+  (visible) => {
+    if (visible) void nextTick(() => rootElement.value?.focus({ preventScroll: true }))
+    else showColorPicker.value = false
+  },
+)
+
 function handleHighlightClick() {
   if (showColorPicker.value) {
     emit('highlight', selectedColor.value, selectedStyle.value)
@@ -112,7 +121,12 @@ async function handleCopy() {
   <div
     v-if="visible"
     ref="rootElement"
-    class="absolute z-[60] select-none"
+    class="absolute z-[61] select-none outline-none"
+    role="menu"
+    data-reader-selection-menu
+    data-testid="reader-selection-menu"
+    tabindex="-1"
+    @keydown.esc.prevent.stop="emit('dismiss')"
     :style="{
       left: `${position.x}px`,
       top: `${position.y}px`,

@@ -118,8 +118,15 @@ export function useFoliateSelection(getView: () => unknown) {
     changedDocs.delete(doc)
   }
 
+  /** Reports the current selection right away, e.g. when a right click opens the reader menu. */
+  function emitNow(doc: Document) {
+    clearSelectionTimer()
+    emitSelection(doc)
+  }
+
   return {
     cleanup: clearSelectionTimer,
+    emitNow,
     detachDocument,
     setHandler,
     setInteractionStartHandler,

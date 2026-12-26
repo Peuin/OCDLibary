@@ -3,8 +3,11 @@ export interface AnnotationEntry {
   style: string
 }
 
+const NOTE_MARKER_RADIUS = 3.5
+
 export function useFoliateAnnotations() {
   const annotationStyleMap = new Map<string, AnnotationEntry>()
+  const noteMarkerCfis = new Set<string>()
 
   function createSVG(tag: string): SVGElement {
     return document.createElementNS('http://www.w3.org/2000/svg', tag)
@@ -127,12 +130,47 @@ export function useFoliateAnnotations() {
     }
   }
 
+  /** Wraps a highlight drawing with a small dot after its last line, so notes are visible while reading. */
+  function withNoteMarker(drawFn: (rects: DOMRectList, options?: { color?: string }) => SVGElement) {
+    return (rects: DOMRectList, options: { color?: string } = {}) => {
+      const g = createSVG('g')
+      g.append(drawFn(rects, options))
+      const list = Array.from(rects)
+      const last = list[list.length - 1]
+      if (!last) return g
+      const dot = createSVG('circle')
+      dot.setAttribute('cx', String(last.right + NOTE_MARKER_RADIUS + 1))
+      dot.setAttribute('cy', String(last.top + NOTE_MARKER_RADIUS))
+      dot.setAttribute('r', String(NOTE_MARKER_RADIUS))
+      dot.setAttribute('fill', options.color ?? '#FACC15')
+      dot.setAttribute('stroke', '#ffffff')
+      dot.setAttribute('stroke-width', '1')
+      dot.setAttribute('data-note-marker', 'true')
+      g.append(dot)
+      return g
+    }
+  }
+
   function handleDrawAnnotationEvent(e: CustomEvent) {
     const { draw, annotation } = e.detail ?? {}
     if (!draw || !annotation?.value) return
     const stored = annotationStyleMap.get(annotation.value)
     if (!stored) return
-    draw(getDrawFunction(stored.style), { color: stored.color })
+    const drawFn = getDrawFunction(stored.style)
+    draw(noteMarkerCfis.has(annotation.value) ? withNoteMarker(drawFn) : drawFn, { color: stored.color })
+  }
+
+  /** Marks which highlights carry a note and redraws only the ones whose marker changed. */
+  function setNoteMarkers(view: unknown, cfis: Iterable<string>) {
+    const next = new Set(cfis)
+    const changed = [...next].filter((cfi) => !noteMarkerCfis.has(cfi))
+    for (const cfi of noteMarkerCfis) if (!next.has(cfi)) changed.push(cfi)
+    noteMarkerCfis.clear()
+    for (const cfi of next) noteMarkerCfis.add(cfi)
+    for (const cfi of changed) {
+      const stored = annotationStyleMap.get(cfi)
+      if (stored) redrawAnnotation(view, cfi, stored.color, stored.style)
+    }
   }
 
   return {
@@ -144,5 +182,7 @@ export function useFoliateAnnotations() {
     redrawAnnotation,
     reAddAll,
     handleDrawAnnotationEvent,
+    setNoteMarkers,
+    noteMarkerCfis,
   }
 }

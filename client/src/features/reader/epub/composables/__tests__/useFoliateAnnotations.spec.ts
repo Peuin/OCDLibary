@@ -105,4 +105,38 @@ describe('useFoliateAnnotations', () => {
     expect(node.tagName.toLowerCase()).toBe('g')
     expect(node.getAttribute('fill')).toBe('#FB923C')
   })
+
+  it('adds a small note dot after the last line of a highlight that has a note', () => {
+    const anns = useFoliateAnnotations()
+    const view = { addAnnotation: vi.fn<(a: unknown) => void>(), deleteAnnotation: vi.fn<(a: unknown) => void>() }
+    anns.addAnnotation(view, 'epubcfi(/6/12)', '#38BDF8', 'highlight')
+    anns.addAnnotation(view, 'epubcfi(/6/14)', '#FB923C', 'underline')
+    view.addAnnotation.mockClear()
+
+    anns.setNoteMarkers(view, ['epubcfi(/6/12)'])
+    // Only the highlight whose marker changed is redrawn.
+    expect(view.deleteAnnotation).toHaveBeenCalledTimes(1)
+    expect(view.addAnnotation).toHaveBeenCalledWith({ value: 'epubcfi(/6/12)' })
+
+    const draw = vi.fn<(drawer: unknown, options: { color: string }) => void>()
+    anns.handleDrawAnnotationEvent(new CustomEvent('draw-annotation', { detail: { draw, annotation: { value: 'epubcfi(/6/12)' } } }))
+    const drawer = draw.mock.calls[0]?.[0] as (rects: DOMRectList, opts?: { color?: string }) => SVGElement
+    const rects = [
+      { left: 1, top: 2, right: 11, bottom: 8, width: 10, height: 6 },
+      { left: 1, top: 10, right: 31, bottom: 16, width: 30, height: 6 },
+    ] as unknown as DOMRectList
+    const dot = drawer(rects, { color: '#38BDF8' }).querySelector('[data-note-marker]')
+    expect(dot?.getAttribute('cx')).toBe('35.5')
+    expect(dot?.getAttribute('fill')).toBe('#38BDF8')
+
+    const plainDraw = vi.fn<(drawer: unknown, options: { color: string }) => void>()
+    anns.handleDrawAnnotationEvent(new CustomEvent('draw-annotation', { detail: { draw: plainDraw, annotation: { value: 'epubcfi(/6/14)' } } }))
+    const plainDrawer = plainDraw.mock.calls[0]![0] as (rects: DOMRectList, opts?: { color?: string }) => SVGElement
+    const plain = plainDrawer(rects, { color: '#FB923C' })
+    expect(plain.querySelector('[data-note-marker]')).toBeNull()
+
+    view.deleteAnnotation.mockClear()
+    anns.setNoteMarkers(view, [])
+    expect(view.deleteAnnotation).toHaveBeenCalledWith({ value: 'epubcfi(/6/12)' })
+  })
 })

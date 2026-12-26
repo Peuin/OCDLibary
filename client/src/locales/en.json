@@ -10179,7 +10179,12 @@
       "saveFailed": "Could not save the note. Your text is still here, try again.",
       "discardTitle": "Discard note changes?",
       "discard": "Discard",
-      "keepWriting": "Keep writing"
+      "keepWriting": "Keep writing",
+      "inlinePlaceholder": "Add a note…",
+      "send": "Save note",
+      "rightClickHint": "Right-click for highlight, translate, define and more",
+      "moreActions": "More actions",
+      "markerLabel": "Note: {note}"
     },
     "dictionary": {
       "noDefinition": "No definition found",

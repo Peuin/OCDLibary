@@ -9,6 +9,8 @@ const props = defineProps<{
   modelValue: string
   saving?: boolean
   saveFailed?: boolean
+  /** The saved note to compare against; defaults to the value at open. Lets a draft carried in from the composer still ask before it is dropped. */
+  baseline?: string
 }>()
 const emit = defineEmits<{
   save: [note: string]
@@ -20,7 +22,7 @@ const titleId = `note-dialog-title-${useId()}`
 const confirmTitleId = `note-dialog-confirm-${useId()}`
 
 // The dialog mounts each time it opens, so the value at mount is the note the user started from.
-const initialValue = props.modelValue
+const initialValue = props.baseline ?? props.modelValue
 const confirmingDiscard = ref(false)
 const textareaRef = ref<HTMLTextAreaElement | null>(null)
 const keepWritingRef = ref<HTMLButtonElement | null>(null)

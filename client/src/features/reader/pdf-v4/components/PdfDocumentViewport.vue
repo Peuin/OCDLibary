@@ -10,9 +10,15 @@ import { Viewport } from '@embedpdf/plugin-viewport/vue'
 import { ZoomGestureWrapper } from '@embedpdf/plugin-zoom/vue'
 import PdfSearchHighlightLayer from './PdfSearchHighlightLayer.vue'
 import PdfContentHitLayer from './PdfContentHitLayer.vue'
+import PdfNoteMarkerLayer, { type PdfNoteMarker } from './PdfNoteMarkerLayer.vue'
 import type { Rect } from '@embedpdf/models'
 
-defineProps<{ documentId: string; contentHitRects?: Rect[]; contentHitPageIndex?: number | null }>()
+const props = defineProps<{ documentId: string; contentHitRects?: Rect[]; contentHitPageIndex?: number | null; noteMarkers?: PdfNoteMarker[] }>()
+const emit = defineEmits<{ openNote: [id: number] }>()
+
+function markersForPage(pageIndex: number): PdfNoteMarker[] {
+  return (props.noteMarkers ?? []).filter((marker) => marker.pageIndex === pageIndex)
+}
 </script>
 
 <template>
@@ -33,6 +39,12 @@ defineProps<{ documentId: string; contentHitRects?: Rect[]; contentHitPageIndex?
                   :text-style="{ background: 'color-mix(in oklch, var(--primary) 35%, transparent)' }"
                 />
                 <AnnotationLayer :document-id="documentId" :page-index="page.pageIndex" />
+                <PdfNoteMarkerLayer
+                  v-if="markersForPage(page.pageIndex).length > 0"
+                  :document-id="documentId"
+                  :markers="markersForPage(page.pageIndex)"
+                  @open="emit('openNote', $event)"
+                />
               </PagePointerProvider>
             </Rotate>
           </template>

@@ -10179,7 +10179,12 @@
       "saveFailed": "Không lưu được ghi chú. Nội dung vẫn còn, hãy thử lại.",
       "discardTitle": "Bỏ thay đổi ghi chú?",
       "discard": "Bỏ thay đổi",
-      "keepWriting": "Tiếp tục viết"
+      "keepWriting": "Tiếp tục viết",
+      "inlinePlaceholder": "Thêm ghi chú…",
+      "send": "Lưu ghi chú",
+      "rightClickHint": "Chuột phải để tô màu, dịch, tra nghĩa và thêm nữa",
+      "moreActions": "Thêm thao tác",
+      "markerLabel": "Ghi chú: {note}"
     },
     "dictionary": {
       "noDefinition": "Không tìm thấy định nghĩa",

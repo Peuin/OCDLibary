@@ -16,6 +16,9 @@ interface ReaderSelection {
   overlappingAnnotationId: Ref<number | null>
   showNoteDialog: Ref<boolean>
   noteText: Ref<string>
+  /** Present when the reader shows the inline composer: the note it started from and whether it is open. */
+  noteInitial?: Ref<string>
+  visible?: Ref<boolean>
   dismiss: () => void
   openNoteDialog: (initialNote?: string) => void
 }
@@ -67,7 +70,8 @@ export function useReaderAnnotationActions({
       const patch: AnnotationPatch = { color, style }
       if (note !== undefined) patch.note = note
       const updated = await updateSelectedAnnotation(patch, true)
-      selection.dismiss()
+      // A failed save keeps the selection, so a note typed in the composer is not lost.
+      if (updated !== null) selection.dismiss()
       return updated !== null
     }
 
@@ -86,13 +90,39 @@ export function useReaderAnnotationActions({
     if (created?.cfi) {
       addAnnotation(created.cfi, created.color, created.style)
     }
-    selection.dismiss()
+    if (created !== null) selection.dismiss()
     return created !== null
   }
 
   function handleOpenNoteDialog() {
     noteSaveFailed.value = false
-    selection.openNoteDialog(selectedAnnotation()?.note ?? '')
+    // Carry over what was typed in the inline composer; otherwise start from the saved note.
+    const draft = selection.visible?.value ? selection.noteText.value : ''
+    selection.openNoteDialog(draft || (selectedAnnotation()?.note ?? ''))
+  }
+
+  function hasInlineNoteChange(): boolean {
+    const initial = selection.noteInitial?.value ?? ''
+    const current = selection.noteText.value
+    return current !== initial && (current.trim() !== '' || initial !== '')
+  }
+
+  /**
+   * Closes the inline composer. A changed note is saved first; when that fails the composer
+   * stays open with the text so the reader can retry. An empty, untouched composer just closes.
+   */
+  async function commitInlineNote(): Promise<boolean> {
+    if (!selection.visible?.value) return true
+    if (noteSaving.value) return false
+    if (!hasInlineNoteChange()) {
+      noteSaveFailed.value = false
+      selection.noteText.value = ''
+      selection.dismiss()
+      return true
+    }
+    const saved = await handleSaveNote(selection.noteText.value)
+    if (saved) selection.dismiss()
+    return saved
   }
 
   /** Saves the note; the dialog closes only on success so a failed save keeps the typed text. */
@@ -128,5 +158,14 @@ export function useReaderAnnotationActions({
     selection.noteText.value = ''
   }
 
-  return { handleHighlight, handleOpenNoteDialog, handleSaveNote, handleCancelNote, noteSaving, noteSaveFailed }
+  return {
+    handleHighlight,
+    handleOpenNoteDialog,
+    handleSaveNote,
+    handleCancelNote,
+    commitInlineNote,
+    hasInlineNoteChange,
+    noteSaving,
+    noteSaveFailed,
+  }
 }

@@ -5,7 +5,7 @@ import { useSelectionCapability, useSelectionPlugin } from '@embedpdf/plugin-sel
 import type { SelectionMenuPlacement } from '@embedpdf/plugin-selection'
 import type { AnnotationItem, AnnotationRect } from '@bookorbit/types'
 import { usePdfAnnotations } from './usePdfAnnotations'
-import { boundingRect, buildPdfAnnotationObject, findOverlappingAnnotation, fromRect, toPdfPosition } from '../lib/pdf-annotation-render'
+import { boundingRect, buildPdfAnnotationObject, findOverlappingAnnotation, fromRect, toPdfPosition, toRect } from '../lib/pdf-annotation-render'
 
 const DEFAULT_HIGHLIGHT_COLOR = '#FACC15'
 const DEFAULT_HIGHLIGHT_STYLE = 'highlight'
@@ -45,7 +45,13 @@ export function usePdfHighlights({ bookId, fileId, documentId, getSurface, getPo
   const overlappingAnnotationId = ref<number | null>(null)
   const showNoteDialog = ref(false)
   const noteText = ref('')
+  /** The note the inline composer started from, so only a real change is saved. */
+  const noteInitial = ref('')
+  const noteSaveFailed = ref(false)
   const isSaving = ref(false)
+  /** The right-click menu with the other selection tools, in viewer-surface coordinates. */
+  const menuVisible = ref(false)
+  const menuPosition = ref({ x: 0, y: 0 })
 
   // Only this file's PDF highlights: a book may hold several files (e.g. an EPUB
   // and a PDF, or two PDFs), and their annotations share one book-scoped list.
@@ -155,30 +161,133 @@ export function usePdfHighlights({ bookId, fileId, documentId, getSurface, getPo
   }
 
   async function onMenuPlacement(placement: SelectionMenuPlacement | null) {
-    const generation = ++selectionGeneration
     if (!placement || !placement.isVisible) {
+      // Clicking away clears the PDF selection; a note being written is saved, not dropped.
+      if (popupVisible.value && hasDraftChange()) {
+        void commitDraft()
+        return
+      }
+      ++selectionGeneration
       lastPlacement = null
       popupVisible.value = false
+      menuVisible.value = false
       return
     }
+    if (isSaving.value) return
+    const generation = ++selectionGeneration
     lastPlacement = placement
     if (!positionPopup(placement)) return
     const selectionRect = fromRect(placement.rect)
-    const overlapping = findOverlappingAnnotation(fileAnnotations.value, placement.pageIndex, selectionRect)?.id ?? null
+    const overlapping = findOverlappingAnnotation(fileAnnotations.value, placement.pageIndex, selectionRect) ?? null
     const captured = await captureSelection()
     if (generation !== selectionGeneration) return
-    overlappingAnnotationId.value = overlapping
+    overlappingAnnotationId.value = overlapping?.id ?? null
     pendingSelection = captured
     selectedText.value = captured
       .map((entry) => entry.text)
       .join(' ')
       .trim()
+    noteText.value = overlapping?.note ?? ''
+    noteInitial.value = noteText.value
+    noteSaveFailed.value = false
+    menuVisible.value = false
     popupVisible.value = true
   }
 
   function dismissPopup() {
     popupVisible.value = false
+    menuVisible.value = false
     lastPlacement = null
+  }
+
+  function hasDraftChange(): boolean {
+    return noteText.value !== noteInitial.value && (noteText.value.trim() !== '' || noteInitial.value !== '')
+  }
+
+  /**
+   * Closes the inline composer. A changed note is saved first; when that fails the composer stays
+   * open with the text so the reader can retry. An empty, untouched composer just closes.
+   */
+  async function commitDraft(): Promise<boolean> {
+    if (!popupVisible.value) return true
+    if (isSaving.value) return false
+    if (!hasDraftChange()) {
+      noteText.value = ''
+      noteSaveFailed.value = false
+      clearSelection()
+      dismissPopup()
+      return true
+    }
+    noteSaveFailed.value = false
+    const ok = await saveNote(noteText.value)
+    if (!ok) {
+      noteSaveFailed.value = true
+      return false
+    }
+    noteText.value = ''
+    noteInitial.value = ''
+    dismissPopup()
+    return true
+  }
+
+  /** Opens the composer on a saved highlight, e.g. from its note marker or a right click on it. */
+  function openAnnotation(id: number): boolean {
+    const annotation = fileAnnotations.value.find((entry) => entry.id === id)
+    if (!annotation?.pdf || isSaving.value) return false
+    selectionGeneration += 1
+    selScope()?.clear()
+    const bounds = annotation.pdf.rect ?? boundingRect(annotation.pdf.rects)
+    const placement: SelectionMenuPlacement = {
+      pageIndex: annotation.pdf.page,
+      rect: toRect(bounds),
+      spaceAbove: 0,
+      spaceBelow: 0,
+      suggestTop: false,
+      isVisible: true,
+    }
+    lastPlacement = placement
+    if (!positionPopup(placement)) return false
+    overlappingAnnotationId.value = annotation.id
+    pendingSelection = []
+    selectedText.value = annotation.text
+    noteText.value = annotation.note ?? ''
+    noteInitial.value = noteText.value
+    noteSaveFailed.value = false
+    menuVisible.value = false
+    popupVisible.value = true
+    return true
+  }
+
+  /** The saved highlight under a viewport point, if any. */
+  function annotationAtPoint(clientX: number, clientY: number): AnnotationItem | null {
+    const scope = scroll.value
+    const surface = getSurface()
+    if (!scope || !surface) return null
+    for (const annotation of fileAnnotations.value) {
+      if (!annotation.pdf) continue
+      const pageEl = surface.querySelector(`[data-page-index="${annotation.pdf.page}"]`)
+      const pageOrigin = scope.getRectPositionForPage(annotation.pdf.page, { origin: { x: 0, y: 0 }, size: { width: 0, height: 0 } })
+      if (!pageEl || !pageOrigin) continue
+      const pageRect = pageEl.getBoundingClientRect()
+      const segments = annotation.pdf.rects.length > 0 ? annotation.pdf.rects : [annotation.pdf.rect]
+      for (const segment of segments) {
+        const target = scope.getRectPositionForPage(annotation.pdf.page, toRect(segment))
+        if (!target) continue
+        const left = pageRect.left + target.origin.x - pageOrigin.origin.x
+        const top = pageRect.top + target.origin.y - pageOrigin.origin.y
+        if (clientX >= left && clientX <= left + target.size.width && clientY >= top && clientY <= top + target.size.height) return annotation
+      }
+    }
+    return null
+  }
+
+  function openMenu(x: number, y: number) {
+    menuPosition.value = { x, y }
+    menuVisible.value = true
+  }
+
+  function closeMenu() {
+    menuVisible.value = false
   }
 
   function repositionPopup() {
@@ -256,7 +365,9 @@ export function usePdfHighlights({ bookId, fileId, documentId, getSurface, getPo
   }
 
   function openNoteDialog() {
-    noteText.value = selectedAnnotation()?.note ?? ''
+    // Carry over what was typed in the inline composer; otherwise start from the saved note.
+    const draft = popupVisible.value ? noteText.value : ''
+    noteText.value = draft || (selectedAnnotation()?.note ?? '')
     showNoteDialog.value = true
     dismissPopup()
   }
@@ -378,7 +489,11 @@ export function usePdfHighlights({ bookId, fileId, documentId, getSurface, getPo
     overlappingAnnotationId,
     showNoteDialog,
     noteText,
+    noteInitial,
+    noteSaveFailed,
     isSaving,
+    menuVisible,
+    menuPosition,
     loading: store.loading,
     loadingMore: store.loadingMore,
     hasMore: store.hasMore,
@@ -387,6 +502,12 @@ export function usePdfHighlights({ bookId, fileId, documentId, getSurface, getPo
     saveNote,
     cancelNoteDialog,
     dismissPopup,
+    commitDraft,
+    hasDraftChange,
+    openAnnotation,
+    annotationAtPoint,
+    openMenu,
+    closeMenu,
     repositionPopup,
     retryLoad,
     loadMore,

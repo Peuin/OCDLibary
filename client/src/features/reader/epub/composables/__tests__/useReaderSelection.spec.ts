@@ -52,4 +52,42 @@ describe('useReaderSelection', () => {
     selection.dismiss()
     expect(selection.visible.value).toBe(false)
   })
+
+  it('starts the composer from the given note and keeps it when the same selection moves', () => {
+    const selection = useReaderSelection()
+    const detail = { text: 'Quote', cfi: 'epubcfi(/6/2)', range: null, popupPosition: { x: 10, y: 20, showBelow: true } }
+
+    selection.show(detail, 5, 'saved note')
+    expect(selection.noteText.value).toBe('saved note')
+    expect(selection.noteInitial.value).toBe('saved note')
+
+    selection.noteText.value = 'edited'
+    selection.reposition({ ...detail, popupPosition: { x: 50, y: 60, showBelow: false } })
+    expect(selection.noteText.value).toBe('edited')
+    expect(selection.position.value).toEqual({ x: 50, y: 60 })
+    expect(selection.showBelow.value).toBe(false)
+  })
+
+  it('opens the right-click menu inside the window and closes it with the composer', () => {
+    const selection = useReaderSelection()
+    selection.show({ text: 'Quote', cfi: 'epubcfi(/6/2)', range: null, popupPosition: { x: 10, y: 20, showBelow: true } })
+
+    selection.openMenu(5, 100)
+    expect(selection.menuVisible.value).toBe(true)
+    expect(selection.menuPosition.value.x).toBe(160)
+    expect(selection.menuShowBelow.value).toBe(true)
+
+    selection.openMenu(window.innerWidth, window.innerHeight - 10)
+    expect(selection.menuPosition.value.x).toBe(window.innerWidth - 160)
+    expect(selection.menuShowBelow.value).toBe(false)
+
+    selection.closeMenu()
+    expect(selection.menuVisible.value).toBe(false)
+    expect(selection.visible.value).toBe(true)
+
+    selection.openMenu(300, 300)
+    selection.dismiss()
+    expect(selection.menuVisible.value).toBe(false)
+    expect(selection.visible.value).toBe(false)
+  })
 })
