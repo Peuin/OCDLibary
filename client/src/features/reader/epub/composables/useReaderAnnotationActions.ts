@@ -1,4 +1,4 @@
-import type { Ref } from 'vue'
+import { ref, type Ref } from 'vue'
 import type { Annotation, AnnotationPatch } from './useAnnotations'
 
 interface ReaderAnnotations {
@@ -59,17 +59,20 @@ export function useReaderAnnotationActions({
     return updated
   }
 
-  async function handleHighlight(color: string, style: string, note?: string) {
+  const noteSaving = ref(false)
+  const noteSaveFailed = ref(false)
+
+  async function handleHighlight(color: string, style: string, note?: string): Promise<boolean> {
     if (selection.overlappingAnnotationId.value !== null) {
       const patch: AnnotationPatch = { color, style }
       if (note !== undefined) patch.note = note
-      await updateSelectedAnnotation(patch, true)
+      const updated = await updateSelectedAnnotation(patch, true)
       selection.dismiss()
-      return
+      return updated !== null
     }
 
     const annotationCfi = selection.cfi.value
-    if (!selection.text.value || !annotationCfi) return
+    if (!selection.text.value || !annotationCfi) return false
 
     const created = await annotations.create(bookId, {
       cfi: annotationCfi,
@@ -84,21 +87,46 @@ export function useReaderAnnotationActions({
       addAnnotation(created.cfi, created.color, created.style)
     }
     selection.dismiss()
+    return created !== null
   }
 
   function handleOpenNoteDialog() {
+    noteSaveFailed.value = false
     selection.openNoteDialog(selectedAnnotation()?.note ?? '')
   }
 
-  async function handleSaveNote(note: string) {
-    if (selection.overlappingAnnotationId.value !== null) {
-      await updateSelectedAnnotation({ note }, false)
-    } else {
-      await handleHighlight(DEFAULT_NOTE_HIGHLIGHT_COLOR, DEFAULT_NOTE_HIGHLIGHT_STYLE, note)
+  /** Saves the note; the dialog closes only on success so a failed save keeps the typed text. */
+  async function handleSaveNote(note: string): Promise<boolean> {
+    if (noteSaving.value) return false
+    noteSaving.value = true
+    noteSaveFailed.value = false
+    let ok = false
+    try {
+      if (selection.overlappingAnnotationId.value !== null) {
+        ok = (await updateSelectedAnnotation({ note }, false)) !== null
+      } else {
+        ok = await handleHighlight(DEFAULT_NOTE_HIGHLIGHT_COLOR, DEFAULT_NOTE_HIGHLIGHT_STYLE, note)
+      }
+    } catch {
+      ok = false
+    } finally {
+      noteSaving.value = false
     }
+    if (!ok) {
+      noteSaveFailed.value = true
+      return false
+    }
+    selection.showNoteDialog.value = false
+    selection.noteText.value = ''
+    return true
+  }
+
+  function handleCancelNote() {
+    if (noteSaving.value) return
+    noteSaveFailed.value = false
     selection.showNoteDialog.value = false
     selection.noteText.value = ''
   }
 
-  return { handleHighlight, handleOpenNoteDialog, handleSaveNote }
+  return { handleHighlight, handleOpenNoteDialog, handleSaveNote, handleCancelNote, noteSaving, noteSaveFailed }
 }

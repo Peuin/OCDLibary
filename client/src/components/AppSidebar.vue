@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { entityMenuPosition } from '@/components/entity-index/entity-menu-position'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { Aperture, BookCopy, FolderOpen, Podcast } from '@lucide/vue'
@@ -128,7 +129,7 @@ function handleCollectionContextMenu(item: { id: number; mediaType?: MediaType }
     return
   }
   collectionContextMenu.value = collection
-  collectionContextMenuPosition.value = { x: event.clientX, y: event.clientY }
+  collectionContextMenuPosition.value = entityMenuPosition(event)
 }
 
 function isOwnerEntity(item: { isOwner?: boolean }): boolean {
@@ -170,7 +171,7 @@ function handleLibraryContextMenu(item: { id: number }, event: MouseEvent) {
     return
   }
   libraryContextMenu.value = library
-  libraryContextMenuPosition.value = { x: event.clientX, y: event.clientY }
+  libraryContextMenuPosition.value = entityMenuPosition(event)
 }
 
 function closeScopeContextMenu() {
@@ -197,7 +198,7 @@ function handleSmartScopeContextMenu(item: { id: number }, event: MouseEvent) {
     return
   }
   scopeContextMenu.value = scope
-  scopeContextMenuPosition.value = { x: event.clientX, y: event.clientY }
+  scopeContextMenuPosition.value = entityMenuPosition(event)
 }
 
 async function onLibraryEdited() {

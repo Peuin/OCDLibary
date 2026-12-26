@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import { entityMenuPosition } from '@/components/entity-index/entity-menu-position'
 import { useI18n } from 'vue-i18n'
 import type { SmartScope } from '@bookorbit/types'
 import EntityContextMenu from '@/components/EntityContextMenu.vue'
@@ -52,7 +53,7 @@ function handleScopeContextMenu(item: EntityIndexItem, event: MouseEvent) {
     return
   }
   contextMenuScope.value = scope
-  contextMenuPosition.value = { x: event.clientX, y: event.clientY }
+  contextMenuPosition.value = entityMenuPosition(event)
 }
 
 async function onScopeSaved() {

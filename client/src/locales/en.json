@@ -10174,7 +10174,12 @@
     },
     "note": {
       "title": "Add note",
-      "placeholder": "Write your note…"
+      "placeholder": "Write your note…",
+      "saving": "Saving…",
+      "saveFailed": "Could not save the note. Your text is still here, try again.",
+      "discardTitle": "Discard note changes?",
+      "discard": "Discard",
+      "keepWriting": "Keep writing"
     },
     "dictionary": {
       "noDefinition": "No definition found",

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import { entityMenuPosition } from '@/components/entity-index/entity-menu-position'
 import { useI18n } from 'vue-i18n'
 import EntityContextMenu from '@/components/EntityContextMenu.vue'
 import EntityIndexView, { type EntityIndexItem } from '@/components/entity-index/EntityIndexView.vue'
@@ -59,7 +60,7 @@ function handleLibraryContextMenu(item: EntityIndexItem, event: MouseEvent) {
     return
   }
   contextMenuLibrary.value = library
-  contextMenuPosition.value = { x: event.clientX, y: event.clientY }
+  contextMenuPosition.value = entityMenuPosition(event)
 }
 
 async function onLibrarySaved(library: Library) {

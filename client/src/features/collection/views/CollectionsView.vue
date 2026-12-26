@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import { entityMenuPosition } from '@/components/entity-index/entity-menu-position'
 import { useI18n } from 'vue-i18n'
 import type { Collection } from '@bookorbit/types'
 import EntityIndexView, { type EntityIndexItem } from '@/components/entity-index/EntityIndexView.vue'
@@ -53,7 +54,7 @@ function handleCollectionContextMenu(item: EntityIndexItem, event: MouseEvent) {
     return
   }
   contextMenuCollection.value = collection
-  contextMenuPosition.value = { x: event.clientX, y: event.clientY }
+  contextMenuPosition.value = entityMenuPosition(event)
 }
 
 onMounted(() => {

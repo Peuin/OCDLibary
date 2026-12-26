@@ -1057,7 +1057,7 @@ const parallelPaneStyleKey = computed(() =>
 const parallelPaneReopenKey = computed(() => `${state.value.flow}|${state.value.fixedLayoutSpread}`)
 const currentFileSizeBytes = computed(() => bookMeta.value?.files?.find((file) => file.id === fileId)?.sizeBytes ?? null)
 
-const { handleHighlight, handleOpenNoteDialog, handleSaveNote } = useReaderAnnotationActions({
+const { handleHighlight, handleOpenNoteDialog, handleSaveNote, handleCancelNote, noteSaving, noteSaveFailed } = useReaderAnnotationActions({
   bookId,
   fileId,
   chapterTitle,
@@ -1893,9 +1893,11 @@ onUnmounted(() => {
           v-if="selection.showNoteDialog.value"
           :selectedText="selection.text.value"
           :modelValue="selection.noteText.value"
+          :saving="noteSaving"
+          :saveFailed="noteSaveFailed"
           @update:modelValue="selection.noteText.value = $event"
           @save="handleSaveNote"
-          @cancel="selection.showNoteDialog.value = false"
+          @cancel="handleCancelNote"
         />
 
         <SelectionPopup

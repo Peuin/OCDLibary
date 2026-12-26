@@ -146,4 +146,86 @@ describe('useReaderAnnotationActions', () => {
     expect(selection.noteText.value).toBe('old note')
     expect(selection.showNoteDialog.value).toBe(true)
   })
+
+  it('keeps the note dialog and text open when creating a noted highlight fails', async () => {
+    const { actions, create, addAnnotation, selection } = makeHarness()
+    selection.showNoteDialog.value = true
+    selection.noteText.value = 'Dòng 1\nDòng 2'
+    create.mockResolvedValueOnce(null)
+
+    const ok = await actions.handleSaveNote('Dòng 1\nDòng 2')
+
+    expect(ok).toBe(false)
+    expect(addAnnotation).not.toHaveBeenCalled()
+    expect(selection.showNoteDialog.value).toBe(true)
+    expect(selection.noteText.value).toBe('Dòng 1\nDòng 2')
+    expect(actions.noteSaveFailed.value).toBe(true)
+    expect(actions.noteSaving.value).toBe(false)
+  })
+
+  it('keeps the note dialog open when updating an existing note fails or throws, then saves on retry', async () => {
+    const existing = makeAnnotation({ id: 42, note: 'old note' })
+    const updated = makeAnnotation({ id: 42, note: 'edited note' })
+    const { actions, update, selection } = makeHarness([existing])
+    selection.overlappingAnnotationId.value = 42
+    selection.showNoteDialog.value = true
+    selection.noteText.value = 'edited note'
+    update.mockRejectedValueOnce(new Error('offline'))
+
+    expect(await actions.handleSaveNote('edited note')).toBe(false)
+    expect(selection.showNoteDialog.value).toBe(true)
+    expect(selection.noteText.value).toBe('edited note')
+    expect(actions.noteSaveFailed.value).toBe(true)
+
+    update.mockResolvedValueOnce(updated)
+    expect(await actions.handleSaveNote('edited note')).toBe(true)
+    expect(selection.showNoteDialog.value).toBe(false)
+    expect(selection.noteText.value).toBe('')
+    expect(actions.noteSaveFailed.value).toBe(false)
+  })
+
+  it('ignores a second save while the first one is still running', async () => {
+    const created = makeAnnotation({ id: 99, note: 'new note' })
+    const { actions, create, selection } = makeHarness()
+    selection.showNoteDialog.value = true
+    let resolveCreate: (value: Annotation | null) => void = () => {}
+    create.mockImplementationOnce(
+      () =>
+        new Promise<Annotation | null>((resolve) => {
+          resolveCreate = resolve
+        }),
+    )
+
+    const first = actions.handleSaveNote('new note')
+    expect(actions.noteSaving.value).toBe(true)
+    expect(await actions.handleSaveNote('new note')).toBe(false)
+    resolveCreate(created)
+
+    expect(await first).toBe(true)
+    expect(create).toHaveBeenCalledTimes(1)
+  })
+
+  it('closes and clears the note on cancel, but not while saving', async () => {
+    const { actions, create, selection } = makeHarness()
+    selection.showNoteDialog.value = true
+    selection.noteText.value = 'draft'
+    let resolveCreate: (value: Annotation | null) => void = () => {}
+    create.mockImplementationOnce(
+      () =>
+        new Promise<Annotation | null>((resolve) => {
+          resolveCreate = resolve
+        }),
+    )
+
+    const pending = actions.handleSaveNote('draft')
+    actions.handleCancelNote()
+    expect(selection.showNoteDialog.value).toBe(true)
+    resolveCreate(null)
+    await pending
+
+    actions.handleCancelNote()
+    expect(selection.showNoteDialog.value).toBe(false)
+    expect(selection.noteText.value).toBe('')
+    expect(actions.noteSaveFailed.value).toBe(false)
+  })
 })

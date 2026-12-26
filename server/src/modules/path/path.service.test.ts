@@ -36,7 +36,7 @@ describe('PathService', () => {
 
   beforeEach(() => {
     vi.resetAllMocks();
-    vi.mocked(realpath).mockImplementation(async (path) => String(path));
+    vi.mocked(realpath).mockImplementation((path) => Promise.resolve(String(path)));
     pathPolicy.getBrowseRoot.mockReturnValue('/tmp/books');
     pathPolicy.resolveBrowsePath.mockImplementation((path?: string) => Promise.resolve(path || '/tmp/books'));
     pathPolicy.assertWithinBrowseRoot.mockImplementation((path: string) => Promise.resolve(path));

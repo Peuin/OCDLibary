@@ -321,7 +321,10 @@ function handleHighlightAction(color: string, style: string) {
   void highlights.applyHighlight(color, style)
 }
 
+const noteSaveFailed = ref(false)
+
 function handleHighlightNote() {
+  noteSaveFailed.value = false
   highlights.openNoteDialog()
 }
 
@@ -329,11 +332,21 @@ function handleHighlightNoteText(value: string) {
   highlights.noteText.value = value
 }
 
-function handleHighlightSaveNote(note: string) {
-  void highlights.saveNote(note)
+async function handleHighlightSaveNote(note: string) {
+  if (highlights.isSaving.value) return
+  noteSaveFailed.value = false
+  let ok = false
+  try {
+    ok = await highlights.saveNote(note)
+  } catch {
+    ok = false
+  }
+  // saveNote keeps the dialog and its text open when the request fails, so the reader can retry.
+  noteSaveFailed.value = !ok && highlights.showNoteDialog.value
 }
 
 function handleHighlightCancelNote() {
+  noteSaveFailed.value = false
   highlights.cancelNoteDialog()
 }
 
@@ -930,6 +943,7 @@ onUnmounted(() => {
         :selectedText="highlights.selectedText.value"
         :modelValue="highlights.noteText.value"
         :saving="highlights.isSaving.value"
+        :saveFailed="noteSaveFailed"
         @update:modelValue="handleHighlightNoteText"
         @save="handleHighlightSaveNote"
         @cancel="handleHighlightCancelNote"

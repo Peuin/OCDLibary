@@ -305,8 +305,8 @@ describe('SidebarEntitySection', () => {
 
       const emitted = wrapper.emitted('item-contextmenu')
       expect(emitted).toHaveLength(1)
-      expect((emitted?.[0]?.[0] as { id: number }).id).toBe(1)
-      expect((emitted?.[0]?.[1] as MouseEvent).clientX).toBe(30)
+      expect(emitted?.[0]?.[0]).toMatchObject({ id: 1 })
+      expect(emitted?.[0]?.[1]).toMatchObject({ clientX: 30 })
     })
 
     it('renders no menu buttons when the gate prop is absent', () => {
@@ -327,6 +327,15 @@ describe('SidebarEntitySection', () => {
 
       expect(wrapper.find('.drag-handle').exists()).toBe(true)
       expect(wrapper.find('[data-testid="sidebar-item-menu"]').exists()).toBe(false)
+
+      const done = wrapper.findAllComponents({ name: 'DropdownMenuItem' }).find((item) => item.text().trim() === 'Done reordering')
+      if (!done) throw new Error('Expected a done menu item')
+      await done.trigger('click')
+
+      expect(wrapper.find('.drag-handle').exists()).toBe(false)
+      await wrapper.get('[data-testid="sidebar-item-menu"]').trigger('click')
+      expect(wrapper.emitted('item-contextmenu')?.[0]?.[0]).toMatchObject({ id: 1 })
+      expect(wrapper.emitted('navigate')).toBeUndefined()
     })
   })
 })

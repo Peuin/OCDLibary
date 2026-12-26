@@ -10174,7 +10174,12 @@
     },
     "note": {
       "title": "Thêm ghi chú",
-      "placeholder": "Viết ghi chú của bạn…"
+      "placeholder": "Viết ghi chú của bạn…",
+      "saving": "Đang lưu…",
+      "saveFailed": "Không lưu được ghi chú. Nội dung vẫn còn, hãy thử lại.",
+      "discardTitle": "Bỏ thay đổi ghi chú?",
+      "discard": "Bỏ thay đổi",
+      "keepWriting": "Tiếp tục viết"
     },
     "dictionary": {
       "noDefinition": "Không tìm thấy định nghĩa",

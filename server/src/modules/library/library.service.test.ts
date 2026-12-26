@@ -376,6 +376,23 @@ describe('LibraryService', () => {
     expect(libraryRepo.insertFolders).not.toHaveBeenCalled();
   });
 
+  it('create rejects podcast local folders outside the configured browse root before inserting the library', async () => {
+    libraryRepo.findByName.mockResolvedValue([]);
+    pathPolicy.assertWithinBrowseRoot.mockImplementation((path: string) => {
+      if (path === '/outside-local') return Promise.reject(new ForbiddenException('outside root'));
+      return Promise.resolve(path);
+    });
+
+    await expect(
+      service.create({ type: 'podcasts', name: 'Podcasts', icon: 'Podcast', folders: ['/podcasts'], localFolders: ['/outside-local'] } as any),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+
+    expect(pathPolicy.assertWithinBrowseRoot).toHaveBeenCalledWith('/podcasts');
+    expect(pathPolicy.assertWithinBrowseRoot).toHaveBeenCalledWith('/outside-local');
+    expect(libraryRepo.insert).not.toHaveBeenCalled();
+    expect(libraryRepo.insertFolders).not.toHaveBeenCalled();
+  });
+
   it('create rejects missing icons', async () => {
     libraryRepo.findByName.mockResolvedValue([]);
 
@@ -410,6 +427,22 @@ describe('LibraryService', () => {
 
     await expect(service.update(3, { folders: ['/outside'] } as any)).rejects.toBeInstanceOf(ForbiddenException);
 
+    expect(libraryRepo.update).not.toHaveBeenCalled();
+    expect(libraryRepo.insertFolders).not.toHaveBeenCalled();
+    expect(libraryRepo.deleteFolder).not.toHaveBeenCalled();
+  });
+
+  it('update rejects podcast local folders outside the configured browse root before changing the library', async () => {
+    libraryRepo.findById.mockResolvedValue([{ id: 12, type: 'podcasts', name: 'Podcasts', icon: 'Podcast', watch: false }]);
+    libraryRepo.findFoldersByLibrary.mockResolvedValue([{ id: 1, path: '/podcasts', role: 'downloads' }]);
+    pathPolicy.assertWithinBrowseRoot.mockImplementation((path: string) => {
+      if (path === '/outside-local') return Promise.reject(new ForbiddenException('outside root'));
+      return Promise.resolve(path);
+    });
+
+    await expect(service.update(12, { localFolders: ['/outside-local'] } as any)).rejects.toBeInstanceOf(ForbiddenException);
+
+    expect(pathPolicy.assertWithinBrowseRoot).toHaveBeenCalledWith('/outside-local');
     expect(libraryRepo.update).not.toHaveBeenCalled();
     expect(libraryRepo.insertFolders).not.toHaveBeenCalled();
     expect(libraryRepo.deleteFolder).not.toHaveBeenCalled();
