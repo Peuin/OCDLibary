@@ -134,7 +134,7 @@ describe('home page image widgets', () => {
     }
   })
 
-  it('keeps the picture alone in Hoa thiên liêng when only a title is set', async () => {
+  it('keeps the picture alone in Hoa thiêng liêng when only a title is set', async () => {
     pictures = [11]
     details = { title: 'Test Saint' }
     await mountWidget()

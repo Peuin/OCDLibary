@@ -65,7 +65,7 @@ describe('useDashboardWidgets', () => {
       expect(widgets.value.slice(-3).map((w) => w.enabled)).toEqual([false, false, false])
     })
 
-    it('puts a missing images widget next to a saved Hoa thien lieng widget', () => {
+    it('puts a missing images widget next to a saved Hoa thieng lieng widget', () => {
       const saved: WidgetConfig[] = [
         { id: 'a', type: 'reading-goal', enabled: true, order: 1 },
         { id: 'b', type: 'hoa-thien-lien', enabled: true, order: 2 },
