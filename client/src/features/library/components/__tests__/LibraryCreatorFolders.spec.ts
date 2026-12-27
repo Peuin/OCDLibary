@@ -3,15 +3,12 @@ import { describe, expect, it } from 'vitest'
 import LibraryCreatorFolders from '../LibraryCreatorFolders.vue'
 
 describe('LibraryCreatorFolders', () => {
-  it('adds manual paths without a separate test request', async () => {
-    const wrapper = mountFolders()
-
-    await buttonByText(wrapper, 'Enter a path manually').trigger('click')
-    await wrapper.get('#manual-folder-path').setValue('/books/fiction')
-    await wrapper.get('form').trigger('submit')
-
+  it.each(['books', 'podcasts'] as const)('only offers the picker for %s', async (libraryType) => {
+    const wrapper = mountFolders({ libraryType })
+    expect(wrapper.text()).not.toContain('Enter a path manually')
+    await buttonByText(wrapper, 'Browse server folders').trigger('click')
+    wrapper.getComponent({ name: 'FolderPickerModal' }).vm.$emit('select', ['/books/fiction'])
     expect(wrapper.emitted('update:folders')).toEqual([[['/books/fiction']]])
-    expect(wrapper.text()).not.toContain('Test path')
   })
 
   it('presents validation results beside each selected folder', () => {

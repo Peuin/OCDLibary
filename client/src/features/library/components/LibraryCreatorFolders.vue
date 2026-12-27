@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { AlertTriangle, CheckCircle2, ChevronDown, ChevronUp, FolderOpen, FolderPlus, Loader2, Plus, RefreshCw, Trash2, XCircle } from '@lucide/vue'
+import { AlertTriangle, CheckCircle2, FolderOpen, Loader2, Plus, RefreshCw, Trash2, XCircle } from '@lucide/vue'
 import type { LibraryType, PrescanPathResult, PrescanResult } from '@bookorbit/types'
 import { useLibraryFolderSelection } from '../composables/useLibraryFolderSelection'
 import FolderPickerModal from './FolderPickerModal.vue'
@@ -34,17 +34,10 @@ function handleNestedPickerChange(value: boolean) {
 
 const {
   pickerOpen,
-  manualEntryOpen,
-  manualPath,
-  manualError,
   openPicker,
   closePicker,
   addBrowsedFolders: addSelectedFolders,
   removeFolder,
-  toggleManualEntry,
-  closeManualEntry,
-  clearManualError,
-  addManualFolder,
 } = useLibraryFolderSelection({
   folders: () => props.folders,
   updateFolders: (folders) => emit('update:folders', folders),
@@ -114,9 +107,7 @@ function addBrowsedFolders(paths: string[]) {
       <span>
         <span class="block text-sm font-semibold text-foreground">{{ t('library.creator.folders.browseTitle') }}</span>
         <span class="mt-1 block text-sm text-muted-foreground">
-          {{
-            libraryType === 'podcasts' ? t('library.creator.folders.podcastBrowseDescription') : t('library.creator.folders.browseDescription')
-          }}
+          {{ libraryType === 'podcasts' ? t('library.creator.folders.podcastBrowseDescription') : t('library.creator.folders.browseDescription') }}
         </span>
       </span>
     </button>
@@ -165,51 +156,6 @@ function addBrowsedFolders(paths: string[]) {
       </div>
     </section>
 
-    <div v-if="libraryType === 'books' || folders.length === 0">
-      <button
-        type="button"
-        class="flex h-9 items-center gap-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
-        :aria-expanded="manualEntryOpen"
-        @click="toggleManualEntry"
-      >
-        <FolderPlus :size="16" />
-        {{ t('library.creator.folders.manualEntry') }}
-        <ChevronUp v-if="manualEntryOpen" :size="15" />
-        <ChevronDown v-else :size="15" />
-      </button>
-
-      <form v-if="manualEntryOpen" class="mt-2 rounded-lg border border-border bg-muted/20 p-3" @submit.prevent="addManualFolder">
-        <label for="manual-folder-path" class="mb-2 block text-sm font-medium text-foreground">{{ t('library.creator.folders.absolutePath') }}</label>
-        <div class="flex flex-col gap-2 sm:flex-row">
-          <input
-            id="manual-folder-path"
-            v-model="manualPath"
-            type="text"
-            :placeholder="libraryType === 'podcasts' ? '/path/to/podcasts' : t('library.creator.folders.pathPlaceholder')"
-            class="h-10 min-w-0 flex-1 rounded-md border border-input bg-background px-3 font-mono text-sm text-foreground placeholder:font-sans placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
-            @input="clearManualError"
-          />
-          <div class="grid grid-cols-2 gap-2 sm:flex">
-            <button
-              type="submit"
-              class="h-10 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90"
-            >
-              {{ t('library.creator.folders.addFolder') }}
-            </button>
-            <button
-              type="button"
-              class="h-10 rounded-md border border-border px-4 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-              @click="closeManualEntry"
-            >
-              {{ t('common.cancel') }}
-            </button>
-          </div>
-        </div>
-        <p v-if="manualError" class="mt-2 text-sm text-destructive">{{ manualError }}</p>
-        <p v-else class="mt-2 text-xs text-muted-foreground">{{ t('library.creator.folders.manualCheckHint') }}</p>
-      </form>
-    </div>
-
     <div v-if="folders.length > 0" class="rounded-lg border border-border bg-muted/20 p-3">
       <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <p class="min-w-0 text-sm text-muted-foreground">{{ validationSummary }}</p>
@@ -220,7 +166,13 @@ function addBrowsedFolders(paths: string[]) {
           @click="handlePrescan"
         >
           <RefreshCw :size="16" :class="prescanLoading ? 'animate-spin' : ''" />
-          {{ prescanLoading ? t('library.creator.folders.checkingButton') : prescanResult ? t('library.creator.folders.checkAgain') : t('library.creator.folders.checkFolders') }}
+          {{
+            prescanLoading
+              ? t('library.creator.folders.checkingButton')
+              : prescanResult
+                ? t('library.creator.folders.checkAgain')
+                : t('library.creator.folders.checkFolders')
+          }}
         </button>
       </div>
     </div>

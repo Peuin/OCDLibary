@@ -12,9 +12,8 @@ import { lstat, mkdir, readdir, realpath } from 'fs/promises';
 import { basename, isAbsolute, join, relative, resolve, sep } from 'path';
 
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
+import { isBlockedSystemPath } from '../../config/library-browse-root';
 import { PathPolicyService } from './path-policy.service';
-
-const BLOCKED = ['/proc', '/sys', '/dev', '/run', '/var/run', '/etc', '/root'];
 
 @Injectable()
 export class PathService {
@@ -32,12 +31,12 @@ export class PathService {
     const relativePath = relative(browseRoot, resolved);
     if (relativePath === '..' || relativePath.startsWith(`..${sep}`) || isAbsolute(relativePath)) return [];
 
-    if (this.isBlocked(resolved)) {
+    if (isBlockedSystemPath(resolved)) {
       return [];
     }
     try {
       const rootStat = await lstat(resolved);
-      if (rootStat.isSymbolicLink() || this.isBlocked(await realpath(resolved))) return [];
+      if (rootStat.isSymbolicLink() || isBlockedSystemPath(await realpath(resolved))) return [];
 
       const entries = await readdir(resolved, { withFileTypes: true });
       const dirs: DirectoryEntry[] = [];
@@ -45,7 +44,7 @@ export class PathService {
         if (!entry.isDirectory() || entry.isSymbolicLink()) continue;
         if (entry.name.startsWith('.')) continue;
         const full = join(resolved, entry.name);
-        if (!this.isBlocked(full)) dirs.push({ name: entry.name, path: full });
+        if (!isBlockedSystemPath(full)) dirs.push({ name: entry.name, path: full });
       }
       return dirs.sort((a, b) => a.name.localeCompare(b.name));
     } catch {
@@ -62,7 +61,7 @@ export class PathService {
       throw new ForbiddenException('Cannot create a folder outside the configured library browse root');
     }
 
-    if (this.isBlocked(parent)) {
+    if (isBlockedSystemPath(parent)) {
       throw new ForbiddenException('Cannot create a folder in this location');
     }
 
@@ -71,7 +70,7 @@ export class PathService {
     try {
       const parentStat = await lstat(parent);
       if (parentStat.isSymbolicLink()) throw new ForbiddenException('Cannot create a folder under a symbolic link');
-      if (this.isBlocked(await realpath(parent))) throw new ForbiddenException('Cannot create a folder in this location');
+      if (isBlockedSystemPath(await realpath(parent))) throw new ForbiddenException('Cannot create a folder in this location');
       if (!parentStat.isDirectory()) throw new BadRequestException('Parent path is not a directory');
 
       const target = join(parent, name);
@@ -93,10 +92,6 @@ export class PathService {
       );
       throw this.mapCreateError(error);
     }
-  }
-
-  private isBlocked(resolved: string): boolean {
-    return BLOCKED.some((b) => resolved === b || resolved.startsWith(b + sep));
   }
 
   private assertSafeName(rawName: string): string {

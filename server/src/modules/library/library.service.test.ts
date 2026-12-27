@@ -448,6 +448,21 @@ describe('LibraryService', () => {
     expect(libraryRepo.deleteFolder).not.toHaveBeenCalled();
   });
 
+  it('update revalidates retained podcast paths before adding a new local folder', async () => {
+    libraryRepo.findById.mockResolvedValue([{ id: 12, type: 'podcasts', name: 'Podcasts', icon: 'Podcast', watch: false }]);
+    libraryRepo.findFoldersByLibrary.mockResolvedValue([{ id: 1, path: '/outside-downloads', role: 'downloads' }]);
+    pathPolicy.assertWithinBrowseRoot.mockImplementation((path: string) => {
+      if (path === '/outside-downloads') return Promise.reject(new ForbiddenException('outside root'));
+      return Promise.resolve(path);
+    });
+
+    await expect(service.update(12, { localFolders: ['/books/local'] } as any)).rejects.toBeInstanceOf(ForbiddenException);
+
+    expect(pathPolicy.assertWithinBrowseRoot).toHaveBeenCalledWith('/outside-downloads');
+    expect(libraryRepo.update).not.toHaveBeenCalled();
+    expect(libraryRepo.insertFolders).not.toHaveBeenCalled();
+  });
+
   it('update starts watcher when watch toggles on', async () => {
     libraryRepo.findById.mockResolvedValue([{ id: 7, type: 'books', name: 'Current', icon: 'BookOpen', watch: false }]);
     libraryRepo.update.mockResolvedValue([{ id: 7, name: 'Current', watch: true }]);

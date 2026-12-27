@@ -399,8 +399,7 @@ describe('Library admin workflows (e2e)', { timeout: SCENARIO_TIMEOUT_MS }, () =
         url: '/api/v1/path?path=/proc',
         headers: authHeader(manager.accessToken),
       });
-      expect(blockedPathResponse.statusCode).toBe(200);
-      expect(blockedPathResponse.json()).toEqual([]);
+      expect(blockedPathResponse.statusCode).toBe(403);
 
       const forbiddenPathResponse = await ctx.app.inject({
         method: 'GET',
@@ -734,7 +733,7 @@ describe('Library admin workflows (e2e)', { timeout: SCENARIO_TIMEOUT_MS }, () =
         format: 'epub',
       });
       expect(uploadedBookFile?.absolutePath).toContain('Uploaded Contract Title.epub');
-      expect(uploadedBookFile?.relPath).toBe('Uploaded Contract Title.epub');
+      expect(uploadedBookFile?.relPath).toBe(join('Unknown Author', 'Uploaded Contract Title.epub'));
 
       const uploadedMetadataRow = await ctx.db.query.bookMetadata.findFirst({
         where: eq(schema.bookMetadata.bookId, uploadBody.bookId),

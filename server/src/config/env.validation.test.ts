@@ -165,6 +165,17 @@ describe('validateEnv', () => {
     ).not.toThrow();
   });
 
+  it('rejects a production library root outside /books', () => {
+    expect(() =>
+      validateEnv({
+        ...BASE_ENV,
+        NODE_ENV: 'production',
+        SETUP_BOOTSTRAP_TOKEN: 'test-bootstrap-token',
+        LIBRARY_BROWSE_ROOT: '/other-books',
+      }),
+    ).toThrow('LIBRARY_BROWSE_ROOT must resolve to /books in production');
+  });
+
   it('accepts an empty library browse root as an unset override', () => {
     expect(() =>
       validateEnv({
@@ -172,6 +183,16 @@ describe('validateEnv', () => {
         LIBRARY_BROWSE_ROOT: '',
       }),
     ).not.toThrow();
+  });
+
+  it.each(['/', '//', '/./'])('rejects filesystem root library browse root %j', (root) => {
+    expect(() => validateEnv({ ...BASE_ENV, LIBRARY_BROWSE_ROOT: root })).toThrow('LIBRARY_BROWSE_ROOT must not resolve to the filesystem root');
+  });
+
+  it.each(['/etc', '/root/books', '/proc/1', '/run/books'])('rejects protected system library browse root %j', (root) => {
+    expect(() => validateEnv({ ...BASE_ENV, LIBRARY_BROWSE_ROOT: root })).toThrow(
+      'LIBRARY_BROWSE_ROOT must not point to a protected system directory',
+    );
   });
 
   it('accepts an absolute or empty migration import root', () => {

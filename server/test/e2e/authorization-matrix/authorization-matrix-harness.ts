@@ -36,6 +36,11 @@ const ADMIN_SETUP_DTO = {
 
 interface EnvSnapshot {
   appDataPath: string | undefined;
+  libraryBrowseRoot: string | undefined;
+}
+
+export interface AuthorizationMatrixE2EContextOptions {
+  libraryBrowseRoot?: string | null;
 }
 
 export interface AuthorizationMatrixE2EContext {
@@ -100,13 +105,19 @@ export function authHeader(token: string): Record<string, string> {
   return { authorization: `Bearer ${token}` };
 }
 
-export async function createAuthorizationMatrixE2EContext(): Promise<AuthorizationMatrixE2EContext> {
+export async function createAuthorizationMatrixE2EContext(
+  options: AuthorizationMatrixE2EContextOptions = {},
+): Promise<AuthorizationMatrixE2EContext> {
   const fixture = await createAuthorizationFixtureRoot();
   const envSnapshot: EnvSnapshot = {
     appDataPath: process.env.APP_DATA_PATH,
+    libraryBrowseRoot: process.env.LIBRARY_BROWSE_ROOT,
   };
 
   process.env.APP_DATA_PATH = fixture.booksPath;
+  const libraryBrowseRoot = options.libraryBrowseRoot === undefined ? fixture.booksPath : options.libraryBrowseRoot;
+  if (libraryBrowseRoot === null) delete process.env.LIBRARY_BROWSE_ROOT;
+  else process.env.LIBRARY_BROWSE_ROOT = libraryBrowseRoot;
 
   const metadataMock = makeMetadataNoopMock();
   const moduleFixture = await Test.createTestingModule({
@@ -528,4 +539,6 @@ async function setSettingValue(db: Db, key: string, value: string): Promise<void
 function restoreEnv(snapshot: EnvSnapshot): void {
   if (snapshot.appDataPath === undefined) delete process.env.APP_DATA_PATH;
   else process.env.APP_DATA_PATH = snapshot.appDataPath;
+  if (snapshot.libraryBrowseRoot === undefined) delete process.env.LIBRARY_BROWSE_ROOT;
+  else process.env.LIBRARY_BROWSE_ROOT = snapshot.libraryBrowseRoot;
 }

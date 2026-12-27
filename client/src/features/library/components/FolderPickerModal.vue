@@ -113,7 +113,7 @@ useModal({
           </button>
         </header>
 
-        <p class="break-words border-b border-border px-3 py-2 text-xs text-muted-foreground">
+        <p v-if="browseRoot" class="break-words border-b border-border px-3 py-2 text-xs text-muted-foreground">
           {{ t('library.folderPicker.rootPolicy', { path: browseRoot }) }}
         </p>
 
@@ -174,6 +174,7 @@ useModal({
           <button
             type="button"
             class="flex h-9 items-center justify-center gap-2 rounded-md border border-border px-3 text-sm font-medium text-foreground transition-colors hover:bg-muted"
+            :disabled="!browseRoot || loading || !!error"
             @click="toggleNewFolder"
           >
             <FolderPlus :size="15" />

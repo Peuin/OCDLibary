@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
-import { FolderHeart, FolderPlus, Plus, Trash2 } from '@lucide/vue'
+import { FolderHeart, Plus, Trash2 } from '@lucide/vue'
 import { useLibraryFolderSelection } from '../composables/useLibraryFolderSelection'
 import FolderPickerModal from './FolderPickerModal.vue'
 
@@ -15,20 +15,7 @@ const emit = defineEmits<{
   'update:pickerOpen': [value: boolean]
 }>()
 
-const {
-  pickerOpen,
-  manualEntryOpen,
-  manualPath,
-  manualError,
-  openPicker,
-  closePicker,
-  addBrowsedFolders,
-  removeFolder,
-  toggleManualEntry,
-  closeManualEntry,
-  clearManualError,
-  addManualFolder,
-} = useLibraryFolderSelection({
+const { pickerOpen, openPicker, closePicker, addBrowsedFolders, removeFolder } = useLibraryFolderSelection({
   folders: () => props.localFolders,
   updateFolders: (folders) => emit('update:localFolders', folders),
   updatePickerOpen: (open) => emit('update:pickerOpen', open),
@@ -84,50 +71,6 @@ const {
         {{ t('library.creator.folders.local.add') }}
       </button>
     </template>
-
-    <div>
-      <button
-        type="button"
-        class="flex h-9 items-center gap-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
-        :aria-expanded="manualEntryOpen"
-        @click="toggleManualEntry"
-      >
-        <FolderPlus :size="16" />
-        {{ t('library.creator.folders.manualEntry') }}
-      </button>
-
-      <form v-if="manualEntryOpen" class="mt-2 rounded-lg border border-border bg-muted/20 p-3" @submit.prevent="addManualFolder">
-        <label for="manual-local-folder-path" class="mb-2 block text-sm font-medium text-foreground">
-          {{ t('library.creator.folders.absolutePath') }}
-        </label>
-        <div class="flex flex-col gap-2 sm:flex-row">
-          <input
-            id="manual-local-folder-path"
-            v-model="manualPath"
-            type="text"
-            placeholder="/path/to/existing/podcasts"
-            class="h-10 min-w-0 flex-1 rounded-md border border-input bg-background px-3 font-mono text-sm text-foreground placeholder:font-sans placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
-            @input="clearManualError"
-          />
-          <div class="grid grid-cols-2 gap-2 sm:flex">
-            <button
-              type="submit"
-              class="h-10 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90"
-            >
-              {{ t('library.creator.folders.addFolder') }}
-            </button>
-            <button
-              type="button"
-              class="h-10 rounded-md border border-border px-4 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-              @click="closeManualEntry"
-            >
-              {{ t('common.cancel') }}
-            </button>
-          </div>
-        </div>
-        <p v-if="manualError" class="mt-2 text-sm text-destructive">{{ manualError }}</p>
-      </form>
-    </div>
   </section>
 
   <FolderPickerModal v-if="pickerOpen" :selected-paths="localFolders" @select="addBrowsedFolders" @close="closePicker" />

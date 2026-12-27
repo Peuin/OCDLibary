@@ -12,6 +12,14 @@ describe('PathPolicyService', () => {
     await Promise.all(tempRoots.splice(0).map((path) => rm(path, { recursive: true, force: true })));
   });
 
+  it.each(['/', '//', '/./'])('rejects filesystem root browse root %j at construction', (root) => {
+    expect(() => makeService(root)).toThrow('LIBRARY_BROWSE_ROOT must not resolve to the filesystem root');
+  });
+
+  it.each(['/etc', '/root/books', '/proc/1', '/run/books'])('rejects protected system root %j at construction', (root) => {
+    expect(() => makeService(root)).toThrow('LIBRARY_BROWSE_ROOT must not point to a protected system directory');
+  });
+
   it('uses the configured browse root when no path is provided', async () => {
     const root = await makeTempRoot();
     const service = makeService(root);
@@ -53,6 +61,16 @@ describe('PathPolicyService', () => {
     await expect(service.isWithinBrowseRoot(join(root, '..', 'outside'))).resolves.toBe(false);
   });
 
+  it('rejects raw parent traversal even when it would normalize back inside the book root', async () => {
+    const root = await makeTempRoot();
+    const service = makeService(root);
+    const rawPath = `${root}/shelf/../books`;
+
+    await expect(service.resolveBrowsePath(rawPath)).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(service.assertWithinBrowseRoot(rawPath)).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(service.isWithinBrowseRoot(rawPath)).resolves.toBe(false);
+  });
+
   it('rejects oversized paths before resolving or accessing them', async () => {
     const root = await makeTempRoot();
     const service = makeService(root);
@@ -72,6 +90,17 @@ describe('PathPolicyService', () => {
     const service = makeService(root);
 
     await expect(service.assertWithinBrowseRoot(join(root, 'escape', 'new-library'))).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('rejects a symlink used as the configured book root', async () => {
+    const parent = await makeTempRoot();
+    const outside = join(parent, 'outside');
+    const root = join(parent, 'books');
+    await mkdir(outside);
+    await symlink(outside, root);
+    const service = makeService(root);
+
+    await expect(service.assertWithinBrowseRoot(join(root, 'new-library'))).rejects.toBeInstanceOf(ForbiddenException);
   });
 
   it('fails closed when a path cannot be canonicalized safely', async () => {

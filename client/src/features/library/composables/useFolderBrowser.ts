@@ -1,13 +1,15 @@
+import { useI18n } from 'vue-i18n'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import type { CreateFolderResult, DirectoryEntry, PathConfig } from '@bookorbit/types'
 import { api } from '@/lib/api'
 import { consolidateFolderPaths, coveringFolderPath, normalizeFolderPath } from './folder-paths'
 
 export function useFolderBrowser(existingPaths: () => string[]) {
-  const browseRoot = ref('/')
-  const currentPath = ref('/')
+  const { t } = useI18n()
+  const browseRoot = ref('')
+  const currentPath = ref('')
   const entries = ref<DirectoryEntry[]>([])
-  const loading = ref(false)
+  const loading = ref(true)
   const initialized = ref(false)
   const search = ref('')
   const error = ref<string | null>(null)
@@ -26,16 +28,17 @@ export function useFolderBrowser(existingPaths: () => string[]) {
   })
 
   const breadcrumbs = computed(() => {
-    const root = normalizeFolderPath(browseRoot.value)
+    if (!browseRoot.value) return []
+    const root = browseRoot.value
     const current = normalizeFolderPath(currentPath.value)
     const crumbs = [{ label: root, path: root }]
     if (current === root) return crumbs
 
-    const relative = root === '/' ? current.slice(1) : current.slice(root.length + 1)
+    const relative = current.slice(root.length + 1)
     const parts = relative.split('/').filter(Boolean)
-    let built = root === '/' ? '' : root
+    let built = root
     for (const part of parts) {
-      built = built ? `${built}/${part}` : `/${part}`
+      built = `${built}/${part}`
       crumbs.push({ label: part, path: built })
     }
     return crumbs
@@ -60,6 +63,7 @@ export function useFolderBrowser(existingPaths: () => string[]) {
   }
 
   async function loadEntries(path: string) {
+    if (!isAtOrBelowBrowseRoot(path)) return
     const requestSequence = ++loadSequence
     loading.value = true
     error.value = null
@@ -67,7 +71,9 @@ export function useFolderBrowser(existingPaths: () => string[]) {
       const response = await api(`/api/v1/path?path=${encodeURIComponent(path)}`)
       if (requestSequence !== loadSequence) return
       if (response.ok) {
-        entries.value = await response.json()
+        const list: DirectoryEntry[] = await response.json()
+        if (requestSequence !== loadSequence) return
+        entries.value = list.filter((entry) => validName(entry.name) && entry.path === path + '/' + entry.name)
       } else {
         error.value = 'This directory could not be read.'
         entries.value = []
@@ -82,23 +88,26 @@ export function useFolderBrowser(existingPaths: () => string[]) {
   }
 
   async function loadConfig() {
+    loading.value = true
     try {
       const response = await api('/api/v1/path/config')
-      if (response.ok) {
-        const config: PathConfig = await response.json()
-        browseRoot.value = normalizeFolderPath(config.root)
-      }
-    } catch {
-      browseRoot.value = '/'
-    } finally {
-      currentPath.value = browseRoot.value
-      await loadEntries(currentPath.value)
+      if (!response.ok) throw new Error()
+      const config: PathConfig = await response.json()
+      const root = normalizeFolderPath(config.root)
+      if (!root.startsWith('/') || root === '/' || !root.slice(1).split('/').every(validSegment)) throw new Error()
+      browseRoot.value = root
+      currentPath.value = root
+      await loadEntries(root)
       initialized.value = true
+    } catch {
+      error.value = t('library.folderPicker.rootUnavailable')
+      loading.value = false
     }
   }
 
   function reloadCurrent() {
-    void loadEntries(currentPath.value)
+    if (!browseRoot.value) void loadConfig()
+    else void loadEntries(currentPath.value)
   }
 
   function clearSearch() {
@@ -124,11 +133,12 @@ export function useFolderBrowser(existingPaths: () => string[]) {
   }
 
   function isSelectionDisabled(path: string): boolean {
-    return existingPathStatus(path) !== null || (!isSelected(path) && selectedPathStatus(path) !== null)
+    return !isAtOrBelowBrowseRoot(path) || existingPathStatus(path) !== null || (!isSelected(path) && selectedPathStatus(path) !== null)
   }
 
   function toggleSelection(path: string) {
     const normalized = normalizeFolderPath(path)
+    if (!isAtOrBelowBrowseRoot(path)) return
     const unavailableReason = existingPathStatus(normalized)
     if (unavailableReason) {
       selectionNotice.value = unavailableReason
@@ -157,6 +167,7 @@ export function useFolderBrowser(existingPaths: () => string[]) {
   }
 
   function toggleNewFolder() {
+    if (!initialized.value || loading.value || error.value) return
     creatingFolder.value = !creatingFolder.value
     newFolderName.value = ''
     createError.value = null
@@ -171,9 +182,9 @@ export function useFolderBrowser(existingPaths: () => string[]) {
 
   async function submitNewFolder() {
     const name = newFolderName.value.trim()
-    if (!name || createLoading.value) return
-    if (name.includes('/') || name.includes('\\') || name === '.' || name === '..' || name.startsWith('.')) {
-      createError.value = 'Enter one folder name without slashes or a leading dot.'
+    if (!name || createLoading.value || !isAtOrBelowBrowseRoot(currentPath.value)) return
+    if (!validName(name)) {
+      createError.value = t('library.folderPicker.invalidName')
       return
     }
 
@@ -187,6 +198,10 @@ export function useFolderBrowser(existingPaths: () => string[]) {
       })
       if (response.ok) {
         const created: CreateFolderResult = await response.json()
+        if (created.path !== currentPath.value + '/' + name) {
+          createError.value = t('library.folderPicker.rootUnavailable')
+          return
+        }
         cancelNewFolder()
         navigate(created.path)
       } else {
@@ -211,9 +226,25 @@ export function useFolderBrowser(existingPaths: () => string[]) {
     }
   }
 
+  function validSegment(name: string) {
+    return !!name && name !== '.' && name !== '..' && !name.includes('\\') && !name.includes('\0')
+  }
+
+  function validName(name: string) {
+    return validSegment(name) && !name.startsWith('.') && !name.includes('/') && name === name.trim()
+  }
+
   function isAtOrBelowBrowseRoot(path: string): boolean {
-    const root = normalizeFolderPath(browseRoot.value)
-    return root === '/' || path === root || path.startsWith(`${root}/`)
+    const root = browseRoot.value
+    return (
+      !!root &&
+      (path === root ||
+        (path.startsWith(root + '/') &&
+          path
+            .slice(root.length + 1)
+            .split('/')
+            .every(validName)))
+    )
   }
 
   watch(currentPath, (path) => {

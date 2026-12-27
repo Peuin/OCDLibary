@@ -28,6 +28,64 @@ describe('FolderPickerModal', () => {
     })
   })
 
+  it.each(['/', '', '/books/../etc'])('blocks invalid root %s and allows retry', async (root) => {
+    apiMock.mockResolvedValueOnce(jsonResponse({ root }))
+    const wrapper = mountPicker()
+    await flushPromises()
+    expect(apiMock).toHaveBeenCalledTimes(1)
+    expect(wrapper.find('input[type="checkbox"]').exists()).toBe(false)
+    expect(buttonByText(wrapper, 'New folder').attributes('disabled')).toBeDefined()
+    await buttonByText(wrapper, 'Retry').trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('Sci-Fi')
+  })
+
+  it('does not fall back to the filesystem root after a failed config request', async () => {
+    apiMock.mockResolvedValueOnce(jsonResponse({}, 403))
+    const wrapper = mountPicker()
+    await flushPromises()
+    expect(apiMock).toHaveBeenCalledTimes(1)
+    expect(wrapper.text()).toContain('Cannot load the library root')
+  })
+
+  it('only offers direct children of the native root', async () => {
+    apiMock.mockResolvedValueOnce(jsonResponse({ root: '/local/books' })).mockResolvedValueOnce(
+      jsonResponse([
+        { name: 'Allowed', path: '/local/books/Allowed' },
+        { name: 'Outside', path: '/local/books-other/Outside' },
+        { name: 'Escape', path: '/local/books/../Escape' },
+      ]),
+    )
+    const wrapper = mountPicker()
+    await flushPromises()
+    expect(wrapper.text()).toContain('Allowed')
+    expect(wrapper.text()).not.toMatch(/Outside|Escape/)
+    await wrapper.get('input[type="checkbox"]').setValue(true)
+    await buttonByText(wrapper, 'Add 1 folder').trigger('click')
+    expect(wrapper.emitted('select')).toEqual([[['/local/books']]])
+  })
+
+  it('rejects path input and creates a single child in a nested folder', async () => {
+    const wrapper = mountPicker()
+    await flushPromises()
+    await wrapper.get('button[aria-label="Open Sci-Fi"]').trigger('click')
+    await flushPromises()
+    await buttonByText(wrapper, 'New folder').trigger('click')
+    const input = wrapper.get('input[placeholder="New folder name"]')
+    await input.setValue('../Escape')
+    await buttonByText(wrapper, 'Create').trigger('click')
+    expect(apiMock.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false)
+    apiMock.mockResolvedValueOnce(jsonResponse({ name: 'New', path: '/books/Sci-Fi/New' }))
+    await input.setValue('New')
+    await buttonByText(wrapper, 'Create').trigger('click')
+    await flushPromises()
+    expect(apiMock).toHaveBeenCalledWith(
+      '/api/v1/path',
+      expect.objectContaining({ method: 'POST', body: JSON.stringify({ parentPath: '/books/Sci-Fi', name: 'New' }) }),
+    )
+    expect(apiMock).toHaveBeenLastCalledWith('/api/v1/path?path=%2Fbooks%2FSci-Fi%2FNew')
+  })
+
   it('loads the configured browse root before listing folders', async () => {
     const wrapper = mountPicker()
     await flushPromises()

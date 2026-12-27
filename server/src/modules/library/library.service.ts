@@ -252,14 +252,12 @@ export class LibraryService {
     let folderInputs: LibraryFolderInput[] | undefined;
     if (rawFolderPaths !== undefined || rawLocalFolderPaths !== undefined) {
       existingFolders = await this.libraryRepo.findFoldersByLibrary(id);
-      const downloads =
-        rawFolderPaths === undefined
-          ? existingFolders.filter((folder) => folder.role !== 'local').map((folder) => folder.path)
-          : await this.assertFolderPathsWithinBrowseRoot(rawFolderPaths);
-      const local =
-        rawLocalFolderPaths === undefined
-          ? existingFolders.filter((folder) => folder.role === 'local').map((folder) => folder.path)
-          : await this.assertFolderPathsWithinBrowseRoot(rawLocalFolderPaths);
+      const downloads = await this.assertFolderPathsWithinBrowseRoot(
+        rawFolderPaths ?? existingFolders.filter((folder) => folder.role !== 'local').map((folder) => folder.path),
+      );
+      const local = await this.assertFolderPathsWithinBrowseRoot(
+        rawLocalFolderPaths ?? existingFolders.filter((folder) => folder.role === 'local').map((folder) => folder.path),
+      );
       folderInputs = resolveLibraryFolderRoles(existing.type, downloads, local);
 
       // Only the downloads root is BookOrbit's to move: it holds the files retention and playback

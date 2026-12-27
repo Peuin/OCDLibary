@@ -1,6 +1,8 @@
 import { registerAs } from '@nestjs/config';
 import { join, resolve } from 'path';
 
+import { resolveLibraryBrowseRoot } from './library-browse-root';
+
 export const appConfig = registerAs('app', () => ({
   nodeEnv: process.env.NODE_ENV ?? 'development',
   host: process.env.HOST?.trim() || '0.0.0.0',
@@ -34,12 +36,10 @@ export const authConfig = registerAs('auth', () => ({
 export const storageConfig = registerAs('storage', () => {
   const appDataPath = resolve(process.env.APP_DATA_PATH ?? '/data');
   const bookDockPath = process.env.BOOK_DOCK_PATH?.trim();
-  const libraryBrowseRoot = process.env.LIBRARY_BROWSE_ROOT?.trim();
-
   return {
     appDataPath,
     bookDockPath: resolve(bookDockPath || join(appDataPath, 'book-dock')),
-    libraryBrowseRoot: resolve(libraryBrowseRoot || '/'),
+    libraryBrowseRoot: resolveLibraryBrowseRoot(process.env.LIBRARY_BROWSE_ROOT, process.env.NODE_ENV),
   };
 });
 

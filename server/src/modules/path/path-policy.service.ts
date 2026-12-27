@@ -1,19 +1,27 @@
 import type { ConfigType } from '@nestjs/config';
 import { BadRequestException, ForbiddenException, Inject, Injectable } from '@nestjs/common';
-import { realpath } from 'fs/promises';
+import { lstat, realpath } from 'fs/promises';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'path';
 
 import { storageConfig } from '../../config/config';
+import {
+  FILESYSTEM_ROOT_LIBRARY_BROWSE_ROOT_ERROR,
+  SYSTEM_PATH_LIBRARY_BROWSE_ROOT_ERROR,
+  isBlockedSystemPath,
+  isFilesystemRootPath,
+} from '../../config/library-browse-root';
 
 const MAX_BROWSE_PATH_LENGTH = 4096;
 
 @Injectable()
 export class PathPolicyService {
   private readonly browseRoot: string;
-  private canonicalBrowseRootPromise: Promise<string> | null = null;
+  private canonicalBrowseRootPromise: Promise<string | null> | null = null;
 
   constructor(@Inject(storageConfig.KEY) storage: ConfigType<typeof storageConfig>) {
     this.browseRoot = resolve(storage.libraryBrowseRoot);
+    if (isFilesystemRootPath(this.browseRoot)) throw new Error(FILESYSTEM_ROOT_LIBRARY_BROWSE_ROOT_ERROR);
+    if (isBlockedSystemPath(this.browseRoot)) throw new Error(SYSTEM_PATH_LIBRARY_BROWSE_ROOT_ERROR);
   }
 
   getBrowseRoot(): string {
@@ -24,14 +32,12 @@ export class PathPolicyService {
     const inputPath = typeof rawPath === 'string' ? rawPath.trim() : '';
     if (inputPath.length > MAX_BROWSE_PATH_LENGTH) throw new BadRequestException('Path is too long');
 
-    const path = resolve(inputPath || this.browseRoot);
-    await this.assertWithinBrowseRoot(path);
-    return path;
+    return this.assertWithinBrowseRoot(inputPath || this.browseRoot);
   }
 
   async assertWithinBrowseRoot(rawPath: string): Promise<string> {
     const path = resolve(rawPath);
-    if (!(await this.isWithinBrowseRoot(path))) {
+    if (!(await this.isWithinBrowseRoot(rawPath))) {
       throw new ForbiddenException('Path is outside the configured library browse root');
     }
     return path;
@@ -39,8 +45,11 @@ export class PathPolicyService {
 
   async isWithinBrowseRoot(rawPath: string): Promise<boolean> {
     if (typeof rawPath !== 'string' || rawPath.length > MAX_BROWSE_PATH_LENGTH) return false;
+    if (rawPath.split(/[/\\]/).includes('..') || isBlockedSystemPath(rawPath)) return false;
 
-    return this.isWithinRoot(rawPath, this.browseRoot, await this.getCanonicalBrowseRoot());
+    const canonicalRoot = await this.getCanonicalBrowseRoot();
+    if (canonicalRoot === null || isBlockedSystemPath(canonicalRoot)) return false;
+    return this.isWithinRoot(rawPath, this.browseRoot, canonicalRoot);
   }
 
   async assertWithinRoot(rawPath: string, rawRoot: string): Promise<string> {
@@ -87,8 +96,15 @@ export class PathPolicyService {
     );
   }
 
-  private getCanonicalBrowseRoot(): Promise<string> {
-    this.canonicalBrowseRootPromise ??= canonicalizeWithExistingAncestor(this.browseRoot);
+  private getCanonicalBrowseRoot(): Promise<string | null> {
+    this.canonicalBrowseRootPromise ??= (async () => {
+      try {
+        if ((await lstat(this.browseRoot)).isSymbolicLink()) return null;
+      } catch (error) {
+        if (getErrorCode(error) !== 'ENOENT') return null;
+      }
+      return canonicalizeWithExistingAncestor(this.browseRoot);
+    })();
     return this.canonicalBrowseRootPromise;
   }
 }

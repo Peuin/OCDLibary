@@ -1,9 +1,18 @@
 import { parseIntoClientConfig } from 'pg-connection-string';
-import { isAbsolute } from 'node:path';
+import { isAbsolute, resolve } from 'node:path';
 import { isIP } from 'node:net';
 import { z } from 'zod';
 
 import { APP_FEATURES } from '@bookorbit/types';
+
+import {
+  FILESYSTEM_ROOT_LIBRARY_BROWSE_ROOT_ERROR,
+  PRODUCTION_LIBRARY_BROWSE_ROOT,
+  PRODUCTION_LIBRARY_BROWSE_ROOT_ERROR,
+  SYSTEM_PATH_LIBRARY_BROWSE_ROOT_ERROR,
+  isBlockedSystemPath,
+  isFilesystemRootPath,
+} from './library-browse-root';
 
 const BOOLEAN_ENV_VALUES = ['true', 'false', '1', '0', 'yes', 'no', 'on', 'off'];
 const TRUST_PROXY_BOOLEAN_VALUES = ['true', 'false', 'yes', 'no', 'on', 'off'];
@@ -73,6 +82,8 @@ const envSchema = z.object({
   LIBRARY_BROWSE_ROOT: z
     .string()
     .transform((val) => val.trim())
+    .refine((val) => val === '' || !isFilesystemRootPath(val), FILESYSTEM_ROOT_LIBRARY_BROWSE_ROOT_ERROR)
+    .refine((val) => val === '' || !isBlockedSystemPath(val), SYSTEM_PATH_LIBRARY_BROWSE_ROOT_ERROR)
     .optional(),
   FILE_WRITE_DEBOUNCE_MS: z.coerce.number().int().positive().optional(),
   FILE_WRITE_MAX_CONCURRENT_WRITES: z.coerce.number().int().positive().optional(),
@@ -144,6 +155,13 @@ export function validateEnv(config: Record<string, unknown>) {
   if (!result.success) {
     const errors = result.error.issues.map((i) => `  ${i.path.join('.')}: ${i.message}`).join('\n');
     throw new Error(`Environment validation failed:\n${errors}`);
+  }
+  if (
+    result.data.NODE_ENV === 'production' &&
+    result.data.LIBRARY_BROWSE_ROOT &&
+    resolve(result.data.LIBRARY_BROWSE_ROOT) !== PRODUCTION_LIBRARY_BROWSE_ROOT
+  ) {
+    throw new Error(`Environment validation failed:\n  LIBRARY_BROWSE_ROOT: ${PRODUCTION_LIBRARY_BROWSE_ROOT_ERROR}`);
   }
   if (result.data.NODE_ENV === 'production' && !result.data.SETUP_BOOTSTRAP_TOKEN?.trim()) {
     throw new Error('Environment validation failed:\n  SETUP_BOOTSTRAP_TOKEN: SETUP_BOOTSTRAP_TOKEN is required in production');

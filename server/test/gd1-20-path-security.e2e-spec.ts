@@ -1,7 +1,7 @@
 import { randomUUID } from 'crypto';
 import { access, mkdir, mkdtemp, readdir, rm, symlink, writeFile } from 'fs/promises';
 import { tmpdir } from 'os';
-import { join } from 'path';
+import { join, resolve } from 'path';
 
 import { Permission } from '@bookorbit/types';
 import { eq } from 'drizzle-orm';
@@ -35,11 +35,9 @@ function restoreBrowseRoot(value: string | undefined): void {
 
 async function createContextWithBrowseRoot(root: string | null): Promise<BrowseRootContext> {
   const previousBrowseRoot = process.env.LIBRARY_BROWSE_ROOT;
-  if (root === null) delete process.env.LIBRARY_BROWSE_ROOT;
-  else process.env.LIBRARY_BROWSE_ROOT = root;
 
   try {
-    const ctx = await createAuthorizationMatrixE2EContext();
+    const ctx = await createAuthorizationMatrixE2EContext({ libraryBrowseRoot: root });
     return { ctx, previousBrowseRoot };
   } catch (error) {
     restoreBrowseRoot(previousBrowseRoot);
@@ -206,8 +204,10 @@ describe('GD1-20 path security with configured browse root (e2e)', { timeout: 12
     const outsideCases = [
       { label: 'absolute outside root', path: outsideRoot },
       { label: 'normalized traversal', path: join(browseRoot, '..', 'outside') },
+      { label: 'raw internal traversal', path: `${browseRoot}/missing/..` },
       { label: 'same-prefix sibling', path: prefixSibling },
       { label: 'symlink escaping root', path: escapeLink },
+      { label: 'protected system path', path: '/etc' },
     ];
 
     for (const testCase of outsideCases) {
@@ -225,6 +225,20 @@ describe('GD1-20 path security with configured browse root (e2e)', { timeout: 12
       headers: authHeader(noPermissionUser.accessToken),
     });
     expect(missingPermission.statusCode).toBe(403);
+  });
+
+  it('POST /path creates a direct child folder of the configured book root', async () => {
+    const target = join(browseRoot, 'direct-child-library');
+
+    const created = await postJson(context.ctx, {
+      token: manager.accessToken,
+      url: '/api/v1/path',
+      payload: { parentPath: browseRoot, name: 'direct-child-library' },
+    });
+
+    expect(created.statusCode, created.body).toBe(201);
+    expect(created.json()).toEqual({ name: 'direct-child-library', path: target });
+    expect(await pathExists(target)).toBe(true);
   });
 
   it('POST /path creates a valid folder inside the root and returns 409 for a duplicate', async () => {
@@ -296,7 +310,9 @@ describe('GD1-20 path security with configured browse root (e2e)', { timeout: 12
     const cases = [
       { label: 'absolute outside root', parentPath: outsideRoot, target: join(outsideRoot, 'created-outside') },
       { label: 'normalized traversal', parentPath: join(browseRoot, '..', 'outside'), target: join(outsideRoot, 'created-outside') },
+      { label: 'raw internal traversal', parentPath: `${browseRoot}/missing/..`, target: join(browseRoot, 'created-outside') },
       { label: 'same-prefix sibling', parentPath: prefixSibling, target: join(prefixSibling, 'created-outside') },
+      { label: 'protected system path', parentPath: '/etc', target: '/etc/created-outside' },
     ];
 
     for (const testCase of cases) {
@@ -370,14 +386,29 @@ describe('GD1-20 path security with configured browse root (e2e)', { timeout: 12
     expect(await libraryFolderPaths(context.ctx, body.id)).toEqual([folder]);
   });
 
+  it('POST /libraries accepts the book root itself as a library folder', async () => {
+    const response = await createLibraryThroughApi(context.ctx, {
+      token: manager.accessToken,
+      name: uniqueName('gd1-20-root-create'),
+      folders: [browseRoot],
+    });
+
+    expect(response.statusCode, response.body).toBe(201);
+    const body = response.json() as { id: number; folders: Array<{ path: string }> };
+    expect(body.folders.map((item) => item.path)).toEqual([browseRoot]);
+    expect(await libraryFolderPaths(context.ctx, body.id)).toEqual([browseRoot]);
+  });
+
   it('POST /libraries rejects folder paths outside the root before inserting a library', async () => {
     const symlinkEscape = join(browseRoot, 'library-create-link');
     await symlink(outsideRoot, symlinkEscape, 'dir');
     const cases = [
       { label: 'absolute outside root', folder: join(outsideRoot, 'library-target') },
       { label: 'normalized traversal', folder: join(browseRoot, '..', 'outside', 'library-target') },
+      { label: 'raw internal traversal', folder: `${browseRoot}/missing/../library-target` },
       { label: 'same-prefix sibling', folder: join(prefixSibling, 'library-target') },
       { label: 'ancestor symlink', folder: join(symlinkEscape, 'library-target') },
+      { label: 'protected system path', folder: '/etc/library-target' },
     ];
 
     for (const testCase of cases) {
@@ -416,8 +447,10 @@ describe('GD1-20 path security with configured browse root (e2e)', { timeout: 12
     const cases = [
       { label: 'absolute outside root', folder: join(outsideRoot, 'library-update-target') },
       { label: 'normalized traversal', folder: join(browseRoot, '..', 'outside', 'library-update-target') },
+      { label: 'raw internal traversal', folder: `${browseRoot}/missing/../library-update-target` },
       { label: 'same-prefix sibling', folder: join(prefixSibling, 'library-update-target') },
       { label: 'ancestor symlink', folder: join(symlinkEscape, 'library-update-target') },
+      { label: 'protected system path', folder: '/etc/library-update-target' },
     ];
 
     for (const testCase of cases) {
@@ -484,7 +517,7 @@ describe('GD1-20 missing browse root fallback (e2e)', { timeout: 120_000 }, () =
     }
   });
 
-  it('GET /path/config reports the unsafe filesystem root fallback when LIBRARY_BROWSE_ROOT is absent', async () => {
+  it('GET /path/config reports the project book root instead of the filesystem root when LIBRARY_BROWSE_ROOT is absent', async () => {
     const response = await context.ctx.app.inject({
       method: 'GET',
       url: '/api/v1/path/config',
@@ -492,10 +525,10 @@ describe('GD1-20 missing browse root fallback (e2e)', { timeout: 120_000 }, () =
     });
 
     expect(response.statusCode, response.body).toBe(200);
-    expect(response.json()).toEqual({ root: '/' });
+    expect(response.json()).toEqual({ root: resolve('../local/books') });
   });
 
-  it('with the fallback active, POST /path can create only because every absolute path is considered inside root', async () => {
+  it('POST /path rejects an arbitrary absolute path when LIBRARY_BROWSE_ROOT is absent and creates nothing', async () => {
     const parent = join(fallbackTestRoot, 'fallback-parent');
     const target = join(parent, 'fallback-created');
     await mkdir(parent, { recursive: true });
@@ -506,8 +539,7 @@ describe('GD1-20 missing browse root fallback (e2e)', { timeout: 120_000 }, () =
       payload: { parentPath: parent, name: 'fallback-created' },
     });
 
-    expect(response.statusCode, response.body).toBe(201);
-    expect(response.json()).toEqual({ name: 'fallback-created', path: target });
-    expect(await pathExists(target)).toBe(true);
+    expect(response.statusCode, response.body).toBe(403);
+    expect(await pathExists(target)).toBe(false);
   });
 });

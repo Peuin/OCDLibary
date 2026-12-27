@@ -12,6 +12,8 @@ fi
 echo "Installing dependencies..."
 pnpm install
 
+mkdir -p local/books
+
 echo "Starting PostgreSQL..."
 docker compose -f docker-compose.dev.yml up -d --wait
 

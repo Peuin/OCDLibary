@@ -233,7 +233,7 @@ These are the variables you are most likely to need during development. See `ser
 | `JWT_SECRET`             | Signing key for auth tokens                        | `change-me-in-production`                                 |
 | `PODCAST_ENCRYPTION_KEY` | Podcast URL encryption key; required in production | Falls back to `JWT_SECRET` in development                 |
 | `APP_DATA_PATH`          | Storage for covers, avatars, cache                 | `../local/data`                                           |
-| `LIBRARY_BROWSE_ROOT`    | Library folder picker root                         | `/`                                                       |
+| `LIBRARY_BROWSE_ROOT`    | Native dev library folder picker root override     | `../local/books`; production Docker fixes `/books`        |
 | `APP_URL`                | Base URL for email links                           | `http://localhost:5173`                                   |
 | `SWAGGER_ENABLED`        | Serve Swagger UI and OpenAPI JSON                  | `false`                                                   |
 | `DISABLE_LOCAL_AUTH`     | Disable password authentication                    | `false`                                                   |

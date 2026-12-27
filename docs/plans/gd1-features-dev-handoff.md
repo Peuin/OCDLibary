@@ -119,9 +119,9 @@ AC: chuột phải mở menu; người không phải chủ không thấy; mobile
 
 ### GD1-20 Quyền tạo đường dẫn thư mục khi tạo thư viện (S7+)
 
-Hiện trạng: `path.controller.ts` gated `ManageLibraries`; `PathPolicyService` giới hạn trong `LIBRARY_BROWSE_ROOT` (kể cả symlink qua `realpath`); `PathService.createDirectory` chặn `..`, dấu phân cách, tên bắt đầu bằng chấm, thư mục hệ thống; `library.service` gọi `assertFolderPathsWithinBrowseRoot`.
+Hiện trạng sau khi siết rule: Docker cố định `LIBRARY_BROWSE_ROOT=/books`, mount từ `BOOKS_HOST_PATH` (mặc định `./books` trên host); native dev mặc định `<project>/local/books`. Thiếu env không còn fallback `/`; cấu hình trỏ vào `/` hoặc thư mục hệ thống bị từ chối. `PathPolicyService` chặn path ngoài root, `..` và symlink thoát ra ngoài; tạo/sửa thư viện kiểm tra cả `folders` và `localFolders`.
 
-Việc còn lại (chủ yếu làm rõ): ai được tạo (giữ `ManageLibraries` hay chỉ superuser); `LIBRARY_BROWSE_ROOT` production trỏ đâu và có đủ hẹp không; mô tả trong `.env.example` / docs; rà test cho symlink, path ngoài root; UI ẩn nút khi không có quyền. Không nới giới hạn.
+Việc còn lại cho FE: lấy `GET /path/config` làm đỉnh picker, chỉ chọn/tạo trong root, ẩn nút tạo nếu không có `ManageLibraries`, hiển thị lỗi 403. Backend giữ quyền `ManageLibraries` cho tạo thư mục con.
 
 ### GD1-29 Trang chủ theo phân quyền (S6)
 

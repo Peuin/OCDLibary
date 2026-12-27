@@ -160,13 +160,13 @@ describe('config', () => {
     process.env.APP_DATA_PATH = './tmp/bookorbit-data';
     expect(storageConfig().appDataPath).toBe(resolve('./tmp/bookorbit-data'));
     expect(storageConfig().bookDockPath).toBe(resolve('./tmp/bookorbit-data/book-dock'));
-    expect(storageConfig().libraryBrowseRoot).toBe(resolve('/'));
+    expect(storageConfig().libraryBrowseRoot).toBe(resolve('../local/books'));
   });
 
   it('falls back storage path to /data when APP_DATA_PATH is not set', () => {
     expect(storageConfig().appDataPath).toBe(resolve('/data'));
     expect(storageConfig().bookDockPath).toBe(resolve('/data/book-dock'));
-    expect(storageConfig().libraryBrowseRoot).toBe(resolve('/'));
+    expect(storageConfig().libraryBrowseRoot).toBe(resolve('../local/books'));
   });
 
   it('uses BOOK_DOCK_PATH as the Book Dock storage path when provided', () => {
@@ -182,10 +182,39 @@ describe('config', () => {
     expect(storageConfig().libraryBrowseRoot).toBe(resolve('/books'));
   });
 
+  it('uses the fixed production book root when LIBRARY_BROWSE_ROOT is absent', () => {
+    process.env.NODE_ENV = 'production';
+
+    expect(storageConfig().libraryBrowseRoot).toBe(resolve('/books'));
+  });
+
+  it('rejects a production library root outside /books', () => {
+    process.env.NODE_ENV = 'production';
+    process.env.LIBRARY_BROWSE_ROOT = '/other-books';
+
+    expect(() => storageConfig()).toThrow('LIBRARY_BROWSE_ROOT must resolve to /books in production');
+  });
+
+  it('uses the project-local book root outside production when LIBRARY_BROWSE_ROOT is absent', () => {
+    expect(storageConfig().libraryBrowseRoot).toBe(resolve('../local/books'));
+  });
+
   it('ignores blank LIBRARY_BROWSE_ROOT values from compose defaults', () => {
     process.env.LIBRARY_BROWSE_ROOT = '';
 
-    expect(storageConfig().libraryBrowseRoot).toBe(resolve('/'));
+    expect(storageConfig().libraryBrowseRoot).toBe(resolve('../local/books'));
+  });
+
+  it.each(['/', '//', '/./'])('rejects filesystem root LIBRARY_BROWSE_ROOT %j', (root) => {
+    process.env.LIBRARY_BROWSE_ROOT = root;
+
+    expect(() => storageConfig()).toThrow('LIBRARY_BROWSE_ROOT must not resolve to the filesystem root');
+  });
+
+  it.each(['/etc', '/root/books', '/proc/1', '/run/books'])('rejects protected system browse root %j', (root) => {
+    process.env.LIBRARY_BROWSE_ROOT = root;
+
+    expect(() => storageConfig()).toThrow('LIBRARY_BROWSE_ROOT must not point to a protected system directory');
   });
 
   it('ignores blank BOOK_DOCK_PATH values from compose defaults', () => {
