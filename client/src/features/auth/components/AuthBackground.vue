@@ -2,7 +2,7 @@
 import authBackgroundUrl from '@/assets/backgrounds/auth-carmel.jpg'
 import authBackgroundSmallUrl from '@/assets/backgrounds/auth-carmel-sm.jpg'
 
-const srcset = `${authBackgroundSmallUrl} 960w, ${authBackgroundUrl} 1792w`
+const srcset = `${authBackgroundSmallUrl} 960w, ${authBackgroundUrl} 1672w`
 </script>
 
 <template>
