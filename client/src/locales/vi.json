@@ -3020,6 +3020,12 @@
     },
     "hoaThienLien": {
       "title": "Hoa thiêng liêng",
+      "viewer": {
+        "previous": "Ảnh trước",
+        "next": "Ảnh sau",
+        "play": "Phát",
+        "pause": "Tạm dừng"
+      },
       "uploadPrompt": "Kéo thả hình ảnh vào đây hoặc bấm để chọn",
       "uploadHint": "JPEG, PNG, WebP hoặc GIF, tối đa 20 MB mỗi ảnh",
       "uploading": "Đang tải lên {done}/{total}...",

@@ -15,6 +15,7 @@ const hasProfile = computed(() => !!(picture.value?.title || picture.value?.date
 <template>
   <HoaThienLienCard
     v-slot="{ open }"
+    folder="hinh-anh"
     :item="picture"
     :has-text="hasProfile"
     :title="t('titles.images')"
@@ -22,9 +23,14 @@ const hasProfile = computed(() => !!(picture.value?.title || picture.value?.date
     manage-route="settings-images"
     data-testid="images-widget"
   >
-    <section v-if="picture" class="absolute inset-0 flex flex-col gap-2 p-3" data-testid="hoa-thien-lien-profile">
+    <section
+      v-if="picture"
+      @click="open(picture)"
+      class="absolute inset-0 cursor-zoom-in flex flex-col gap-2 p-3"
+      data-testid="hoa-thien-lien-profile"
+    >
       <div class="flex min-w-0 gap-2.5">
-        <HoaThienLienPicture :image="picture" fit="cover" class="h-[88px] w-[72px] shrink-0 rounded-md bg-muted shadow-sm" @open="open" />
+        <HoaThienLienPicture :image="picture" fit="cover" class="h-[88px] w-[72px] shrink-0 rounded-md bg-muted shadow-sm" @click.stop @open="open" />
         <div class="min-w-0 flex-1">
           <p v-if="picture.title" class="line-clamp-2 font-serif text-sm font-bold leading-snug text-foreground" :title="picture.title">
             {{ picture.title }}

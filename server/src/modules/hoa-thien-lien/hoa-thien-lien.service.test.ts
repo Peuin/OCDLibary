@@ -46,7 +46,16 @@ describe('HoaThienLienService', () => {
   it('stores the original bytes with a bounded thumbnail and records them for the user', async () => {
     const image = await service.upload(user, 'hoa-thien-lien', png, 'sen.png');
 
-    expect(image).toMatchObject({ id: 1, originalFileName: 'sen.png', format: 'png', width: 1800, height: 1200, fileSize: png.length });
+    expect(image).toMatchObject({
+      id: 1,
+      fileUrl: '/api/v1/hoa-thien-lien/1/file',
+      thumbnailUrl: '/api/v1/hoa-thien-lien/1/thumbnail',
+      originalFileName: 'sen.png',
+      format: 'png',
+      width: 1800,
+      height: 1200,
+      fileSize: png.length,
+    });
     const row = repo.createIfNew.mock.calls[0]![0] as HoaThienLienImageRow;
     expect(row.userId).toBe(7);
 
@@ -116,10 +125,47 @@ describe('HoaThienLienService', () => {
     await expect(service.getOriginal(1)).rejects.toThrow(NotFoundException);
   });
 
-  it('lists one page of the shared gallery', async () => {
-    repo.findPage.mockResolvedValue([]);
+  it('lists one page of the shared gallery with file URLs and metadata', async () => {
+    const row = {
+      id: 3,
+      userId: 7,
+      folder: 'hinh-anh',
+      originalFileName: 'sen.png',
+      storedFileName: 'stored.png',
+      format: 'png',
+      width: 10,
+      height: 10,
+      fileSize: 5,
+      fileHash: 'hash',
+      title: 'Tên ảnh',
+      description: 'Mô tả ảnh',
+      date: '13/12',
+      createdAt: new Date('2026-01-01T00:00:00.000Z'),
+    } as HoaThienLienImageRow;
+    repo.findPage.mockResolvedValue([row]);
     repo.countInFolder.mockResolvedValue(30);
-    expect(await service.list({ folder: 'hinh-anh', page: 1, size: 24 })).toEqual({ items: [], total: 30, page: 1, size: 24 });
+
+    expect(await service.list({ folder: 'hinh-anh', page: 1, size: 24 })).toEqual({
+      items: [
+        {
+          id: 3,
+          fileUrl: '/api/v1/hoa-thien-lien/3/file',
+          thumbnailUrl: '/api/v1/hoa-thien-lien/3/thumbnail',
+          originalFileName: 'sen.png',
+          format: 'png',
+          width: 10,
+          height: 10,
+          fileSize: 5,
+          createdAt: '2026-01-01T00:00:00.000Z',
+          title: 'Tên ảnh',
+          description: 'Mô tả ảnh',
+          date: '13/12',
+        },
+      ],
+      total: 30,
+      page: 1,
+      size: 24,
+    });
     expect(repo.findPage).toHaveBeenCalledWith('hinh-anh', 1, 24);
   });
 

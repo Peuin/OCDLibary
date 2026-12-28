@@ -116,8 +116,53 @@ describe('Hoa Thieng Lieng gallery fields (e2e)', { timeout: SCENARIO_TIMEOUT_MS
     const body = response.json() as { items: Record<string, unknown>[]; total: number };
     expect(body.total).toBe(1);
     expect(body.items).toHaveLength(1);
-    expect(body.items[0]).toMatchObject({ id: row.id, title: 'Ảnh chung', description: 'Mô tả tự do', date: '13/12' });
+    expect(body.items[0]).toMatchObject({
+      id: row.id,
+      fileUrl: `/api/v1/hoa-thien-lien/${row.id}/file`,
+      thumbnailUrl: `/api/v1/hoa-thien-lien/${row.id}/thumbnail`,
+      title: 'Ảnh chung',
+      description: 'Mô tả tự do',
+      date: '13/12',
+    });
     expectNoLegacyDetailFields(body.items[0]!);
+  });
+
+  it('returns a stable folder-filtered list with image URLs for a regular signed-in user', async () => {
+    const first = await insertImage({ folder: 'hoa-thien-lien', title: 'Hoa đầu', description: 'Mô tả đầu', date: '13/12' });
+    await insertImage({ folder: 'hinh-anh', title: 'Ảnh khác thư mục', description: 'Không được trả về', date: '14/12' });
+    const second = await insertImage({ folder: 'hoa-thien-lien', title: 'Hoa sau', description: 'Mô tả sau', date: null });
+
+    const response = await ctx.app.inject({
+      method: 'GET',
+      url: '/api/v1/hoa-thien-lien?folder=hoa-thien-lien&page=0&size=10',
+      headers: authHeader(regular.accessToken),
+    });
+
+    expect(response.statusCode).toBe(200);
+    const body = response.json() as { items: Record<string, unknown>[]; total: number; page: number; size: number };
+    expect(body).toMatchObject({ total: 2, page: 0, size: 10 });
+    expect(body.items.map((item) => item.id)).toEqual([second.id, first.id]);
+    expect(body.items[0]).toMatchObject({
+      id: second.id,
+      fileUrl: `/api/v1/hoa-thien-lien/${second.id}/file`,
+      thumbnailUrl: `/api/v1/hoa-thien-lien/${second.id}/thumbnail`,
+      title: 'Hoa sau',
+      description: 'Mô tả sau',
+      date: null,
+    });
+    expect(body.items[1]).toMatchObject({
+      id: first.id,
+      fileUrl: `/api/v1/hoa-thien-lien/${first.id}/file`,
+      thumbnailUrl: `/api/v1/hoa-thien-lien/${first.id}/thumbnail`,
+      title: 'Hoa đầu',
+      description: 'Mô tả đầu',
+      date: '13/12',
+    });
+  });
+
+  it('requires authentication for the gallery list', async () => {
+    const response = await ctx.app.inject({ method: 'GET', url: '/api/v1/hoa-thien-lien?folder=hoa-thien-lien&page=0&size=10' });
+    expect(response.statusCode).toBe(401);
   });
 
   it('trims and saves free-form date text without coercing it', async () => {

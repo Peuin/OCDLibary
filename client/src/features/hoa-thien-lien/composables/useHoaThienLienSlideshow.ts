@@ -28,6 +28,7 @@ export const useHoaThienLienSlideshow = createSharedComposable(() => {
   const picture = ref<HoaThienLienImage | null>(null)
   const loading = ref(true)
   const loadFailed = ref(false)
+  const viewerOpen = ref(false)
   const paused = ref(false)
   const pageVisible = ref(!document.hidden)
   const hasAlternatives = ref(true)
@@ -42,12 +43,12 @@ export const useHoaThienLienSlideshow = createSharedComposable(() => {
 
   function schedule() {
     window.clearTimeout(timer)
-    if (disposed || busy || !canRotate.value || paused.value || !pageVisible.value) return
+    if (disposed || busy || viewerOpen.value || !canRotate.value || paused.value || !pageVisible.value) return
     timer = window.setTimeout(showNext, display.value.intervalSeconds * 1000)
   }
 
   async function showNext() {
-    if (busy) return
+    if (busy || viewerOpen.value) return
     busy = true
     window.clearTimeout(timer)
     const shown = [image.value?.id, picture.value?.id]
@@ -55,7 +56,7 @@ export const useHoaThienLienSlideshow = createSharedComposable(() => {
       const next = await fetchRandom(...shown)
       const changed = [next.image, next.picture].filter((item) => item !== null && !shown.includes(item.id)) as HoaThienLienImage[]
       await Promise.all(changed.map((item) => preload(item.id)))
-      if (disposed) return
+      if (disposed || viewerOpen.value) return
       image.value = next.image
       picture.value = next.picture
       hasAlternatives.value = changed.length > 0
@@ -84,7 +85,7 @@ export const useHoaThienLienSlideshow = createSharedComposable(() => {
     pageVisible.value = !document.hidden
   }
 
-  watch([paused, pageVisible], schedule)
+  watch([viewerOpen, paused, pageVisible], schedule)
   document.addEventListener('visibilitychange', updateVisibility)
   onScopeDispose(() => {
     disposed = true
@@ -94,5 +95,5 @@ export const useHoaThienLienSlideshow = createSharedComposable(() => {
 
   void reload()
 
-  return { display, image, picture, loading, loadFailed, paused, canRotate, canShuffle, togglePause, showNext, reload }
+  return { viewerOpen, display, image, picture, loading, loadFailed, paused, canRotate, canShuffle, togglePause, showNext, reload }
 })

@@ -3020,6 +3020,12 @@
     },
     "hoaThienLien": {
       "title": "Hoa thiêng liêng",
+      "viewer": {
+        "previous": "Previous image",
+        "next": "Next image",
+        "play": "Play",
+        "pause": "Pause"
+      },
       "uploadPrompt": "Drop images here or click to choose",
       "uploadHint": "JPEG, PNG, WebP or GIF, up to 20 MB each",
       "uploading": "Uploading {done} of {total}...",

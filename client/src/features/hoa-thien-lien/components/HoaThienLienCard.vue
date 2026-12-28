@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, ref, type Component } from 'vue'
-import type { HoaThienLienImage } from '@bookorbit/types'
+import { computed, ref, watch, type Component } from 'vue'
+import type { HoaThienLienFolder, HoaThienLienImage } from '@bookorbit/types'
 import { RouterLink } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { Pause, Play } from '@lucide/vue'
@@ -11,6 +11,7 @@ import { useHoaThienLienSlideshow } from '../composables/useHoaThienLienSlidesho
 
 const props = defineProps<{
   item: HoaThienLienImage | null
+  folder: HoaThienLienFolder
   hasText: boolean
   title: string
   icon: Component
@@ -19,7 +20,7 @@ const props = defineProps<{
 
 const { t } = useI18n()
 const { hasPermission } = usePermissions()
-const { display, loading, loadFailed, paused, canRotate, togglePause, reload } = useHoaThienLienSlideshow()
+const { viewerOpen, display, loading, loadFailed, paused, canRotate, togglePause, reload } = useHoaThienLienSlideshow()
 
 const canManage = computed(() => hasPermission('manage_app_settings'))
 
@@ -36,6 +37,18 @@ const width = computed(() => {
 })
 
 const viewed = ref<HoaThienLienImage | null>(null)
+
+watch(
+  viewed,
+  (item, _, onCleanup) => {
+    if (!item) return
+    viewerOpen.value = true
+    onCleanup(() => {
+      viewerOpen.value = false
+    })
+  },
+  { flush: 'sync' },
+)
 
 function openViewer(item: HoaThienLienImage) {
   viewed.value = item
@@ -101,6 +114,6 @@ const transition = computed(() => ({
       <Pause v-else :size="13" aria-hidden="true" />
     </button>
 
-    <HoaThienLienViewer :image="viewed" @close="closeViewer" />
+    <HoaThienLienViewer :folder="folder" :image="viewed" @close="closeViewer" />
   </div>
 </template>

@@ -33,6 +33,8 @@ export interface HoaThienLienDetails {
 
 export interface HoaThienLienImage extends HoaThienLienDetails {
   id: number;
+  fileUrl: string;
+  thumbnailUrl: string;
   originalFileName: string;
   format: HoaThienLienImageFormat;
   width: number;

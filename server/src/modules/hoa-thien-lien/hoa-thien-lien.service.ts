@@ -202,6 +202,8 @@ function pickDetails(source: HoaThienLienDetails): HoaThienLienDetails {
 function toResponse(row: HoaThienLienImageRow): HoaThienLienImage {
   return {
     id: row.id,
+    fileUrl: `/api/v1/hoa-thien-lien/${row.id}/file`,
+    thumbnailUrl: `/api/v1/hoa-thien-lien/${row.id}/thumbnail`,
     originalFileName: row.originalFileName,
     format: row.format,
     width: row.width,

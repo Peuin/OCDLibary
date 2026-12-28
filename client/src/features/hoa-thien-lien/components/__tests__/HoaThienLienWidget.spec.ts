@@ -65,6 +65,16 @@ describe('home page image widgets', () => {
         }
         return new Response(JSON.stringify({ image: pick(gallery, query.get('excludeId')), picture: pick(pictures, query.get('excludePictureId')) }))
       }
+      if (url.includes('?folder=')) {
+        const query = new URL(url, 'http://localhost').searchParams
+        const ids = query.get('folder') === 'hinh-anh' ? pictures : gallery
+        const offset = Number(query.get('page')) * 100
+        const items = [...ids]
+          .reverse()
+          .slice(offset, offset + 100)
+          .map(image)
+        return Response.json({ items, total: ids.length })
+      }
       throw new Error(`Unexpected request: ${url}`)
     })
   })
@@ -196,5 +206,81 @@ describe('home page image widgets', () => {
     await wrapper.get('[role="alert"] button').trigger('click')
     await flushPromises()
     expect(wrapper.find('img').exists()).toBe(true)
+  })
+  describe('HoaThienLienViewer from both overview widgets', () => {
+    const dialog = () => document.querySelector<HTMLElement>('[data-testid="hoa-thien-lien-viewer"]')!
+    const src = () => dialog().querySelector('img')!.getAttribute('src')
+    const click = async (label: string) => {
+      const button = [...dialog().querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === label || b.textContent?.trim() === label)
+      button!.click()
+      await flushPromises()
+    }
+
+    it.each([
+      ['hoa-thien-lien-quote', 'p:last-child', 'hoa-thien-lien', 1],
+      ['hoa-thien-lien-profile', 'p:last-child', 'hinh-anh', 11],
+      ['hoa-thien-lien-profile', 'img', 'hinh-anh', 11],
+    ] as const)('opens %s via %s and freezes both widgets', async (card, selector, folder, id) => {
+      pictures = [11, 12, 13]
+      details = { title: 'Rose', date: '14/12', description: 'One\n\nTwo' }
+      await mountWidget(false)
+      await wrapper.get(`[data-testid="${card}"] > ${selector === 'img' ? 'div img' : selector}`).trigger('click')
+      await flushPromises()
+      expect(api.mock.calls.at(-1)?.[0]).toBe(`/api/v1/hoa-thien-lien?folder=${folder}&page=0&size=100`)
+      expect(src()).toBe(`/api/v1/hoa-thien-lien/${id}/file`)
+      expect(dialog().querySelector('h2')?.textContent).toBe('Rose')
+      expect([...dialog().querySelectorAll('p')].map((p) => p.textContent)).toEqual(['14/12', 'One\n\nTwo'])
+      await vi.advanceTimersByTimeAsync(10000)
+      expect(randomCalls()).toHaveLength(1)
+      await click('Previous image')
+      expect(src()).toBe(`/api/v1/hoa-thien-lien/${id + 1}/file`)
+      await click('Next image')
+      expect(src()).toBe(`/api/v1/hoa-thien-lien/${id}/file`)
+      dialog().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+      await flushPromises()
+      expect(dialog()).toBeNull()
+      await vi.advanceTimersByTimeAsync(5000)
+      expect(randomCalls()).toHaveLength(2)
+    })
+
+    it('starts on the clicked page, wraps, supports arrows, swipe and timed play/pause', async () => {
+      gallery = Array.from({ length: 101 }, (_, i) => i + 1)
+      await mountWidget()
+      await wrapper.get('[data-testid="hoa-thien-lien-widget"] a').trigger('click')
+      await flushPromises()
+      expect(dialog().querySelector('[aria-live]')?.textContent).toBe('101 / 101')
+      for (const [key, position] of [
+        ['ArrowRight', '1 / 101'],
+        ['ArrowLeft', '101 / 101'],
+      ] as const) {
+        dialog().dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))
+        await flushPromises()
+        expect(dialog().querySelector('[aria-live]')?.textContent).toBe(position)
+      }
+      const img = dialog().querySelector('img')!
+      img.dispatchEvent(Object.assign(new Event('touchstart'), { touches: [{ clientX: 120, clientY: 10 }] }))
+      img.dispatchEvent(Object.assign(new Event('touchend'), { touches: [], changedTouches: [{ clientX: 10, clientY: 12 }] }))
+      await flushPromises()
+      expect(dialog().querySelector('[aria-live]')?.textContent).toBe('1 / 101')
+      await click('Play')
+      await vi.advanceTimersByTimeAsync(5000)
+      expect(dialog().querySelector('[aria-live]')?.textContent).toBe('2 / 101')
+      await click('Pause')
+      await vi.advanceTimersByTimeAsync(15000)
+      expect(dialog().querySelector('[aria-live]')?.textContent).toBe('2 / 101')
+    })
+
+    it('only offers close for a single image and preserves manual pause', async () => {
+      pictures = [11]
+      await mountWidget()
+      await wrapper.get('[data-testid="hoa-thien-lien-pause"]').trigger('click')
+      await wrapper.get('[data-testid="images-widget"] a').trigger('click')
+      await flushPromises()
+      expect(dialog().querySelectorAll('button')).toHaveLength(1)
+      expect(dialog().querySelector('p')).toBeNull()
+      await click('Close')
+      await vi.advanceTimersByTimeAsync(10000)
+      expect(randomCalls()).toHaveLength(1)
+    })
   })
 })
