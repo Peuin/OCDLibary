@@ -10184,7 +10184,6 @@
       "keepWriting": "Keep writing",
       "inlinePlaceholder": "Add a note…",
       "send": "Save note",
-      "rightClickHint": "Right-click for highlight, translate, define and more",
       "moreActions": "More actions",
       "markerLabel": "Note: {note}"
     },

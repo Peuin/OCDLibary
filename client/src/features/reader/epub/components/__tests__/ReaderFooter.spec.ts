@@ -18,6 +18,7 @@ const defaultProps = {
   chapterStartFraction: 0.2,
   chapterEndFraction: 0.4,
   locationTotal: 100,
+  isBookmarked: false,
 }
 
 describe('ReaderFooter', () => {
@@ -66,6 +67,18 @@ describe('ReaderFooter', () => {
     expect(wrapper.emitted('prevSection')?.length).toBe(1)
     expect(wrapper.emitted('nextSection')?.length).toBe(1)
     expect(wrapper.emitted('seek')?.[0]).toEqual([0.42])
+  })
+
+  it('shows the bookmark state and emits a toggle', async () => {
+    const wrapper = mount(ReaderFooter, { props: defaultProps, global: globalStubs })
+    const toggle = wrapper.get('button[aria-label="Toggle bookmark"]')
+    expect(toggle.attributes('aria-pressed')).toBe('false')
+
+    await toggle.trigger('click')
+    expect(wrapper.emitted('toggleBookmark')).toHaveLength(1)
+
+    await wrapper.setProps({ isBookmarked: true })
+    expect(toggle.attributes('aria-pressed')).toBe('true')
   })
 
   it('renders the chapter progress segment', () => {

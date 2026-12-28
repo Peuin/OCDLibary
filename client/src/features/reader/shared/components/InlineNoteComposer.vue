@@ -170,12 +170,5 @@ onBeforeUnmount(() => {
     <p v-if="saveFailed" role="alert" class="mt-1 rounded-md bg-card px-2 py-1 text-xs text-destructive shadow" data-testid="inline-note-save-failed">
       {{ t('reader.note.saveFailed') }}
     </p>
-    <p
-      v-else-if="!isCoarsePointer"
-      class="mt-1 inline-block rounded-md bg-card/90 px-2 py-0.5 text-[11px] text-muted-foreground shadow-sm"
-      data-testid="inline-note-hint"
-    >
-      {{ t('reader.note.rightClickHint') }}
-    </p>
   </div>
 </template>

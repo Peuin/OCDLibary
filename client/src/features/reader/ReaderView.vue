@@ -1589,8 +1589,8 @@ onUnmounted(() => {
         "
       >
         <ReaderHeader
+          :show-sidebar-toggle="sidebarLayout === 'sheet'"
           :chapterTitle="chapterTitle"
-          :isBookmarked="bookmarks.isCurrentCfiBookmarked.value"
           :settings-open="showSettings"
           :footerMode="footerMode"
           :peek-mode="isPeekMode"
@@ -1604,7 +1604,6 @@ onUnmounted(() => {
           @back="router.back()"
           @toggleSidebar="toggleSidebarPanel"
           @toggleSearch="toggleSearchPanel"
-          @toggleBookmark="bookmarks.toggle(bookId, cfi ?? '', chapterTitle)"
           @update:settings-open="setSettingsOpen"
           @toggleFullscreen="toggleFullscreen"
           @toggleHelp="toggleHelpModal"
@@ -1953,11 +1952,13 @@ onUnmounted(() => {
           :chapterEndFraction="chapterEndFraction"
           :locationTotal="locationTotal"
           :navigationLocked="isNavigationLocked"
+          :isBookmarked="bookmarks.isCurrentCfiBookmarked.value"
           class="transition-all duration-300"
           :class="footerVisible && !showTapZones ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-full pointer-events-none'"
           @prevSection="navigateToSection(sectionIndex - 1)"
           @nextSection="navigateToSection(sectionIndex + 1)"
           @seek="navigateToFraction($event)"
+          @toggleBookmark="bookmarks.toggle(bookId, cfi ?? '', chapterTitle)"
         />
 
         <ReaderSidebar

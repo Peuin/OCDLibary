@@ -5,8 +5,6 @@ import {
   ArrowLeft,
   BookOpen,
   BookText,
-  Bookmark,
-  BookmarkCheck,
   CircleHelp,
   Clock3,
   Columns3,
@@ -28,8 +26,8 @@ import { useFullscreen } from '../../shared/composables/useFullscreen'
 const { t } = useI18n()
 
 const props = defineProps<{
+  showSidebarToggle?: boolean
   chapterTitle: string
-  isBookmarked: boolean
   settingsOpen: boolean
   footerMode: 0 | 1 | 2
   peekMode?: boolean
@@ -44,7 +42,6 @@ const emit = defineEmits<{
   back: []
   toggleSidebar: []
   toggleSearch: []
-  toggleBookmark: []
   'update:settingsOpen': [open: boolean]
   toggleFullscreen: []
   toggleHelp: []
@@ -103,31 +100,18 @@ function getFooterModeTooltip(mode: 0 | 1 | 2): string {
         <TooltipContent>{{ t('reader.header.goBack') }}</TooltipContent>
       </Tooltip>
 
-      <div class="viewer-sep" />
+      <template v-if="props.showSidebarToggle">
+        <div class="viewer-sep" />
 
-      <Tooltip>
-        <TooltipTrigger as-child>
-          <button class="viewer-btn" :aria-label="t('reader.header.tableOfContents')" @click="emit('toggleSidebar')">
-            <BookOpen :size="18" />
-          </button>
-        </TooltipTrigger>
-        <TooltipContent>{{ t('reader.header.tableOfContents') }}</TooltipContent>
-      </Tooltip>
-
-      <Tooltip>
-        <TooltipTrigger as-child>
-          <button
-            class="viewer-btn"
-            :class="isBookmarked ? '!text-primary' : ''"
-            :aria-label="t('reader.header.toggleBookmark')"
-            @click="emit('toggleBookmark')"
-          >
-            <BookmarkCheck v-if="isBookmarked" :size="18" />
-            <Bookmark v-else :size="18" />
-          </button>
-        </TooltipTrigger>
-        <TooltipContent>{{ t('reader.header.toggleBookmark') }}</TooltipContent>
-      </Tooltip>
+        <Tooltip>
+          <TooltipTrigger as-child>
+            <button class="viewer-btn" :aria-label="t('reader.header.tableOfContents')" @click="emit('toggleSidebar')">
+              <BookOpen :size="18" />
+            </button>
+          </TooltipTrigger>
+          <TooltipContent>{{ t('reader.header.tableOfContents') }}</TooltipContent>
+        </Tooltip>
+      </template>
     </div>
 
     <!-- Title: desktop/tablet only to avoid overlap on narrow mobile headers -->

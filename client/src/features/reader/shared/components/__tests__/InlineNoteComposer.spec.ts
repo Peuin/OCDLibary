@@ -44,13 +44,12 @@ function mountWithParent(initial = '') {
 }
 
 describe('InlineNoteComposer', () => {
-  it('shows a one-line note input with a send button and the right-click hint', () => {
+  it('shows a one-line note input with a send button', () => {
     const wrapper = mountComposer()
     const input = wrapper.get('[data-testid="inline-note-input"]')
     expect(input.attributes('rows')).toBe('1')
     expect(input.attributes('placeholder')).toBe('Add a note…')
     expect(wrapper.get('[data-testid="inline-note-send"]').attributes('disabled')).toBeDefined()
-    expect(wrapper.get('[data-testid="inline-note-hint"]').text()).toContain('Right-click')
   })
 
   it('focuses the input so the reader can type right after selecting', async () => {
@@ -140,10 +139,9 @@ describe('InlineNoteComposer', () => {
     expect(wrapper.emitted('commit')).toBeUndefined()
   })
 
-  it('shows the save error in place of the hint and keeps the text', () => {
+  it('shows the save error and keeps the text', () => {
     const wrapper = mountComposer({ modelValue: 'giữ chữ', saveFailed: true })
     expect(wrapper.get('[data-testid="inline-note-save-failed"]').attributes('role')).toBe('alert')
-    expect(wrapper.find('[data-testid="inline-note-hint"]').exists()).toBe(false)
     expect((wrapper.get('[data-testid="inline-note-input"]').element as HTMLTextAreaElement).value).toBe('giữ chữ')
   })
 

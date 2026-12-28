@@ -801,12 +801,10 @@ onUnmounted(() => {
   >
     <template #header>
       <PdfReaderHeader
+        :show-sidebar-toggle="sidebar.layout.value === 'sheet'"
         :title="headerTitle"
         :sidebar-open="sidebar.open.value"
         :settings-open="settingsOpen"
-        :bookmark-available="pdfBookmarks.available.value"
-        :bookmarked="pdfBookmarks.isCurrentPageBookmarked.value"
-        :bookmark-busy="pdfBookmarks.busy.value"
         :fullscreen="isFullscreen"
         :fullscreen-supported="isFullscreenSupported"
         :pinned="chromePinned"
@@ -814,7 +812,6 @@ onUnmounted(() => {
         @back="handleBack"
         @toggle-sidebar="handleToggleSidebar"
         @toggle-search="handleToggleSearch"
-        @toggle-bookmark="handleToggleBookmark"
         @toggle-fullscreen="toggleFullscreen"
         @toggle-pin="toggleChromePinned"
         @update:settings-open="handleSettingsOpen"
@@ -1031,10 +1028,14 @@ onUnmounted(() => {
         :percent="chrome.percent.value"
         :can-prev="chrome.canPrev.value"
         :can-next="chrome.canNext.value"
+        :bookmark-available="pdfBookmarks.available.value"
+        :bookmarked="pdfBookmarks.isCurrentPageBookmarked.value"
+        :bookmark-busy="pdfBookmarks.busy.value"
         @previous-page="handlePreviousPage"
         @next-page="handleNextPage"
         @seek="handleSeek"
         @go-to-page="handleGoToPage"
+        @toggle-bookmark="handleToggleBookmark"
       />
     </template>
 

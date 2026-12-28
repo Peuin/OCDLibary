@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
-import { ArrowLeft, BookOpen, Bookmark, BookmarkCheck, Maximize, Minimize, MoreHorizontal, Pin, PinOff, Search, Settings } from '@lucide/vue'
+import { ArrowLeft, BookOpen, Maximize, Minimize, MoreHorizontal, Pin, PinOff, Search, Settings } from '@lucide/vue'
 import { useMediaQuery } from '@vueuse/core'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -8,14 +8,11 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import ReaderSettingsSheet from '../../shared/components/ReaderSettingsSheet.vue'
 
 const props = defineProps<{
+  showSidebarToggle?: boolean
   /** Active outline entry, or the book title when the PDF has none. */
   title: string
   sidebarOpen: boolean
   settingsOpen: boolean
-  /** Bookmarks loaded: only then is the toggle shown. */
-  bookmarkAvailable: boolean
-  bookmarked: boolean
-  bookmarkBusy?: boolean
   fullscreen: boolean
   fullscreenSupported: boolean
   pinned: boolean
@@ -26,7 +23,6 @@ const emit = defineEmits<{
   back: []
   toggleSidebar: []
   toggleSearch: []
-  toggleBookmark: []
   toggleFullscreen: []
   togglePin: []
   'update:settingsOpen': [open: boolean]
@@ -50,10 +46,6 @@ function handleToggleSearch() {
   emit('toggleSearch')
 }
 
-function handleToggleBookmark() {
-  emit('toggleBookmark')
-}
-
 function handleToggleFullscreen() {
   emit('toggleFullscreen')
 }
@@ -72,10 +64,6 @@ function handleToggleSettings() {
 
 function handleStartReading() {
   emit('startReading')
-}
-
-function bookmarkLabel() {
-  return props.bookmarked ? t('reader.pdf.header.removeBookmark') : t('reader.pdf.header.addBookmark')
 }
 
 function fullscreenLabel() {
@@ -102,23 +90,25 @@ function pinLabel() {
         <TooltipContent>{{ t('reader.header.goBack') }}</TooltipContent>
       </Tooltip>
 
-      <div class="viewer-sep" />
+      <template v-if="props.showSidebarToggle">
+        <div class="viewer-sep" />
 
-      <Tooltip>
-        <TooltipTrigger as-child>
-          <button
-            type="button"
-            class="viewer-btn"
-            :class="props.sidebarOpen ? '!bg-muted !text-foreground' : ''"
-            :aria-label="t('reader.pdf.header.navigation')"
-            :aria-expanded="props.sidebarOpen"
-            @click="handleToggleSidebar"
-          >
-            <BookOpen :size="18" />
-          </button>
-        </TooltipTrigger>
-        <TooltipContent>{{ t('reader.pdf.header.navigation') }}</TooltipContent>
-      </Tooltip>
+        <Tooltip>
+          <TooltipTrigger as-child>
+            <button
+              type="button"
+              class="viewer-btn"
+              :class="props.sidebarOpen ? '!bg-muted !text-foreground' : ''"
+              :aria-label="t('reader.pdf.header.navigation')"
+              :aria-expanded="props.sidebarOpen"
+              @click="handleToggleSidebar"
+            >
+              <BookOpen :size="18" />
+            </button>
+          </TooltipTrigger>
+          <TooltipContent>{{ t('reader.pdf.header.navigation') }}</TooltipContent>
+        </Tooltip>
+      </template>
     </div>
 
     <div class="pointer-events-none absolute inset-x-0 top-0 hidden h-full items-center justify-center sm:flex">
@@ -147,25 +137,6 @@ function pinLabel() {
             </button>
           </TooltipTrigger>
           <TooltipContent>{{ t('common.search') }}</TooltipContent>
-        </Tooltip>
-
-        <Tooltip v-if="props.bookmarkAvailable">
-          <TooltipTrigger as-child>
-            <button
-              type="button"
-              class="viewer-btn"
-              :class="props.bookmarked ? '!text-primary' : ''"
-              :aria-label="bookmarkLabel()"
-              :aria-pressed="props.bookmarked"
-              :disabled="props.bookmarkBusy"
-              data-pdf-bookmark-toggle
-              @click="handleToggleBookmark"
-            >
-              <BookmarkCheck v-if="props.bookmarked" :size="18" />
-              <Bookmark v-else :size="18" />
-            </button>
-          </TooltipTrigger>
-          <TooltipContent>{{ bookmarkLabel() }}</TooltipContent>
         </Tooltip>
 
         <Tooltip v-if="props.fullscreenSupported">
@@ -227,20 +198,6 @@ function pinLabel() {
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" side="bottom" :side-offset="8" class="w-56 border-border bg-card p-1.5 shadow-xl">
             <button type="button" class="pdf-header-menu-item" @click="handleToggleSearch"><Search :size="15" /> {{ t('common.search') }}</button>
-            <button
-              v-if="props.bookmarkAvailable"
-              type="button"
-              class="pdf-header-menu-item"
-              :class="props.bookmarked ? 'text-primary' : ''"
-              :aria-pressed="props.bookmarked"
-              :disabled="props.bookmarkBusy"
-              data-pdf-bookmark-toggle
-              @click="handleToggleBookmark"
-            >
-              <BookmarkCheck v-if="props.bookmarked" :size="15" />
-              <Bookmark v-else :size="15" />
-              {{ bookmarkLabel() }}
-            </button>
             <button v-if="props.fullscreenSupported" type="button" class="pdf-header-menu-item" @click="handleToggleFullscreen">
               <Minimize v-if="props.fullscreen" :size="15" />
               <Maximize v-else :size="15" />

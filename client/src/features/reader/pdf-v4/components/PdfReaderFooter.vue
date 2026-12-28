@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ChevronLeft, ChevronRight, ChevronsUpDown } from '@lucide/vue'
+import { Bookmark, BookmarkCheck, ChevronLeft, ChevronRight, ChevronsUpDown } from '@lucide/vue'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 
 const props = defineProps<{
@@ -12,6 +12,10 @@ const props = defineProps<{
   percent: number
   canPrev: boolean
   canNext: boolean
+  /** Bookmarks loaded: only then is the toggle shown. */
+  bookmarkAvailable: boolean
+  bookmarked: boolean
+  bookmarkBusy?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -20,6 +24,7 @@ const emit = defineEmits<{
   /** 0–1 along the document. */
   seek: [fraction: number]
   goToPage: [page: number]
+  toggleBookmark: []
 }>()
 
 const { t } = useI18n()
@@ -46,6 +51,14 @@ function handlePrevious() {
 
 function handleNext() {
   emit('nextPage')
+}
+
+function handleToggleBookmark() {
+  emit('toggleBookmark')
+}
+
+function bookmarkLabel() {
+  return props.bookmarked ? t('reader.pdf.header.removeBookmark') : t('reader.pdf.header.addBookmark')
 }
 
 function handleSeek(event: Event) {
@@ -165,6 +178,25 @@ function handlePageInputBlur() {
         </button>
       </TooltipTrigger>
       <TooltipContent>{{ t('reader.pdf.toolbar.nextPage') }}</TooltipContent>
+    </Tooltip>
+
+    <Tooltip v-if="props.bookmarkAvailable">
+      <TooltipTrigger as-child>
+        <button
+          type="button"
+          class="viewer-btn"
+          :class="props.bookmarked ? '!text-primary' : ''"
+          :aria-label="bookmarkLabel()"
+          :aria-pressed="props.bookmarked"
+          :disabled="props.bookmarkBusy"
+          data-pdf-bookmark-toggle
+          @click="handleToggleBookmark"
+        >
+          <BookmarkCheck v-if="props.bookmarked" :size="18" />
+          <Bookmark v-else :size="18" />
+        </button>
+      </TooltipTrigger>
+      <TooltipContent>{{ bookmarkLabel() }}</TooltipContent>
     </Tooltip>
   </footer>
 </template>

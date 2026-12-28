@@ -12,7 +12,17 @@ const passthrough = defineComponent({
 
 function mountFooter(overrides: Record<string, unknown> = {}) {
   return mount(PdfReaderFooter, {
-    props: { pageStart: 12, pageEnd: 12, totalPages: 200, percent: 6, canPrev: true, canNext: true, ...overrides },
+    props: {
+      pageStart: 12,
+      pageEnd: 12,
+      totalPages: 200,
+      percent: 6,
+      canPrev: true,
+      canNext: true,
+      bookmarkAvailable: true,
+      bookmarked: false,
+      ...overrides,
+    },
     global: { stubs: { Tooltip: passthrough, TooltipTrigger: passthrough, TooltipContent: passthrough } },
     attachTo: document.body,
   })
@@ -54,6 +64,26 @@ describe('PdfReaderFooter', () => {
     await slider.trigger('change')
 
     expect(wrapper.emitted('seek')).toEqual([[0.5]])
+    wrapper.unmount()
+  })
+
+  it('hides the bookmark toggle until bookmarks have loaded', () => {
+    const wrapper = mountFooter({ bookmarkAvailable: false })
+
+    expect(wrapper.find('[data-pdf-bookmark-toggle]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('shows the bookmarked state and emits a toggle', async () => {
+    const wrapper = mountFooter({ bookmarked: true })
+    const toggle = wrapper.get('[data-pdf-bookmark-toggle]')
+
+    expect(toggle.attributes('aria-label')).toBe('Remove bookmark from this page')
+    expect(toggle.attributes('aria-pressed')).toBe('true')
+    expect(toggle.classes()).toContain('!text-primary')
+    await toggle.trigger('click')
+
+    expect(wrapper.emitted('toggleBookmark')).toHaveLength(1)
     wrapper.unmount()
   })
 

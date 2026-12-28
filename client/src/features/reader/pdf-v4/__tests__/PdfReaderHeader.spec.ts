@@ -33,8 +33,6 @@ function mountHeader(overrides: Record<string, unknown> = {}) {
       title: 'Chapter 3',
       sidebarOpen: false,
       settingsOpen: false,
-      bookmarkAvailable: true,
-      bookmarked: false,
       fullscreen: false,
       fullscreenSupported: true,
       pinned: true,
@@ -67,14 +65,25 @@ describe('PdfReaderHeader', () => {
     compact.value = false
   })
 
+  it('keeps the contents trigger and separator only when the sidebar rail is absent', async () => {
+    const wrapper = mountHeader({ showSidebarToggle: true })
+    const trigger = 'button[aria-label="Navigation and contents"]'
+    expect(wrapper.find('.viewer-sep').exists()).toBe(true)
+    await wrapper.get(trigger).trigger('click')
+    expect(wrapper.emitted('toggleSidebar')).toHaveLength(1)
+
+    await wrapper.setProps({ showSidebarToggle: false })
+    expect(wrapper.find(trigger).exists()).toBe(false)
+    expect(wrapper.find('.viewer-sep').exists()).toBe(false)
+    expect(wrapper.find('button[aria-label="Go back"]').exists()).toBe(true)
+  })
+
   it('orders the buttons like the EPUB header', () => {
     const wrapper = mountHeader()
 
     expect(buttonLabels(wrapper)).toEqual([
       'Go back',
-      'Navigation and contents',
       'Search',
-      'Bookmark this page',
       'Enter fullscreen',
       'Unpin reader controls',
       'PDF settings',
@@ -83,35 +92,15 @@ describe('PdfReaderHeader', () => {
     expect(wrapper.get('header').classes()).toEqual(expect.arrayContaining(['h-10', 'sm:h-11']))
   })
 
-  it('hides the bookmark toggle until bookmarks have loaded', () => {
-    const wrapper = mountHeader({ bookmarkAvailable: false })
-
-    expect(wrapper.find('[data-pdf-bookmark-toggle]').exists()).toBe(false)
-  })
-
-  it('shows the bookmarked state and emits a toggle', async () => {
-    const wrapper = mountHeader({ bookmarked: true })
-    const toggle = wrapper.get('[data-pdf-bookmark-toggle]')
-
-    expect(toggle.attributes('aria-label')).toBe('Remove bookmark from this page')
-    expect(toggle.attributes('aria-pressed')).toBe('true')
-    expect(toggle.classes()).toContain('!text-primary')
-    await toggle.trigger('click')
-
-    expect(wrapper.emitted('toggleBookmark')).toHaveLength(1)
-  })
-
   it('emits navigation, search, fullscreen and pin actions', async () => {
     const wrapper = mountHeader({ pinned: false })
 
     await wrapper.get('button[aria-label="Go back"]').trigger('click')
-    await wrapper.get('button[aria-label="Navigation and contents"]').trigger('click')
     await wrapper.get('button[aria-label="Search"]').trigger('click')
     await wrapper.get('button[aria-label="Enter fullscreen"]').trigger('click')
     await wrapper.get('button[aria-label="Pin reader controls"]').trigger('click')
 
     expect(wrapper.emitted('back')).toHaveLength(1)
-    expect(wrapper.emitted('toggleSidebar')).toHaveLength(1)
     expect(wrapper.emitted('toggleSearch')).toHaveLength(1)
     expect(wrapper.emitted('toggleFullscreen')).toHaveLength(1)
     expect(wrapper.emitted('togglePin')).toHaveLength(1)

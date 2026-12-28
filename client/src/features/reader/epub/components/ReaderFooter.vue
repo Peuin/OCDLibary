@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ChevronLeft, ChevronRight, ChevronsUpDown } from '@lucide/vue'
+import { Bookmark, BookmarkCheck, ChevronLeft, ChevronRight, ChevronsUpDown } from '@lucide/vue'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 
 const { t } = useI18n()
@@ -15,17 +15,23 @@ const props = defineProps<{
   chapterEndFraction: number
   locationTotal: number
   navigationLocked?: boolean
+  isBookmarked: boolean
 }>()
 
 const emit = defineEmits<{
   prevSection: []
   nextSection: []
   seek: [fraction: number]
+  toggleBookmark: []
 }>()
 
 const showGoToInput = ref(false)
 const goToValue = ref('')
 const goToInputRef = ref<HTMLInputElement | null>(null)
+
+function handleToggleBookmark() {
+  emit('toggleBookmark')
+}
 
 function onSeek(e: Event) {
   if (props.navigationLocked) return
@@ -183,6 +189,23 @@ watch(
         </button>
       </TooltipTrigger>
       <TooltipContent>{{ t('reader.footer.nextSection') }}</TooltipContent>
+    </Tooltip>
+
+    <Tooltip>
+      <TooltipTrigger as-child>
+        <button
+          type="button"
+          class="viewer-btn"
+          :class="isBookmarked ? '!text-primary' : ''"
+          :aria-label="t('reader.header.toggleBookmark')"
+          :aria-pressed="isBookmarked"
+          @click="handleToggleBookmark"
+        >
+          <BookmarkCheck v-if="isBookmarked" :size="18" />
+          <Bookmark v-else :size="18" />
+        </button>
+      </TooltipTrigger>
+      <TooltipContent>{{ t('reader.header.toggleBookmark') }}</TooltipContent>
     </Tooltip>
   </footer>
 </template>

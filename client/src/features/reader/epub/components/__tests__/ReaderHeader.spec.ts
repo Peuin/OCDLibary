@@ -40,7 +40,6 @@ function mountHeader(props: Record<string, unknown> = {}) {
   return mount(ReaderHeader, {
     props: {
       chapterTitle: 'Chapter 4',
-      isBookmarked: false,
       settingsOpen: false,
       footerMode: 0,
       ...props,
@@ -51,12 +50,23 @@ function mountHeader(props: Record<string, unknown> = {}) {
 }
 
 describe('ReaderHeader', () => {
+  it('keeps the contents trigger and separator only when the sidebar rail is absent', async () => {
+    const wrapper = mountHeader({ showSidebarToggle: true })
+    const trigger = 'button[aria-label="Table of contents"]'
+    expect(wrapper.find('.viewer-sep').exists()).toBe(true)
+    await wrapper.get(trigger).trigger('click')
+    expect(wrapper.emitted('toggleSidebar')).toHaveLength(1)
+
+    await wrapper.setProps({ showSidebarToggle: false })
+    expect(wrapper.find(trigger).exists()).toBe(false)
+    expect(wrapper.find('.viewer-sep').exists()).toBe(false)
+    expect(wrapper.find('button[aria-label="Go back"]').exists()).toBe(true)
+  })
+
   it('emits main toolbar actions', async () => {
     const wrapper = mountHeader()
 
     await wrapper.get('button[aria-label="Go back"]').trigger('click')
-    await wrapper.get('button[aria-label="Table of contents"]').trigger('click')
-    await wrapper.get('button[aria-label="Toggle bookmark"]').trigger('click')
     await wrapper.get('button[aria-label="Search"]').trigger('click')
     await wrapper.get('button[aria-label="Cycle footer info mode"]').trigger('click')
     await wrapper.get('button[aria-label="Keyboard Shortcuts"]').trigger('click')
@@ -65,8 +75,6 @@ describe('ReaderHeader', () => {
     await wrapper.get('button[aria-label="Pin menu"]').trigger('click')
 
     expect(wrapper.emitted('back')?.length).toBe(1)
-    expect(wrapper.emitted('toggleSidebar')?.length).toBe(1)
-    expect(wrapper.emitted('toggleBookmark')?.length).toBe(1)
     expect(wrapper.emitted('toggleSearch')?.length).toBe(1)
     expect(wrapper.emitted('cycleFooterMode')?.length).toBe(1)
     expect(wrapper.emitted('toggleHelp')?.length).toBe(1)
@@ -142,7 +150,6 @@ describe('ReaderHeader', () => {
     const wrapper = mount(ReaderHeader, {
       props: {
         chapterTitle: 'Chapter 4',
-        isBookmarked: true,
         settingsOpen: false,
         footerMode: 0,
         isTtsAvailable: false,
