@@ -13,6 +13,8 @@ const image = (id: number, title = ''): HoaThienLienImage => ({
   title,
   description: '',
   date: null,
+  fileUrl: `/api/v1/hoa-thien-lien/${id}/file`,
+  thumbnailUrl: `/api/v1/hoa-thien-lien/${id}/thumbnail`,
   originalFileName: `anh-${id}.webp`,
   format: 'webp',
   width: 1200,

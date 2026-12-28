@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, RouterLinkStub, type VueWrapper } from '@vue/test-utils'
 import type { HoaThienLienDetails, HoaThienLienDisplay } from '@bookorbit/types'
 import { defineComponent, h } from 'vue'
+import { setI18nLocale } from '@/i18n'
 import HoaThienLienWidget from '../HoaThienLienWidget.vue'
 import ImagesWidget from '../ImagesWidget.vue'
 
@@ -10,12 +11,12 @@ const Row = defineComponent({ render: () => h('div', [h(HoaThienLienWidget), h(I
 const api = vi.hoisted(() => vi.fn<(input: string, init?: RequestInit) => Promise<Response>>())
 vi.mock('@/lib/api', () => ({ api }))
 
-const permissions = vi.hoisted(() => ({ manage: true }))
+const permissions = vi.hoisted(() => ({ manage: true, demo: false }))
 vi.mock('@/features/auth/composables/usePermissions', () => ({
-  usePermissions: () => ({ hasPermission: () => permissions.manage }),
+  usePermissions: () => ({ hasPermission: () => permissions.manage, isDemoRestrictedAccount: { value: permissions.demo } }),
 }))
 
-let details: Partial<HoaThienLienDetails>
+let details: Partial<HoaThienLienDetails> & { originalFileName?: string }
 
 const image = (id: number) => ({
   title: '',
@@ -53,6 +54,7 @@ describe('home page image widgets', () => {
     gallery = [1, 2]
     pictures = []
     details = {}
+    permissions.demo = false
     failing = false
     api.mockReset().mockImplementation(async (url) => {
       if (failing) return new Response('{}', { status: 500 })
@@ -118,6 +120,7 @@ describe('home page image widgets', () => {
     failing = true
     await vi.advanceTimersByTimeAsync(5000)
     expect(shownId()).toBe('/api/v1/hoa-thien-lien/1/file')
+    permissions.demo = false
     failing = false
     await vi.advanceTimersByTimeAsync(5000)
     expect(shownId()).toBe('/api/v1/hoa-thien-lien/2/file')
@@ -202,6 +205,7 @@ describe('home page image widgets', () => {
   it('recovers from a failed first load', async () => {
     failing = true
     await mountWidget()
+    permissions.demo = false
     failing = false
     await wrapper.get('[role="alert"] button').trigger('click')
     await flushPromises()
@@ -215,6 +219,121 @@ describe('home page image widgets', () => {
       button!.click()
       await flushPromises()
     }
+
+    async function openCard(card = 'hoa-thien-lien-widget', manage = true) {
+      pictures = [11, 12]
+      await mountWidget(manage)
+      await wrapper.get(`[data-testid="${card}"] a`).trigger('click')
+      await flushPromises()
+    }
+
+    it('uses Vietnamese labels in the viewer and editor, including errors', async () => {
+      try {
+        await setI18nLocale('vi')
+        await openCard()
+        expect(dialog().querySelector('p')?.textContent).toBe('Chưa có mô tả')
+        for (const name of ['Đóng', 'Ảnh trước', 'Ảnh sau']) {
+          expect(dialog().querySelector(`[aria-label="${name}"]`)).not.toBeNull()
+        }
+        await click('Phát')
+        await click('Tạm dừng')
+        await click('Sửa')
+        expect([...dialog().querySelectorAll('label')].map((label) => label.textContent?.trim())).toEqual(['Tiêu đề', 'Ngày', 'Mô tả'])
+        expect(dialog().querySelector('input[placeholder]')?.getAttribute('placeholder')).toBe('13/12 hoặc 1542-1591')
+        api.mockResolvedValueOnce(new Response(null, { status: 500 }))
+        await click('Lưu')
+        expect(dialog().querySelector('[role=alert]')?.textContent).toBe('Không thể lưu nội dung')
+        await click('Hủy')
+      } finally {
+        await setI18nLocale('en')
+      }
+    })
+
+    it.each([
+      [false, false],
+      [true, true],
+    ])('blocks editing for manage=%s demo=%s', async (manage, demo) => {
+      permissions.demo = demo
+      await openCard('hoa-thien-lien-widget', manage)
+      expect(dialog().textContent).not.toContain('Edit')
+    })
+
+    it.each([
+      ['hoa-thien-lien-widget', 1],
+      ['images-widget', 11],
+    ] as const)('saves inline and updates %s', async (card, id) => {
+      details = { date: '2026' }
+      await openCard(card)
+      await click('Play')
+      await click('Edit')
+      const fields = dialog().querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input,textarea')
+      const values = ['Rose', '', 'Bình an nhé!\n\nPeace be with you.']
+      fields.forEach((field, i) => {
+        field.value = values[i]!
+        field.dispatchEvent(new Event('input', { bubbles: true }))
+        for (const key of ['ArrowLeft', 'ArrowRight']) {
+          const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })
+          field.dispatchEvent(event)
+          expect(event.defaultPrevented).toBe(false)
+        }
+      })
+      await vi.advanceTimersByTimeAsync(5000)
+      expect(src()).toContain(`/${id}/file`)
+      const body = { title: 'Rose', description: 'Bình an nhé!\n\nPeace be with you.', date: null }
+      api.mockResolvedValueOnce(Response.json({ ...image(id), ...body }))
+      await click('Save')
+      expect(api).toHaveBeenLastCalledWith(`/api/v1/hoa-thien-lien/${id}`, expect.objectContaining({ method: 'PATCH', body: JSON.stringify(body) }))
+      expect(dialog().querySelector('h2')?.textContent).toBe('Rose')
+      expect(dialog().querySelector('p')?.textContent).toBe(body.description)
+      expect(wrapper.get(`[data-testid="${card}"]`).text()).toContain('Rose')
+      await click('Next image')
+      await click('Previous image')
+      expect(dialog().querySelector('h2')?.textContent).toBe('Rose')
+    })
+
+    it('locks submission, keeps failed drafts and cancels without changing the image', async () => {
+      await openCard()
+      await click('Edit')
+      const field = dialog().querySelector('textarea')!
+      field.value = 'Draft'
+      field.dispatchEvent(new Event('input', { bubbles: true }))
+      let finish!: (response: Response) => void
+      api.mockImplementationOnce(
+        () =>
+          new Promise<Response>((resolve) => {
+            finish = resolve
+          }),
+      )
+      await click('Save')
+      expect(dialog().querySelector<HTMLButtonElement>('button[type=submit]')?.disabled).toBe(true)
+      finish(new Response(null, { status: 403 }))
+      await flushPromises()
+      expect(dialog().querySelector('[role=alert]')?.textContent).toContain('Could not save')
+      expect(dialog().querySelector('textarea')?.value).toBe('Draft')
+      await click('Cancel')
+      expect(dialog().textContent).not.toContain('Draft')
+    })
+
+    it('simplifies the imported slide filename only for display', async () => {
+      details = { originalFileName: '1. HTL_Thánh Gioan Thánh Giá.pptx.png' }
+      await mountWidget()
+      await wrapper.get('[data-testid="hoa-thien-lien-widget"] a').trigger('click')
+      await flushPromises()
+      expect(dialog().querySelector('h2')?.textContent).toBe('Thánh Gioan Thánh Giá')
+      expect(dialog().querySelector('img')?.alt).toBe('Thánh Gioan Thánh Giá')
+    })
+
+    it.each([
+      ['hoa-thien-lien-widget', ''],
+      ['images-widget', '  \n  '],
+    ])('shows a placeholder for an empty description in %s', async (card, description) => {
+      pictures = [11]
+      details = { title: 'Rose', description }
+      await mountWidget(false)
+      await wrapper.get(`[data-testid="${card}"] a`).trigger('click')
+      await flushPromises()
+      expect(dialog().querySelector('p')?.textContent).toBe('No description')
+    })
 
     it.each([
       ['hoa-thien-lien-quote', 'p:last-child', 'hoa-thien-lien', 1],
@@ -270,14 +389,14 @@ describe('home page image widgets', () => {
       expect(dialog().querySelector('[aria-live]')?.textContent).toBe('2 / 101')
     })
 
-    it('only offers close for a single image and preserves manual pause', async () => {
+    it('only offers close to a reader for a single image and preserves manual pause', async () => {
       pictures = [11]
-      await mountWidget()
+      await mountWidget(false)
       await wrapper.get('[data-testid="hoa-thien-lien-pause"]').trigger('click')
       await wrapper.get('[data-testid="images-widget"] a').trigger('click')
       await flushPromises()
       expect(dialog().querySelectorAll('button')).toHaveLength(1)
-      expect(dialog().querySelector('p')).toBeNull()
+      expect(dialog().querySelector('p')?.textContent).toBe('No description')
       await click('Close')
       await vi.advanceTimersByTimeAsync(10000)
       expect(randomCalls()).toHaveLength(1)

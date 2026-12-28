@@ -3021,6 +3021,8 @@
     "hoaThienLien": {
       "title": "Hoa thiêng liêng",
       "viewer": {
+        "saving": "Saving...",
+        "noDescription": "No description",
         "previous": "Previous image",
         "next": "Next image",
         "play": "Play",

@@ -12,6 +12,16 @@ import { api } from '@/lib/api'
 const ENDPOINT = '/api/v1/hoa-thien-lien'
 const PAGE_SIZE = 24
 
+export async function patchImageDetails(id: number, details: HoaThienLienDetails): Promise<HoaThienLienImage | null> {
+  const res = await api(`${ENDPOINT}/${id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(details),
+  })
+  if (!res.ok) return null
+  return res.json()
+}
+
 export const HOA_THIEN_LIEN_ACCEPT = Object.values(HOA_THIEN_LIEN_MIME_TYPES).join(',')
 
 export type HoaThienLienUploadError = 'tooLarge' | 'duplicate' | 'unsupported' | 'failed'
@@ -103,13 +113,8 @@ export function useHoaThienLien(folder: HoaThienLienFolder = 'hoa-thien-lien') {
 
   async function updateDetails(id: number, details: HoaThienLienDetails): Promise<boolean> {
     try {
-      const res = await api(`${ENDPOINT}/${id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(details),
-      })
-      if (!res.ok) return false
-      const updated: HoaThienLienImage = await res.json()
+      const updated = await patchImageDetails(id, details)
+      if (!updated) return false
       images.value = images.value.map((image) => (image.id === id ? updated : image))
       return true
     } catch {

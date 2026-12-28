@@ -95,6 +95,11 @@ function openViewer(event: MouseEvent, image: HoaThienLienImage) {
   viewed.value = image
 }
 
+function updateViewed(updated: HoaThienLienImage) {
+  images.value = images.value.map((item) => (item.id === updated.id ? updated : item))
+  viewed.value = updated
+}
+
 function closeViewer() {
   viewed.value = null
 }
@@ -265,7 +270,7 @@ async function confirmDelete() {
       </Button>
     </div>
 
-    <HoaThienLienViewer :image="viewed" @close="closeViewer" />
+    <HoaThienLienViewer :image="viewed" @updated="updateViewed" @close="closeViewer" />
     <HoaThienLienEditDialog :image="editing" :folder="folder" :busy="savingDetails" @save="saveDetails" @cancel="cancelEdit" />
     <ConfirmDialog
       :open="pendingDelete !== null"

@@ -20,7 +20,7 @@ const props = defineProps<{
 
 const { t } = useI18n()
 const { hasPermission } = usePermissions()
-const { viewerOpen, display, loading, loadFailed, paused, canRotate, togglePause, reload } = useHoaThienLienSlideshow()
+const { image, picture, viewerOpen, display, loading, loadFailed, paused, canRotate, togglePause, reload } = useHoaThienLienSlideshow()
 
 const canManage = computed(() => hasPermission('manage_app_settings'))
 
@@ -52,6 +52,11 @@ watch(
 
 function openViewer(item: HoaThienLienImage) {
   viewed.value = item
+}
+
+function updateCard(updated: HoaThienLienImage) {
+  if (props.folder === 'hinh-anh') picture.value = updated
+  else image.value = updated
 }
 
 function closeViewer() {
@@ -114,6 +119,6 @@ const transition = computed(() => ({
       <Pause v-else :size="13" aria-hidden="true" />
     </button>
 
-    <HoaThienLienViewer :folder="folder" :image="viewed" @close="closeViewer" />
+    <HoaThienLienViewer :folder="folder" :image="viewed" @updated="updateCard" @close="closeViewer" />
   </div>
 </template>
