@@ -8026,6 +8026,7 @@
     },
     "sidebar": {
       "dashboard": "Dashboard",
+      "intro": "About the Order",
       "authors": "Authors",
       "series": "Series",
       "tools": "Tools",
@@ -12352,6 +12353,7 @@
   },
   "titles": {
     "dashboard": "Dashboard",
+    "intro": "About the Order",
     "images": "Images",
     "libraries": "Libraries",
     "podcastLibraries": "Podcast Libraries",
@@ -12606,6 +12608,38 @@
       "next": "Next",
       "back": "Back",
       "done": "Done"
+    }
+  },
+  "intro": {
+    "breadcrumb": "Breadcrumb",
+    "breadcrumbHome": "Home",
+    "sectionNav": "Page sections",
+    "heroActions": "Jump to a section",
+    "milestones": "Key dates",
+    "vietnam": {
+      "filterLabel": "Filter communities",
+      "all": "All ({count})",
+      "empty": "No community in this group yet."
+    },
+    "saints": {
+      "seeAll": "See all {count}",
+      "dialogTitle": "Saints and Blesseds of Carmel",
+      "dialogDescription": "From the Hoa thiêng liêng slides sent by the Order.",
+      "saints": "Saints",
+      "blesseds": "Blesseds and religious",
+      "feast": "Feast day {date}"
+    },
+    "gallery": {
+      "source": "Order library",
+      "empty": "No pictures in the library yet.",
+      "loadFailed": "Pictures could not be loaded.",
+      "open": "Open picture {title}"
+    },
+    "flower": {
+      "subtitle": "Daily meditation",
+      "shuffle": "Change flower",
+      "fallbackNote": "From the Order slides",
+      "open": "Open the full picture"
     }
   }
 }

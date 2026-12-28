@@ -8026,6 +8026,7 @@
     },
     "sidebar": {
       "dashboard": "Tổng quan",
+      "intro": "Giới thiệu Dòng",
       "authors": "Tác giả",
       "series": "Bộ sách",
       "tools": "Công cụ",
@@ -12352,6 +12353,7 @@
   },
   "titles": {
     "dashboard": "Tổng quan",
+    "intro": "Giới thiệu Dòng",
     "images": "Hình ảnh",
     "libraries": "Thư viện",
     "podcastLibraries": "Thư viện podcast",
@@ -12606,6 +12608,38 @@
       "next": "Tiếp",
       "back": "Quay lại",
       "done": "Xong"
+    }
+  },
+  "intro": {
+    "breadcrumb": "Đường dẫn trang",
+    "breadcrumbHome": "Trang chủ",
+    "sectionNav": "Mục lục trang",
+    "heroActions": "Đi nhanh tới mục",
+    "milestones": "Các mốc thời gian",
+    "vietnam": {
+      "filterLabel": "Lọc cộng đoàn",
+      "all": "Tất cả ({count})",
+      "empty": "Chưa có cộng đoàn trong nhóm này."
+    },
+    "saints": {
+      "seeAll": "Xem trọn bộ {count} vị",
+      "dialogTitle": "Các Thánh & Chân phước Dòng Cát Minh",
+      "dialogDescription": "Theo bộ slide Hoa thiêng liêng do Dòng gửi.",
+      "saints": "Các Thánh",
+      "blesseds": "Chân phước & Tu sĩ",
+      "feast": "Mừng kính {date}"
+    },
+    "gallery": {
+      "source": "Thư viện của Dòng",
+      "empty": "Thư viện chưa có hình ảnh.",
+      "loadFailed": "Không tải được hình ảnh.",
+      "open": "Mở ảnh {title}"
+    },
+    "flower": {
+      "subtitle": "Suy niệm mỗi ngày",
+      "shuffle": "Đổi hoa",
+      "fallbackNote": "Trích bộ slide của Dòng",
+      "open": "Mở ảnh đầy đủ"
     }
   }
 }

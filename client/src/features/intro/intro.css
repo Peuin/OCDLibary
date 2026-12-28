@@ -1,0 +1,147 @@
+/*
+ * GD1-30 "Giới thiệu Dòng" page. Carmel palette from the Stitch mockup:
+ * brown #905127, ivory #FAF7F2, bronze gold #C88D48. Card surfaces use the theme
+ * tokens so the page follows light and dark mode; only the accents are fixed.
+ * Not scoped: the saints dialog is teleported out of the page and needs the same classes.
+ */
+.intro-page {
+  --intro-brown: #905127;
+  --intro-ivory: #faf7f2;
+  --intro-gold: #c88d48;
+  --intro-accent: #905127;
+  --intro-card: color-mix(in oklab, var(--intro-ivory) 70%, var(--card));
+  --intro-tile: color-mix(in oklab, var(--intro-gold) 16%, var(--card));
+}
+
+.dark .intro-page {
+  --intro-accent: #dca46a;
+  --intro-card: var(--card);
+  --intro-tile: color-mix(in oklab, var(--intro-gold) 22%, var(--card));
+}
+
+.intro-page .intro-card {
+  background: var(--intro-card);
+  border: 1px solid color-mix(in oklab, var(--intro-gold) 22%, var(--border));
+  border-radius: 0.875rem;
+  box-shadow: 0 1px 2px rgb(60 30 10 / 0.05);
+}
+
+.intro-page .intro-pill {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  border-radius: 9999px;
+  border: 1px solid color-mix(in oklab, var(--intro-gold) 40%, var(--border));
+  background: var(--intro-card);
+  padding: 0.3rem 0.85rem;
+  font-size: 0.8125rem;
+  color: var(--foreground);
+  transition:
+    background-color 150ms,
+    color 150ms,
+    border-color 150ms;
+}
+
+.intro-page .intro-pill:hover {
+  border-color: var(--intro-gold);
+  background: var(--intro-tile);
+}
+
+.intro-page .intro-pill:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.intro-page .intro-pill[data-active] {
+  border-color: var(--intro-brown);
+  background: var(--intro-brown);
+  color: #fff;
+}
+
+.intro-page .intro-chip {
+  border-radius: 9999px;
+  background: var(--intro-tile);
+  padding: 0.15rem 0.6rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--intro-accent);
+}
+
+.intro-page .intro-icon-tile {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.625rem;
+  background: var(--intro-tile);
+  color: var(--intro-accent);
+}
+
+.intro-page .intro-medallion {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  border: 2px solid var(--intro-gold);
+  background: radial-gradient(circle at 30% 25%, #b5763f, var(--intro-brown) 70%);
+  font-family: var(--font-serif, serif);
+  font-weight: 600;
+  color: #fff6ea;
+}
+
+.intro-page .intro-hero {
+  background:
+    radial-gradient(circle at 85% 15%, rgb(200 141 72 / 0.45), transparent 55%),
+    radial-gradient(circle at 10% 100%, rgb(40 18 6 / 0.55), transparent 60%),
+    linear-gradient(135deg, #6e3a18 0%, var(--intro-brown) 55%, #5a2f14 100%);
+}
+
+.intro-page .intro-hero-primary,
+.intro-page .intro-hero-secondary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  border-radius: 0.5rem;
+  padding: 0.55rem 1rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  transition:
+    background-color 150ms,
+    transform 150ms;
+}
+
+.intro-page .intro-hero-primary {
+  background: var(--intro-gold);
+  color: #2b1608;
+}
+
+.intro-page .intro-hero-primary:hover {
+  background: #d69c58;
+}
+
+.intro-page .intro-hero-secondary {
+  border: 1px solid rgb(255 255 255 / 0.55);
+  color: #fff;
+}
+
+.intro-page .intro-hero-secondary:hover {
+  background: rgb(255 255 255 / 0.12);
+}
+
+.intro-page .intro-hero-primary:focus-visible,
+.intro-page .intro-hero-secondary:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+.intro-page .intro-flower {
+  background: radial-gradient(circle at 90% 0%, rgb(200 141 72 / 0.35), transparent 50%), linear-gradient(160deg, #6b3416 0%, #4a2410 100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .intro-page *,
+  .intro-page *::before {
+    transition: none !important;
+  }
+}

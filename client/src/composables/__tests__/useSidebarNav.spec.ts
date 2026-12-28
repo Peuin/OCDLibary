@@ -69,13 +69,13 @@ describe('sidebar nav registry', () => {
   })
 
   it('shows only ungated destinations to a user with no permissions', () => {
-    expect(allowedIds(makeContext())).toEqual(['dashboard', 'authors', 'series', 'annotations'])
+    expect(allowedIds(makeContext())).toEqual(['dashboard', 'intro', 'authors', 'series', 'annotations'])
   })
 
-  it('places Dashboard, Book Dock, Requests, Tools and the podcast Queue in the primary zone, above the entity sections', () => {
+  it('places Dashboard, About the Order, Book Dock, Requests, Tools and the podcast Queue in the primary zone, above the entity sections', () => {
     const primary = SIDEBAR_NAV_REGISTRY.filter((candidate) => candidate.zone === 'primary').map((candidate) => candidate.id)
 
-    expect(primary).toEqual(['dashboard', 'book-dock', 'book-requests', 'tools', 'podcast-queue'])
+    expect(primary).toEqual(['dashboard', 'intro', 'book-dock', 'book-requests', 'tools', 'podcast-queue'])
   })
 
   it('leaves Statistics and Achievements to the header', () => {
@@ -217,7 +217,7 @@ describe('sidebar nav registry', () => {
     const podcastModeIds = SIDEBAR_NAV_REGISTRY.filter((candidate) => entryVisibleInMode(candidate, 'podcasts')).map((candidate) => candidate.id)
     const booksModeIds = SIDEBAR_NAV_REGISTRY.filter((candidate) => entryVisibleInMode(candidate, 'books')).map((candidate) => candidate.id)
 
-    expect(podcastModeIds).toEqual(['dashboard', 'podcast-queue'])
-    expect(booksModeIds).toEqual(['dashboard', 'book-dock', 'book-requests', 'tools', 'authors', 'series', 'annotations'])
+    expect(podcastModeIds).toEqual(['dashboard', 'intro', 'podcast-queue'])
+    expect(booksModeIds).toEqual(['dashboard', 'intro', 'book-dock', 'book-requests', 'tools', 'authors', 'series', 'annotations'])
   })
 })

@@ -205,6 +205,12 @@ export const routes: RouteRecordRaw[] = [
         meta: { title: () => t('titles.dashboard') },
       },
       {
+        path: '/gioi-thieu',
+        name: 'intro',
+        component: () => import('@/features/intro/IntroView.vue'),
+        meta: { title: () => t('titles.intro') },
+      },
+      {
         path: '/settings',
         component: () => import('@/views/SettingsView.vue'),
         children: [
