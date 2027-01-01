@@ -17,6 +17,7 @@ import { normalizeAppearanceTab, type AppearanceTab } from '@/features/settings/
 import { normalizeIntegrationTab, type IntegrationTab } from '@/features/settings/lib/integration-tabs'
 import { i18n } from '@/i18n'
 import { registerAuthGuard } from './guards/auth.guard'
+import { introEditGuard } from '@/features/intro/lib/intro-access'
 import { registerRouteTitleHook } from './title-resolver'
 
 const t = i18n.global.t
@@ -209,6 +210,15 @@ export const routes: RouteRecordRaw[] = [
         name: 'intro',
         component: () => import('@/features/intro/IntroView.vue'),
         meta: { title: () => t('titles.intro') },
+      },
+      {
+        // Admin editor (SCRUM-133). The guard runs before the lazy chunk is fetched, so readers never
+        // download the editor; demo accounts are refused even with ManageAppSettings.
+        path: '/gioi-thieu/chinh-sua',
+        name: 'intro-edit',
+        component: () => import('@/features/intro/editor/IntroEditorView.vue'),
+        meta: { title: () => t('titles.introEdit') },
+        beforeEnter: introEditGuard,
       },
       {
         path: '/settings',
@@ -416,12 +426,7 @@ export const routes: RouteRecordRaw[] = [
           {
             path: 'library/hoa-thien-lien',
             name: 'settings-hoa-thien-lien',
-            component: () => import('@/features/settings/HoaThienLienSettings.vue'),
-            meta: {
-              maxWidth: 'max-w-[100rem]',
-              title: () => t('settings.hoaThienLien.title'),
-              requiredPermission: Permission.ManageAppSettings,
-            },
+            redirect: (to) => ({ name: 'settings-images', query: { ...to.query, tab: 'hoa-thien-lien' } }),
           },
           {
             path: 'library/images',

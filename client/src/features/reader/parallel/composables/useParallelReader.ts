@@ -47,9 +47,13 @@ const PREFERENCE_SAVE_DELAY_MS = 600
 
 export function useParallelReader(options: ParallelReaderOptions) {
   const { hasPermission } = usePermissions()
-  const canTranslate = computed(() => hasPermission(Permission.ReaderAiTranslate))
-
+  // Reading AI translations the server already made for this book only needs access to the book,
+  // which opening the reader proves, and works with the provider switched off. Asking the provider
+  // for new text needs both the AI permission and a configured provider.
   const status = shallowRef<TranslationStatus | null>(null)
+  const canTranslate = computed(() => hasPermission(Permission.ReaderAiTranslate))
+  const canGenerate = computed(() => canTranslate.value && status.value?.enabled === true)
+  const reuseOnly = computed(() => !canGenerate.value)
   const enabled = ref(false)
   const layout = ref<ParallelLayout>(DEFAULT_PREFERENCES.layout)
   const targetLang = ref(DEFAULT_PREFERENCES.targetLang)
@@ -65,7 +69,7 @@ export function useParallelReader(options: ParallelReaderOptions) {
   let preferencesLoaded = false
 
   const languages = computed(() => status.value?.languages ?? [])
-  const available = computed(() => toValue(options.supported) && canTranslate.value && status.value?.enabled === true && languages.value.length > 0)
+  const available = computed(() => toValue(options.supported) && status.value !== null && languages.value.length > 0)
   const effectiveLayout = computed(() =>
     resolveEffectiveLayout(layout.value === 'interleaved' && options.allowInterleaved === false ? 'split' : layout.value, toValue(options.isDesktop)),
   )
@@ -88,17 +92,17 @@ export function useParallelReader(options: ParallelReaderOptions) {
     bookFileId: options.bookFileId,
     targetLang,
     sourceLang: options.sourceLang,
+    reuseOnly,
   })
 
   async function init() {
-    if (!toValue(options.supported) || !canTranslate.value) return
+    if (!toValue(options.supported)) return
     try {
       status.value = await getTranslationStatus()
     } catch {
       status.value = null
       return
     }
-    if (!status.value.enabled) return
     try {
       const preferences = await getTranslationPreferences()
       layout.value = preferences.layout
@@ -200,6 +204,8 @@ export function useParallelReader(options: ParallelReaderOptions) {
   return {
     available,
     canTranslate,
+    canGenerate,
+    reuseOnly,
     status,
     languages,
     enabled,
@@ -215,6 +221,7 @@ export function useParallelReader(options: ParallelReaderOptions) {
     interleavedActive,
     interleaveError: interleaver.error,
     interleavePending: interleaver.pendingSections,
+    interleaveSharedMissing: interleaver.sharedMissing,
     init,
     toggle,
     setLayout,

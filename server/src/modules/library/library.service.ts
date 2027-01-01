@@ -117,7 +117,7 @@ export class LibraryService {
 
   async findAll(user: RequestUser) {
     const librariesForUser = user.isSuperuser
-      ? await this.libraryRepo.findAll()
+      ? (await this.libraryRepo.findAll()).map((library) => ({ ...library, accessLevel: 'owner' as const }))
       : await this.libraryRepo.findAllForUser(user.id, user.contentFilters);
     const folders = await this.libraryRepo.findFoldersByLibraryIds(librariesForUser.map((library) => library.id));
 
@@ -160,7 +160,7 @@ export class LibraryService {
     return { ...normalizeLibraryOrganizationMode(library), folders };
   }
 
-  async create(dto: CreateLibraryDto) {
+  async create(dto: CreateLibraryDto, user: RequestUser) {
     const libraryType = dto.type ?? 'books';
     if (libraryType === 'podcasts' && !APP_FEATURES.podcasts) {
       throw new BadRequestException('Podcast libraries are not available');
@@ -178,7 +178,7 @@ export class LibraryService {
       throw new BadRequestException('Icon is required');
     }
 
-    const [library] = await this.libraryRepo.insert({
+    const libraryData = {
       type: libraryType,
       name: dto.name,
       icon,
@@ -211,11 +211,9 @@ export class LibraryService {
       fileWriteAudioEnabled: libraryType === 'books' ? (dto.fileWriteAudioEnabled ?? true) : false,
       fileWriteAudioMaxFileSizeMb: libraryType === 'books' ? (dto.fileWriteAudioMaxFileSizeMb ?? 500) : 500,
       fileRenameEnabled: libraryType === 'books' ? (dto.fileRenameEnabled ?? false) : false,
-    });
+    };
 
-    const folders = await this.libraryRepo.insertFolders(folderInputs.map(({ path, role }) => ({ libraryId: library.id, path, role })));
-
-    if (library.type === 'podcasts') await this.libraryRepo.insertPodcastSettings(library.id);
+    const { library, folders } = await this.libraryRepo.createWithOwnerAccess(libraryData, user.id, folderInputs);
 
     if (library.watch && library.type === 'books') {
       await this.fileWatcherService.startWatcher(

@@ -17,8 +17,9 @@ vi.mock('@/features/library/composables/useLibraries', () => ({
   }),
 }))
 
+let canManage = true
 vi.mock('@/features/auth/composables/usePermissions', () => ({
-  usePermissions: () => ({ hasPermission: () => true }),
+  usePermissions: () => ({ hasPermission: () => canManage }),
 }))
 
 vi.mock('@/features/library/composables/useLibraryCreationRedirect', () => ({
@@ -50,6 +51,7 @@ function mountView() {
 }
 
 beforeEach(() => {
+  canManage = true
   state.libraries.value = [library()]
   state.fetchLibraries.mockReset().mockResolvedValue(undefined)
 })
@@ -70,8 +72,9 @@ describe('PodcastLibrariesView library context menu', () => {
     expect(wrapper.find('[role="menuitem"]').exists()).toBe(false)
   })
 
-  it('does not show the menu for a non-owner library', async () => {
-    state.libraries.value = [library({ accessLevel: 'viewer' })]
+  it.each([true, false])('requires ownership and management permission (manage=%s)', async (manage) => {
+    canManage = manage
+    if (manage) state.libraries.value = [library({ accessLevel: 'viewer' })]
     const wrapper = mountView()
     await flushPromises()
 

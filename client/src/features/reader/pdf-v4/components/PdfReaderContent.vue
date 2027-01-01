@@ -4,6 +4,18 @@ import { breakpointsTailwind, useBreakpoints } from '@vueuse/core'
 import ParallelReaderMenu from '../../parallel/ParallelReaderMenu.vue'
 import { useParallelReader } from '../../parallel/composables/useParallelReader'
 import PdfParallelPane from './PdfParallelPane.vue'
+import TranslationFilePane from '../../translation-file/components/TranslationFilePane.vue'
+import TranslationSourceMenu from '../../translation-file/components/TranslationSourceMenu.vue'
+import {
+  bindExclusiveSources,
+  currentSource,
+  switchTranslationSource,
+  useTranslationFileReader,
+  type AiSourceControls,
+  type TranslationSource,
+} from '../../translation-file/composables/useTranslationFileReader'
+import { useAuth } from '@/features/auth/composables/useAuth'
+import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { AlertTriangle, Columns2, ExternalLink, LoaderCircle } from '@lucide/vue'
 import { toast } from 'vue-sonner'
@@ -68,8 +80,43 @@ const parallel = useParallelReader({
   allowInterleaved: false,
 })
 const showTranslationTab = computed(() => parallel.showTabs.value && parallel.activeTab.value === 'translation')
+
+// SCRUM-136: "Tệp dịch" source, independent of AI providers and AI permission.
+const route = useRoute()
+const { user: authUser } = useAuth()
+const translationFileReader = useTranslationFileReader({
+  bookId: props.bookId,
+  sourceFileId: props.fileId,
+  originalFormat: 'pdf',
+  supported: () => !props.peekMode,
+  isDesktop: isParallelDesktop,
+  initialFileId: typeof route.query.translationFile === 'string' ? route.query.translationFile : null,
+  userId: () => authUser.value?.id,
+})
+const aiSourceControls: AiSourceControls = { available: parallel.available, enabled: parallel.enabled, toggle: () => parallel.toggle() }
+bindExclusiveSources(aiSourceControls, translationFileReader)
+const translationSource = computed(() => currentSource(aiSourceControls, translationFileReader))
+const translationFilePane = ref<InstanceType<typeof TranslationFilePane> | null>(null)
+const showFileTranslationTab = computed(() => translationFileReader.showTabs.value && translationFileReader.activeTab.value === 'translation')
 watch(
-  () => !props.peekMode && parallel.canTranslate.value,
+  () => !props.peekMode,
+  (canStart) => {
+    if (canStart && !translationFileReader.files.loaded.value) void translationFileReader.init()
+  },
+  { immediate: true },
+)
+
+function setTranslationSource(next: TranslationSource) {
+  switchTranslationSource(next, aiSourceControls, translationFileReader)
+}
+
+function handleTranslationFileFailed(code: string) {
+  translationFileReader.deactivate()
+  toast.error(t(`translationFiles.paneErrors.${code}`))
+}
+// Every reader gets the status: without the AI permission the menu still opens shared AI translations.
+watch(
+  () => !props.peekMode,
   (canStart) => {
     if (canStart && !parallel.status.value) void parallel.init()
   },
@@ -132,6 +179,7 @@ const hasOpenUi = computed(
     showHelp.value ||
     selectionLookup.value !== null ||
     showTranslationTab.value ||
+    showFileTranslationTab.value ||
     pendingExternalUrl.value !== null,
 )
 const {
@@ -169,6 +217,15 @@ const chrome = usePdfChromeState({
   goToPage: handleGoToPage,
 })
 const translationPage = computed(() => clampPdfPage(scrollState.value.currentPage, scrollState.value.totalPages))
+const primaryPdfLocator = computed(() => ({ page: translationPage.value, total: scrollState.value.totalPages }))
+watch(primaryPdfLocator, (loc) => translationFilePane.value?.notifyPrimary(loc))
+// The outline lives in the sidebar and belongs to the original, so opening it shows the original tab.
+watch(
+  () => sidebar.open.value,
+  (open) => {
+    if (open && translationFileReader.showTabs.value) translationFileReader.setActiveTab('original')
+  },
+)
 const pdfBookmarks = usePdfBookmarks({
   fileId: () => props.fileId,
   pageRange: chrome.pageRange,
@@ -829,8 +886,22 @@ onUnmounted(() => {
           >
             <Columns2 :size="18" />
           </button>
+          <TranslationSourceMenu
+            v-if="translationFileReader.menuAvailable.value"
+            :book-id="props.bookId"
+            :source="translationSource"
+            :ai-available="parallel.available.value"
+            :files="translationFileReader.files.items.value"
+            :can-upload="translationFileReader.files.canUpload.value"
+            :selected-id="translationFileReader.selectedId.value"
+            :show-tabs="translationFileReader.showTabs.value"
+            :active-tab="translationFileReader.activeTab.value"
+            @update:source="setTranslationSource"
+            @select="translationFileReader.select"
+            @update:active-tab="translationFileReader.setActiveTab"
+          />
           <ParallelReaderMenu
-            v-if="parallel.available.value"
+            v-if="parallel.available.value && translationSource !== 'file'"
             :book-id="props.bookId"
             :file-id="props.fileId"
             :enabled="parallel.enabled.value"
@@ -841,6 +912,8 @@ onUnmounted(() => {
             :languages="parallel.languages.value"
             :show-tabs="parallel.showTabs.value"
             :active-tab="parallel.activeTab.value"
+            :reuse-only="parallel.reuseOnly.value"
+            :provider-enabled="parallel.status.value?.enabled === true"
             paged-source
             @toggle="parallel.toggle"
             @update:layout="parallel.setLayout"
@@ -899,7 +972,7 @@ onUnmounted(() => {
     <div class="relative flex min-h-0 flex-1 overflow-hidden">
       <div
         ref="viewerSurface"
-        :inert="showTranslationTab"
+        :inert="showTranslationTab || showFileTranslationTab"
         class="relative min-w-0 flex-1 overflow-hidden"
         @wheel="handleViewportWheel"
         @touchstart="handleTouchStart"
@@ -1014,9 +1087,26 @@ onUnmounted(() => {
         :book-file-id="props.fileId"
         :page="translationPage"
         :target-lang="parallel.targetLang.value"
+        :reuse-only="parallel.reuseOnly.value"
         :layout="showTranslationTab ? 'tabs' : 'split'"
         :split-ratio="parallel.splitRatio.value"
         @update:split-ratio="parallel.setSplitRatio"
+      />
+      <TranslationFilePane
+        v-if="translationFileReader.showPane.value && translationFileReader.selectedFile.value"
+        ref="translationFilePane"
+        :key="translationFileReader.selectedFile.value.id"
+        placement="flex"
+        :book-id="props.bookId"
+        :file="translationFileReader.selectedFile.value"
+        original-format="pdf"
+        :initial-primary="primaryPdfLocator"
+        :alignment-key="translationFileReader.alignmentKey(translationFileReader.selectedFile.value)"
+        :layout="translationFileReader.layout.value"
+        :split-ratio="translationFileReader.splitRatio.value"
+        :visible="translationFileReader.paneVisible.value"
+        @update:split-ratio="translationFileReader.setSplitRatio"
+        @failed="handleTranslationFileFailed"
       />
     </div>
 

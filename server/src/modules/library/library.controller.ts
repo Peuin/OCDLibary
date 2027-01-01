@@ -80,12 +80,13 @@ export class LibraryController {
     getResourceId: (_, res: unknown) => (res as { id?: number })?.id,
     description: (_, res: unknown) => `Created library '${(res as { name?: string })?.name ?? 'unknown'}'`,
   })
-  create(@Body() dto: CreateLibraryDto) {
-    return this.libraryService.create(dto);
+  create(@Body() dto: CreateLibraryDto, @CurrentUser() user: RequestUser) {
+    return this.libraryService.create(dto, user);
   }
 
   @Patch(':id')
   @RequirePermission(Permission.ManageLibraries)
+  @RequireLibraryAccess('owner')
   @Auditable({
     action: AuditAction.LibraryUpdate,
     resource: AuditResource.Library,
@@ -234,6 +235,7 @@ export class LibraryController {
 
   @Post(':libraryId/access')
   @RequirePermission(Permission.ManageLibraries)
+  @RequireLibraryAccess('owner')
   @Auditable({
     action: AuditAction.LibraryAccessGrant,
     resource: AuditResource.Library,
@@ -246,6 +248,7 @@ export class LibraryController {
 
   @Patch(':libraryId/access/:userId')
   @RequirePermission(Permission.ManageLibraries)
+  @RequireLibraryAccess('owner')
   @Auditable({
     action: AuditAction.LibraryAccessUpdate,
     resource: AuditResource.Library,
@@ -263,6 +266,7 @@ export class LibraryController {
   @Delete(':libraryId/access/:userId')
   @HttpCode(HttpStatus.NO_CONTENT)
   @RequirePermission(Permission.ManageLibraries)
+  @RequireLibraryAccess('owner')
   @Auditable({
     action: AuditAction.LibraryAccessRevoke,
     resource: AuditResource.Library,

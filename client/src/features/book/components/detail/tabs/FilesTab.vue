@@ -17,6 +17,8 @@ import FileDetailCard from '../files/FileDetailCard.vue'
 import WriteBackCard from '../files/WriteBackCard.vue'
 import AddBookFileModal from './AddBookFileModal.vue'
 import BookTranslationsPanel from '@/features/reader/BookTranslationsPanel.vue'
+import TranslationFilesSection from '@/features/reader/translation-file/components/TranslationFilesSection.vue'
+import type { ReadableOriginal } from '@/features/reader/translation-file/api/translation-files.types'
 
 const props = defineProps<{ book: BookDetail }>()
 const emit = defineEmits<{ refetch: [] }>()
@@ -44,6 +46,12 @@ const {
 } = useBookFileTree(book)
 
 const canUpload = computed(() => hasPermission(Permission.LibraryUpload))
+/** SCRUM-136: the book's own EPUB/PDF files an attached translation can be read beside. */
+const translationOriginals = computed<ReadableOriginal[]>(() =>
+  files.value.flatMap((file) =>
+    file.formatKey === 'epub' || file.formatKey === 'pdf' ? [{ id: file.id, format: file.formatKey, name: file.leaf }] : [],
+  ),
+)
 const canDownload = computed(() => hasPermission('library_download'))
 const canEdit = computed(() => hasPermission('library_edit_metadata'))
 const canDelete = computed(() => hasPermission('library_delete_books'))
@@ -330,6 +338,8 @@ async function confirmDelete() {
         </div>
       </Teleport>
     </div>
+
+    <TranslationFilesSection :book-id="book.id" :originals="translationOriginals" :selected-file-id="selectedFile?.id ?? null" />
 
     <p v-if="copiedPathFileId != null" role="status" class="sr-only">{{ t('book.detail.files.pathCopied') }}</p>
 

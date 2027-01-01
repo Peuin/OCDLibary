@@ -295,7 +295,9 @@ export class View {
     })
     // `allow-scripts` is needed for events because of WebKit bug
     // https://bugs.webkit.org/show_bug.cgi?id=218086
-    this.#iframe.setAttribute('sandbox', 'allow-same-origin allow-scripts')
+    // BookOrbit `safe-mode` (untrusted attached translations): never allow scripts. The host still
+    // reads the same-origin document to measure and paginate it.
+    this.#iframe.setAttribute('sandbox', container?.hasAttribute?.('safe-mode') ? 'allow-same-origin' : 'allow-same-origin allow-scripts')
     this.#iframe.setAttribute('scrolling', 'no')
   }
   get element() {

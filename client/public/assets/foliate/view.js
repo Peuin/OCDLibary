@@ -520,6 +520,8 @@ export class View extends HTMLElement {
       await import('./paginator.js')
       this.renderer = document.createElement('foliate-paginator')
     }
+    // BookOrbit: an untrusted book keeps its frames script-free in either renderer.
+    if (this.hasAttribute('safe-mode')) this.renderer.setAttribute('safe-mode', '')
     this.renderer.setAttribute('exportparts', 'head,foot,filter')
     this.renderer.addEventListener('load', (e) => this.#onLoad(e.detail))
     this.renderer.addEventListener('unload', (e) => {
@@ -1023,3 +1025,5 @@ customElements.define('foliate-view', View)
 
 // Export makeStreamingBook to window for use from Angular
 window.makeStreamingBook = makeStreamingBook
+// BookOrbit: attached translations build their book first so the sanitiser can hook the loader.
+window.makeBook = makeBook

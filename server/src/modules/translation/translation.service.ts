@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import type { TranslationBatchResponse, TranslationStatus } from '@bookorbit/types';
 import { BadRequestException, Inject, Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
 import { ThrottlerException, ThrottlerStorage } from '@nestjs/throttler';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, desc, eq, inArray } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { DB } from '../../db';
 import * as schema from '../../db/schema';
@@ -39,8 +39,47 @@ export class TranslationService {
       .returning();
     return { targetLang: row.targetLang, layout: row.layout, syncScroll: row.syncScroll };
   }
+  private segmentData(dto: BatchDto, file: Awaited<ReturnType<BookService['verifyFileAccess']>>) {
+    return dto.segments.map(({ id, text }) => {
+      const normalized = text.normalize('NFC').trim().replace(/\s+/gu, ' ');
+      // Cache entries are shared by readers of the same authenticated book file only.
+      // Including the file ID in the digest prevents identical passages in other books/libraries
+      // from becoming a cross-library cache oracle.
+      const fileScope = `${dto.bookFileId}:${file.fileHash ?? ''}`;
+      const hash = createHash('sha256')
+        .update(`${fileScope}\0${dto.sourceLang ?? ''}\0${normalized}`)
+        .digest('hex');
+      return { id, text: normalized, hash };
+    });
+  }
+
+  /** Return only already-created translations, without provider selection or provider permission. */
+  async reuseBatch(user: RequestUser, dto: BatchDto): Promise<TranslationBatchResponse> {
+    const file = await this.books.verifyFileAccess(dto.bookFileId, user);
+    if (dto.segments.length > 80 || dto.segments.some((s) => s.text.length > 4000) || dto.segments.reduce((n, s) => n + s.text.length, 0) > 30000)
+      throw new BadRequestException('Batch exceeds translation limits');
+    const data = this.segmentData(dto, file);
+    const hashes = [...new Set(data.map((segment) => segment.hash))];
+    const rows = hashes.length
+      ? await this.db
+          .select({ hash: cache.sourceHash, text: cache.translatedText })
+          .from(cache)
+          .where(and(inArray(cache.sourceHash, hashes), eq(cache.targetLang, dto.targetLang)))
+          .orderBy(desc(cache.createdAt))
+      : [];
+    const results = new Map<string, string>();
+    for (const row of rows) if (!results.has(row.hash)) results.set(row.hash, row.text);
+    return {
+      segments: data.map((segment) => ({
+        id: segment.id,
+        text: results.get(segment.hash) ?? segment.text,
+        cached: results.has(segment.hash),
+      })),
+    };
+  }
+
   async translateBatch(user: RequestUser, dto: BatchDto, jobProvider?: TranslationProvider): Promise<TranslationBatchResponse> {
-    await this.books.verifyFileAccess(dto.bookFileId, user);
+    const file = await this.books.verifyFileAccess(dto.bookFileId, user);
     if (dto.segments.length > 80 || dto.segments.some((s) => s.text.length > 4000) || dto.segments.reduce((n, s) => n + s.text.length, 0) > 30000)
       throw new BadRequestException('Batch exceeds translation limits');
     if (!jobProvider) {
@@ -49,13 +88,7 @@ export class TranslationService {
     }
     const start = Date.now();
     const p = jobProvider ?? (await this.admin.resolve());
-    const data = dto.segments.map(({ id, text }) => {
-      const normalized = text.normalize('NFC').trim().replace(/\s+/gu, ' ');
-      const hash = createHash('sha256')
-        .update(dto.sourceLang ? `${dto.sourceLang}\0${normalized}` : normalized)
-        .digest('hex');
-      return { id, text: normalized, hash };
-    });
+    const data = this.segmentData(dto, file);
     const unique = new Map(data.map((s) => [s.hash, s]));
     const rows = await this.db
       .select({ hash: cache.sourceHash, text: cache.translatedText })

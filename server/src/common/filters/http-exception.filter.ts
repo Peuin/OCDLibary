@@ -29,6 +29,8 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     const rawObject = typeof raw === 'object' && raw !== null ? (raw as Record<string, unknown>) : undefined;
     const message = typeof raw === 'string' ? raw : ((rawObject?.message as string) ?? (exc?.message as string) ?? 'An error occurred');
     const errorCode = typeof rawObject?.errorCode === 'string' ? rawObject.errorCode : undefined;
+    const code = typeof rawObject?.code === 'string' ? rawObject.code : undefined;
+    const currentRevision = typeof rawObject?.currentRevision === 'number' ? rawObject.currentRevision : undefined;
     // The code's parameters, and useless without them: a client translating "you can have {limit}
     // in flight at once" has the sentence but not the number, and renders the placeholder empty.
     // Scalars only, so a thrower cannot smuggle a nested object of internals into an error body.
@@ -50,6 +52,8 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       timestamp: new Date().toISOString(),
       requestId: request.id,
       ...(errorCode ? { errorCode } : {}),
+      ...(code ? { code } : {}),
+      ...(currentRevision !== undefined ? { currentRevision } : {}),
       ...(errorMeta ? { errorMeta } : {}),
       ...(retryAfterSeconds !== undefined ? { retryAfterSeconds } : {}),
     });

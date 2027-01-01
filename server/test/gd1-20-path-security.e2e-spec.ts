@@ -13,6 +13,7 @@ import {
   closeAuthorizationMatrixE2EContext,
   createAuthorizationMatrixE2EContext,
   createUserAndLogin,
+  grantLibraryAccess,
   type AuthorizationMatrixE2EContext,
   type TestUserSession,
 } from './e2e/authorization-matrix/authorization-matrix-harness';
@@ -430,6 +431,7 @@ describe('GD1-20 path security with configured browse root (e2e)', { timeout: 12
     const replacementFolder = join(browseRoot, 'replacement-update-library');
     const library = await seedBookLibrary(context.ctx, initialFolder);
     await mkdir(replacementFolder, { recursive: true });
+    await grantLibraryAccess(context.ctx, manager.userId, library.libraryId, 'owner');
 
     const response = await patchJson(context.ctx, {
       token: manager.accessToken,
@@ -457,6 +459,7 @@ describe('GD1-20 path security with configured browse root (e2e)', { timeout: 12
       const initialFolder = join(browseRoot, uniqueName('initial-invalid-update'));
       const library = await seedBookLibrary(context.ctx, initialFolder);
       const before = await libraryFolderPaths(context.ctx, library.libraryId);
+      await grantLibraryAccess(context.ctx, manager.userId, library.libraryId, 'owner');
 
       const response = await patchJson(context.ctx, {
         token: manager.accessToken,
@@ -487,6 +490,7 @@ describe('GD1-20 path security with configured browse root (e2e)', { timeout: 12
     const initialFolder = join(browseRoot, 'book-library-for-local-update');
     const library = await seedBookLibrary(context.ctx, initialFolder);
     const before = await libraryFolderPaths(context.ctx, library.libraryId);
+    await grantLibraryAccess(context.ctx, manager.userId, library.libraryId, 'owner');
     const updateResponse = await patchJson(context.ctx, {
       token: manager.accessToken,
       url: `/api/v1/libraries/${library.libraryId}`,

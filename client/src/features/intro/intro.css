@@ -1,147 +1,685 @@
 /*
- * GD1-30 "Giới thiệu Dòng" page. Carmel palette from the Stitch mockup:
- * brown #905127, ivory #FAF7F2, bronze gold #C88D48. Card surfaces use the theme
- * tokens so the page follows light and dark mode; only the accents are fixed.
- * Not scoped: the saints dialog is teleported out of the page and needs the same classes.
+ * SCRUM-132 "Giới thiệu Dòng" read page and community pop-up.
+ *
+ * Port of stitch-intro-source.html: the theme block (lines 14-83) as `--intro-*` variables and the
+ * surface classes (lines 88-242) under their original names. Everything is scoped to `.intro-page`
+ * so the app theme stays untouched; dialogs teleported out of the page put `.intro-page` on their
+ * overlay. Utilities whose Tailwind name exists in this repo with another value (text-title-lg,
+ * gap-lg, p-xl ...) are spelled as local `intro-*` classes instead. Dark mode is an extension of
+ * the mockup: it switches surfaces to the app's card/foreground/border tokens and uses #dca46a as
+ * the accent, while the banner, prayer card and gradients keep their own dark palette.
  */
 .intro-page {
-  --intro-brown: #905127;
-  --intro-ivory: #faf7f2;
+  --intro-primary: #905127;
+  --intro-primary-hover: #a65d2d;
   --intro-gold: #c88d48;
-  --intro-accent: #905127;
-  --intro-card: color-mix(in oklab, var(--intro-ivory) 70%, var(--card));
-  --intro-tile: color-mix(in oklab, var(--intro-gold) 16%, var(--card));
+  --intro-gold-ink: #845412;
+  --intro-on-surface: #0f172a;
+  --intro-on-surface-variant: #475569;
+  --intro-surface: #ffffff;
+  --intro-surface-container: #f1f5f9;
+  --intro-folio: #fdfaf4;
+  --intro-folio-hover: #fffdf9;
+  --intro-folio-rule: #e2d4c0;
+  --intro-ink: #2c1e16;
+  --intro-prayer: #351b0e;
+  --intro-prayer-ink: #f9f1e4;
+  --intro-font-headline: 'Noto Serif', var(--font-serif, Georgia, serif);
+  --intro-font-body: 'Merriweather', var(--font-serif, Georgia, serif);
+  --intro-fast: 150ms ease-out;
+  --intro-standard: 250ms ease-in-out;
+
+  color: var(--intro-ink);
+  font-family: var(--intro-font-body);
 }
 
-.dark .intro-page {
-  --intro-accent: #dca46a;
-  --intro-card: var(--card);
-  --intro-tile: color-mix(in oklab, var(--intro-gold) 22%, var(--card));
+.dark .intro-page,
+.dark.intro-page {
+  --intro-primary: #dca46a;
+  --intro-primary-hover: #e8b880;
+  --intro-gold-ink: #dca46a;
+  --intro-on-surface: var(--foreground);
+  --intro-on-surface-variant: var(--muted-foreground);
+  --intro-surface: var(--card);
+  --intro-surface-container: var(--muted);
+  --intro-folio: var(--card);
+  --intro-folio-hover: color-mix(in oklab, var(--card) 88%, var(--intro-gold));
+  --intro-folio-rule: color-mix(in oklab, var(--border) 70%, var(--intro-gold));
+  --intro-ink: var(--foreground);
 }
 
-.intro-page .intro-card {
-  background: var(--intro-card);
-  border: 1px solid color-mix(in oklab, var(--intro-gold) 22%, var(--border));
-  border-radius: 0.875rem;
-  box-shadow: 0 1px 2px rgb(60 30 10 / 0.05);
+/* ── Typography tokens (theme fontSize) ─────────────────────────────────── */
+.intro-page .intro-font-headline {
+  font-family: var(--intro-font-headline);
 }
-
-.intro-page .intro-pill {
-  display: inline-flex;
-  align-items: center;
-  white-space: nowrap;
-  border-radius: 9999px;
-  border: 1px solid color-mix(in oklab, var(--intro-gold) 40%, var(--border));
-  background: var(--intro-card);
-  padding: 0.3rem 0.85rem;
-  font-size: 0.8125rem;
-  color: var(--foreground);
-  transition:
-    background-color 150ms,
-    color 150ms,
-    border-color 150ms;
+.intro-page .intro-font-body {
+  font-family: var(--intro-font-body);
 }
-
-.intro-page .intro-pill:hover {
-  border-color: var(--intro-gold);
-  background: var(--intro-tile);
+.intro-page .intro-text-headline-lg {
+  font-size: 32px;
+  line-height: 1.25;
+  font-weight: 700;
 }
-
-.intro-page .intro-pill:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 2px;
-}
-
-.intro-page .intro-pill[data-active] {
-  border-color: var(--intro-brown);
-  background: var(--intro-brown);
-  color: #fff;
-}
-
-.intro-page .intro-chip {
-  border-radius: 9999px;
-  background: var(--intro-tile);
-  padding: 0.15rem 0.6rem;
-  font-size: 0.75rem;
-  font-weight: 500;
-  color: var(--intro-accent);
-}
-
-.intro-page .intro-icon-tile {
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  border-radius: 0.625rem;
-  background: var(--intro-tile);
-  color: var(--intro-accent);
-}
-
-.intro-page .intro-medallion {
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  border-radius: 9999px;
-  border: 2px solid var(--intro-gold);
-  background: radial-gradient(circle at 30% 25%, #b5763f, var(--intro-brown) 70%);
-  font-family: var(--font-serif, serif);
+.intro-page .intro-text-headline-md {
+  font-size: 28px;
+  line-height: 1.25;
   font-weight: 600;
-  color: #fff6ea;
+}
+.intro-page .intro-text-headline-sm {
+  font-size: 24px;
+  line-height: 1.3;
+  font-weight: 600;
+}
+.intro-page .intro-text-title-lg {
+  font-size: 20px;
+  line-height: 1.3;
+  font-weight: 600;
+}
+.intro-page .intro-text-body-md {
+  font-size: 16px;
+  line-height: 1.5;
+  font-weight: 400;
+}
+.intro-page .intro-text-body-sm {
+  font-size: 14px;
+  line-height: 1.5;
+  font-weight: 400;
+}
+.intro-page .intro-text-label-sm {
+  font-size: 12px;
+  line-height: 1.5;
+  font-weight: 500;
+}
+.intro-page .intro-leading-relaxed {
+  line-height: 1.625;
+}
+.intro-page .intro-pre-line {
+  white-space: pre-line;
 }
 
+/* ── Colour tokens ──────────────────────────────────────────────────────── */
+.intro-page .intro-on-surface {
+  color: var(--intro-on-surface);
+}
+.intro-page .intro-on-surface-variant {
+  color: var(--intro-on-surface-variant);
+}
+.intro-page .intro-text-primary {
+  color: var(--intro-primary);
+}
+.intro-page .intro-link {
+  color: var(--intro-primary);
+  transition: color var(--intro-fast);
+}
+.intro-page .intro-link:hover {
+  color: var(--intro-primary-hover);
+}
+
+/* ── Surfaces from the mockup (lines 102-241) ───────────────────────────── */
+.intro-page .folio-surface {
+  background-color: var(--intro-folio);
+  border-color: var(--intro-folio-rule);
+  box-shadow:
+    0 1px 2px rgb(68 34 12 / 0.05),
+    0 12px 32px -18px rgb(68 34 12 / 0.22);
+}
+.dark .intro-page .folio-surface,
+.dark.intro-page .folio-surface {
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.03),
+    0 14px 36px -20px rgb(0 0 0 / 0.7);
+}
 .intro-page .intro-hero {
-  background:
-    radial-gradient(circle at 85% 15%, rgb(200 141 72 / 0.45), transparent 55%),
-    radial-gradient(circle at 10% 100%, rgb(40 18 6 / 0.55), transparent 60%),
-    linear-gradient(135deg, #6e3a18 0%, var(--intro-brown) 55%, #5a2f14 100%);
+  box-shadow:
+    0 2px 4px rgb(68 34 12 / 0.06),
+    0 24px 48px -28px rgb(54 27 12 / 0.45);
+}
+.dark .intro-page .intro-hero,
+.dark.intro-page .intro-hero {
+  box-shadow: 0 24px 56px -28px rgb(0 0 0 / 0.85);
 }
 
-.intro-page .intro-hero-primary,
-.intro-page .intro-hero-secondary {
+/* Section header: a gold accent segment sits on the left of the folio rule, like a chapter mark. */
+.intro-page .intro-section-header {
+  position: relative;
+  padding-bottom: 10px;
+}
+.intro-page .intro-section-header::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: -1px;
+  width: 56px;
+  height: 2px;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, var(--intro-gold), rgb(200 141 72 / 0));
+}
+.intro-page .intro-section-header h2 {
+  letter-spacing: -0.005em;
+}
+@media (min-width: 640px) {
+  .intro-page .intro-section-header h2 {
+    font-size: 26px;
+  }
+}
+.intro-page .folio-rule {
+  border-color: var(--intro-folio-rule);
+}
+.intro-page .gold-rule {
+  border-color: var(--intro-gold);
+}
+.intro-page .gold-ink {
+  color: var(--intro-gold-ink);
+}
+.intro-page .editorial-frame {
+  border: 1px solid var(--intro-gold);
+  outline: 1px solid rgb(200 141 72 / 0.35);
+  outline-offset: -6px;
+}
+/*
+ * Hero banner. The photo keeps a dark stone wall on the left and the sunlit cloister on the right,
+ * so the scrim is asymmetric: dense and warm behind the copy, almost clear over the arches, with a
+ * soft foot vignette that grounds the milestone strip. Narrow screens stack the copy over the whole
+ * picture, so they get a vertical scrim instead.
+ */
+.intro-page .dark-translucent-banner {
+  background:
+    radial-gradient(120% 70% at 50% 120%, rgb(14 7 3 / 0.55) 0%, rgb(14 7 3 / 0) 60%),
+    linear-gradient(180deg, rgb(20 10 5 / 0.5) 0%, rgb(20 10 5 / 0.72) 55%, rgb(20 10 5 / 0.88) 100%);
+}
+@media (min-width: 640px) {
+  .intro-page .dark-translucent-banner {
+    background:
+      linear-gradient(180deg, rgb(14 7 3 / 0) 62%, rgb(14 7 3 / 0.42) 100%),
+      linear-gradient(90deg, rgb(20 10 5 / 0.88) 0%, rgb(24 12 6 / 0.76) 30%, rgb(28 14 7 / 0.58) 50%, rgb(24 12 6 / 0.16) 100%);
+  }
+}
+.intro-page .dark-banner-frame {
+  border: 1px solid var(--intro-gold);
+  outline: 1px solid rgb(212 163 89 / 0.38);
+  outline-offset: -10px;
+  background-color: #2a150a;
+}
+.intro-page .intro-hero-image {
+  filter: saturate(1.04) contrast(1.02);
+}
+.intro-page .intro-hero-badge {
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
-  border-radius: 0.5rem;
-  padding: 0.55rem 1rem;
-  font-size: 0.875rem;
-  font-weight: 500;
+  gap: 10px;
+  border: 1px solid rgb(212 163 89 / 0.45);
+  border-radius: 9999px;
+  background-color: rgb(20 10 5 / 0.35);
+  backdrop-filter: blur(6px);
+  color: #f3dcc0;
+  padding: 4px 14px;
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+@media (max-width: 639px) {
+  .intro-page .intro-hero-badge {
+    border-radius: 12px;
+    font-size: 10px;
+    letter-spacing: 0.12em;
+  }
+  .intro-page .intro-hero-badge::before {
+    display: none;
+  }
+}
+.intro-page .intro-hero-badge::before {
+  content: '';
+  width: 18px;
+  height: 1px;
+  background-color: var(--intro-gold);
+}
+.intro-page .intro-hero-title {
+  font-size: clamp(30px, 4.2vw, 46px);
+  line-height: 1.15;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-shadow:
+    0 1px 2px rgb(10 5 2 / 0.45),
+    0 8px 28px rgb(10 5 2 / 0.35);
+}
+.intro-page .intro-hero-quote {
+  position: relative;
+  max-width: 36rem;
+  padding-left: 18px;
+  border-left: 2px solid var(--intro-gold);
+  color: rgb(255 255 255 / 0.94);
+  font-style: italic;
+  text-shadow: 0 1px 2px rgb(10 5 2 / 0.4);
+}
+.intro-page .intro-hero-quote::before {
+  content: '';
+  position: absolute;
+  left: -2px;
+  top: 0;
+  width: 2px;
+  height: 40%;
+  background: linear-gradient(180deg, #f3dcc0, var(--intro-gold));
+}
+.intro-page .intro-hero-source {
+  display: inline-block;
+  color: #e6c596;
+  font-size: 13px;
+  font-style: normal;
+  letter-spacing: 0.02em;
+}
+.intro-page .intro-hero-cta {
+  gap: 8px;
+  border-color: rgb(232 184 128 / 0.75);
+  border-radius: 9999px;
+  background-image: linear-gradient(180deg, #a8622f 0%, #8a4a20 100%);
+  padding: 10px 26px;
+  font-weight: 600;
+  box-shadow:
+    inset 0 1px 0 rgb(255 236 210 / 0.25),
+    0 6px 18px -6px rgb(10 5 2 / 0.7);
   transition:
-    background-color 150ms,
-    transform 150ms;
+    background-color var(--intro-fast),
+    box-shadow var(--intro-standard),
+    transform var(--intro-standard);
+}
+.intro-page .intro-hero-cta:hover {
+  background-image: linear-gradient(180deg, #b96e37 0%, #985326 100%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 236 210 / 0.3),
+    0 10px 24px -8px rgb(10 5 2 / 0.75);
+  transform: translateY(-1px);
+}
+.intro-page .intro-hero-ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  border: 1px solid rgb(255 255 255 / 0.32);
+  border-radius: 9999px;
+  background-color: rgb(255 255 255 / 0.04);
+  color: rgb(255 255 255 / 0.92);
+  padding: 8px 22px;
+  backdrop-filter: blur(4px);
+  transition:
+    background-color var(--intro-standard),
+    border-color var(--intro-standard),
+    color var(--intro-fast);
+}
+.intro-page .intro-hero-ghost:hover {
+  border-color: rgb(232 184 128 / 0.7);
+  background-color: rgb(255 255 255 / 0.1);
+  color: #ffffff;
+}
+.intro-page .intro-milestones {
+  border-top: 1px solid var(--intro-gold);
+  background: linear-gradient(180deg, color-mix(in oklab, var(--intro-folio) 92%, var(--intro-gold)) 0%, var(--intro-folio) 100%);
+}
+.intro-page .intro-milestone-year {
+  color: var(--intro-primary);
+  font-size: 24px;
+  line-height: 1.2;
+  font-weight: 700;
+}
+.intro-page .saint-arch-portrait {
+  border-radius: 72px 72px 8px 8px;
+  border: 1.5px solid var(--intro-gold);
+  box-shadow: 0 4px 14px rgb(54 27 12 / 0.14);
+}
+.intro-page .saint-monogram {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 30% 25%, #b5763f, #905127 70%);
+  color: #fff6ea;
+  font-family: var(--intro-font-headline);
+  font-weight: 600;
+}
+.intro-page .prayer-card-folio {
+  background-color: var(--intro-prayer);
+  color: var(--intro-prayer-ink);
+  border: 1px solid var(--intro-gold);
+  outline: 1px solid rgb(212 163 89 / 0.45);
+  outline-offset: -8px;
+  background-image: radial-gradient(120% 80% at 100% 0%, rgb(200 141 72 / 0.16) 0%, rgb(200 141 72 / 0) 55%);
+  box-shadow: 0 18px 40px -24px rgb(35 17 7 / 0.7);
+}
+.intro-page .vn-ledger-card {
+  background-color: var(--intro-folio);
+  border-color: var(--intro-folio-rule);
+  transition:
+    border-color 0.2s ease,
+    background-color 0.2s ease;
+}
+.intro-page .vn-ledger-card:hover {
+  border-color: var(--intro-gold);
+  background-color: var(--intro-folio-hover);
+}
+.intro-page .vn-ledger-list .vn-ledger-card {
+  position: relative;
+}
+.intro-page .vn-ledger-list .vn-ledger-card::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 14px;
+  bottom: 14px;
+  width: 2px;
+  border-radius: 9999px;
+  background-color: var(--intro-gold);
+  opacity: 0;
+  transition: opacity var(--intro-fast);
+}
+.intro-page .vn-ledger-list .vn-ledger-card:hover::before {
+  opacity: 1;
+}
+.intro-page .vn-ledger-card .intro-ledger-name {
+  transition: color var(--intro-fast);
+}
+.intro-page .vn-ledger-card:hover .intro-ledger-name {
+  color: var(--intro-primary);
+}
+.intro-page .vn-ledger-list > * + * {
+  border-top: 1px solid var(--intro-folio-rule);
+}
+.intro-page .timeline-node-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 9999px;
+  background-color: #905127;
+  border: 2px solid #fdfaf4;
+  box-shadow: 0 0 0 1px #c88d48;
+}
+.intro-page .roman-numeral {
+  color: #b5834a;
+  font-family: var(--intro-font-headline);
+  font-weight: 600;
 }
 
-.intro-page .intro-hero-primary {
-  background: var(--intro-gold);
-  color: #2b1608;
+.intro-page .parchment-scroll {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.intro-page .scroll-rod {
+  height: 12px;
+  margin: 0 -4px;
+  border-radius: 9999px;
+  background: linear-gradient(180deg, #b8844c 0%, #7d4e24 52%, #522f12 100%);
+  border: 1px solid #d4a359;
+  box-shadow: 0 2px 5px rgb(45 22 8 / 0.25);
+  position: relative;
+  z-index: 2;
+}
+.intro-page .parchment-sheet {
+  flex: 1;
+  background: linear-gradient(180deg, #eadbc2 0%, #fdfaf3 10%, #fdfaf3 90%, #eadbc2 100%);
+  border-left: 1px solid #cfb38a;
+  border-right: 1px solid #cfb38a;
+  box-shadow:
+    inset 8px 0 14px rgb(130 92 48 / 0.08),
+    inset -8px 0 14px rgb(130 92 48 / 0.08),
+    inset 0 8px 10px -6px rgb(68 34 12 / 0.22),
+    inset 0 -8px 10px -6px rgb(68 34 12 / 0.22),
+    0 8px 18px rgb(68 34 12 / 0.08);
+  padding: 20px 18px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+}
+.dark .intro-page .parchment-sheet {
+  background: linear-gradient(
+    180deg,
+    color-mix(in oklab, var(--card) 70%, #6b4a28) 0%,
+    var(--card) 10%,
+    var(--card) 90%,
+    color-mix(in oklab, var(--card) 70%, #6b4a28) 100%
+  );
+  border-color: color-mix(in oklab, var(--border) 50%, #cfb38a);
 }
 
-.intro-page .intro-hero-primary:hover {
-  background: #d69c58;
+.intro-page .pillar-arch-card {
+  background: linear-gradient(180deg, #fdfaf4 0%, #f8f0e2 100%);
+  border-radius: 160px 160px 10px 10px;
+  border: 1.5px solid var(--intro-gold);
+  outline: 1px solid rgb(200 141 72 / 0.38);
+  outline-offset: -8px;
+  box-shadow:
+    0 8px 20px rgb(68 34 12 / 0.08),
+    inset 0 12px 24px rgb(212 163 89 / 0.1);
+  padding: 44px 28px 24px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  text-align: center;
+  gap: 16px;
+  height: 100%;
+}
+.dark .intro-page .pillar-arch-card {
+  background: linear-gradient(180deg, var(--card) 0%, color-mix(in oklab, var(--card) 85%, #6b4a28) 100%);
+}
+.intro-page .pillar-plinth {
+  width: 100%;
+  padding-top: 12px;
+  border-top: 1px solid #d9c5a6;
+  font-family: var(--intro-font-body);
+  font-size: 12px;
+  color: var(--intro-gold-ink);
+  font-style: italic;
+}
+.dark .intro-page .pillar-plinth {
+  border-top-color: var(--intro-folio-rule);
 }
 
-.intro-page .intro-hero-secondary {
-  border: 1px solid rgb(255 255 255 / 0.55);
-  color: #fff;
+/* ── Controls ───────────────────────────────────────────────────────────── */
+.intro-page .intro-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  border: 1px solid var(--intro-gold);
+  border-radius: 8px;
+  background-color: #905127;
+  color: #ffffff;
+  padding: 8px 24px;
+  transition: background-color var(--intro-fast);
+}
+.intro-page .intro-btn-primary:hover {
+  background-color: #a65d2d;
+}
+.intro-page .intro-filter {
+  min-height: 32px;
+  border: 1px solid var(--intro-folio-rule);
+  border-radius: 8px;
+  background-color: var(--intro-folio);
+  color: var(--intro-on-surface);
+  padding: 4px 16px;
+  transition:
+    background-color var(--intro-fast),
+    color var(--intro-fast);
+}
+.intro-page .intro-filter[aria-pressed='true'] {
+  border-color: #905127;
+  background-color: #905127;
+  color: #ffffff;
+}
+.intro-page .intro-filter:not([aria-pressed='true']):hover {
+  border-color: var(--intro-gold);
+}
+.intro-page .intro-close-x {
+  border: 1px solid var(--intro-folio-rule);
+  border-radius: 8px;
+  background-color: var(--intro-folio);
+  color: var(--intro-on-surface);
+  padding: 4px;
+  box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1);
+  transition: background-color var(--intro-fast);
+}
+.intro-page .intro-close-x:hover {
+  background-color: var(--intro-surface);
+}
+.intro-page .intro-shuffle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  min-height: 32px;
+  border: 1px solid rgb(255 255 255 / 0.3);
+  border-radius: 8px;
+  color: #ffffff;
+  padding: 4px 16px;
+  transition: background-color var(--intro-fast);
+}
+.intro-page .intro-shuffle:hover:not(:disabled) {
+  background-color: rgb(255 255 255 / 0.1);
+}
+.intro-page .intro-shuffle:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+.intro-page .intro-edit-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  border: 1px solid var(--intro-gold);
+  border-radius: 8px;
+  background-color: var(--intro-folio);
+  color: var(--intro-primary);
+  padding: 4px 12px;
+  font-weight: 600;
+  transition:
+    background-color var(--intro-fast),
+    color var(--intro-fast);
+}
+.intro-page .intro-edit-link:hover {
+  background-color: var(--intro-folio-hover);
+  color: var(--intro-primary-hover);
 }
 
-.intro-page .intro-hero-secondary:hover {
-  background: rgb(255 255 255 / 0.12);
-}
-
-.intro-page .intro-hero-primary:focus-visible,
-.intro-page .intro-hero-secondary:focus-visible {
-  outline: 2px solid #fff;
+.intro-page :is(a, button, [tabindex]):focus-visible {
+  outline: 2px solid var(--intro-primary);
   outline-offset: 2px;
 }
+.intro-page .prayer-card-folio :is(a, button):focus-visible,
+.intro-page .dark-translucent-banner :is(a, button):focus-visible {
+  outline-color: #f3dcc0;
+}
 
-.intro-page .intro-flower {
-  background: radial-gradient(circle at 90% 0%, rgb(200 141 72 / 0.35), transparent 50%), linear-gradient(160deg, #6b3416 0%, #4a2410 100%);
+/* Section targets clear the sticky app header when scrolled into view. */
+.intro-page .intro-section {
+  scroll-margin-top: 88px;
+}
+.intro-page .intro-section h2:focus {
+  outline: none;
+}
+
+/* ── Gallery and Hoa thiêng (lines 773-825) ─────────────────────────────── */
+.intro-page .intro-figure-img {
+  display: block;
+  width: 100%;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 1px solid var(--intro-folio-rule);
+  background-color: var(--intro-surface-container);
+}
+.intro-page .intro-figure-img[data-lead] {
+  height: 224px;
+}
+.intro-page .intro-figure-img:not([data-lead]) {
+  height: 144px;
+}
+
+/* ── Community dialog (lines 829-901) ───────────────────────────────────── */
+.intro-page.intro-dialog-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  overflow-y: auto;
+  padding: 16px;
+  background-color: rgb(0 0 0 / 0.6);
+  backdrop-filter: blur(4px);
+}
+@media (min-width: 640px) {
+  .intro-page.intro-dialog-overlay {
+    align-items: center;
+  }
+}
+.intro-page .intro-dialog-panel {
+  margin: auto 0;
+  width: 100%;
+  max-width: 896px;
+  border-radius: 16px;
+  box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.25);
+}
+.intro-page .intro-dialog-panel:focus {
+  outline: none;
+}
+.intro-page .intro-dialog-hero {
+  height: 224px;
+}
+@media (min-width: 640px) {
+  .intro-page .intro-dialog-hero {
+    height: 256px;
+  }
+}
+.intro-page .intro-dialog-tint {
+  background-color: rgb(255 255 255 / 0.5);
+}
+.dark .intro-page .intro-dialog-tint,
+.dark.intro-page .intro-dialog-tint {
+  background-color: color-mix(in oklab, var(--card) 80%, var(--background));
+}
+.intro-page .intro-facts > * + * {
+  border-top: 1px solid var(--intro-folio-rule);
+}
+@media (min-width: 640px) {
+  .intro-page .intro-facts > * + * {
+    border-top: 0;
+    border-left: 1px solid var(--intro-folio-rule);
+  }
+}
+
+/* Section 5 gallery mirrored from Settings → Hình ảnh: placeholder while loading, empty/error note. */
+.intro-page .intro-figure-skeleton {
+  animation: intro-figure-pulse 1.6s ease-in-out infinite;
+}
+@keyframes intro-figure-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+.intro-page .intro-gallery-note {
+  min-height: 224px;
+  border-color: var(--intro-folio-rule);
+  background-color: var(--intro-surface-container);
+}
+
+.intro-page .intro-figure-img {
+  transition:
+    transform var(--intro-standard),
+    box-shadow var(--intro-standard);
+}
+.intro-page figure:hover .intro-figure-img {
+  box-shadow: 0 10px 24px -14px rgb(54 27 12 / 0.5);
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .intro-page .intro-figure-skeleton {
+    animation: none;
+  }
+  .intro-page .intro-hero-cta:hover {
+    transform: none;
+  }
   .intro-page *,
-  .intro-page *::before {
+  .intro-page *::before,
+  .intro-page *::after {
     transition: none !important;
+    scroll-behavior: auto !important;
   }
 }

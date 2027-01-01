@@ -17,6 +17,10 @@ vi.mock('@/features/auth/composables/usePermissions', () => ({
   usePermissions: () => ({ hasPermission: () => false }),
 }))
 
+vi.mock('@/features/auth/composables/useAuth', () => ({
+  useAuth: () => ({ user: ref(null) }),
+}))
+
 vi.mock('vue-router', () => ({
   useRoute: () => mockRoute,
   useRouter: () => ({ back: mockRouterBack, replace: mockRouterReplace }),

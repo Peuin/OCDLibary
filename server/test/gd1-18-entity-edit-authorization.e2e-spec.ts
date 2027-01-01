@@ -208,8 +208,8 @@ describe('GD1-18 entity edit authorization (e2e)', { timeout: 120_000 }, () => {
       },
       {
         role: 'superuser non-owner',
-        expectedStatus: 200,
-        shouldChange: true,
+        expectedStatus: 403,
+        shouldChange: false,
         isPublic: true,
         actingUser: () => adminNonOwner,
         owningUser: () => owner,
@@ -281,8 +281,8 @@ describe('GD1-18 entity edit authorization (e2e)', { timeout: 120_000 }, () => {
       },
       {
         role: 'ManageLibraries admin non-owner',
-        expectedStatus: 200,
-        shouldChange: true,
+        expectedStatus: 403,
+        shouldChange: false,
         actingUser: () => libraryManagerNonOwner,
         accessUser: () => null,
         accessLevel: null,

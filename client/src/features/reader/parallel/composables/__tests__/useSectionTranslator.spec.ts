@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, ref } from 'vue'
 import type { TranslationBatchRequest, TranslationBatchResponse } from '../../api/translation.api'
+import { ApiError } from '@/lib/api-json'
 import { clearTranslationSessionCache, useSectionTranslator } from '../useSectionTranslator'
 import { SEGMENT_STATE_ATTR, TRANSLATION_ATTR } from '../../lib/segment-extractor'
 
@@ -12,10 +13,14 @@ function fakeTranslate(request: TranslationBatchRequest): TranslationBatchRespon
   return { segments: request.segments.map((segment) => ({ id: segment.id, text: `[${request.targetLang}] ${segment.text}`, cached: false })) }
 }
 
-function setup(request = vi.fn<(request: TranslationBatchRequest, signal?: AbortSignal) => Promise<TranslationBatchResponse>>()) {
+const generate = vi.fn<(request: TranslationBatchRequest, signal?: AbortSignal) => Promise<TranslationBatchResponse>>()
+
+function setup(request = vi.fn<(request: TranslationBatchRequest, signal?: AbortSignal) => Promise<TranslationBatchResponse>>(), reuseOnly = false) {
   const targetLang = ref('vi')
   const scope = effectScope()
-  const translator = scope.run(() => useSectionTranslator({ bookFileId: 12, targetLang, request }))!
+  const translator = scope.run(() =>
+    useSectionTranslator({ bookFileId: 12, targetLang, reuseOnly, ...(reuseOnly ? { request: generate, reuseRequest: request } : { request }) }),
+  )!
   return { translator, request, targetLang, scope }
 }
 
@@ -181,5 +186,84 @@ describe('useSectionTranslator', () => {
     await translator.translateDocument(shown, 4)
     expect(request).toHaveBeenCalledTimes(1)
     expect(shown.querySelector('p')!.textContent).toBe('[vi] Next chapter')
+  })
+  describe('for a reader who may only reuse shared translations', () => {
+    function readerSetup() {
+      return setup(vi.fn<(request: TranslationBatchRequest, signal?: AbortSignal) => Promise<TranslationBatchResponse>>(), true)
+    }
+
+    beforeEach(() => {
+      generate.mockReset()
+    })
+
+    it('asks only the cache-only endpoint, never the provider one', async () => {
+      const { translator, request } = readerSetup()
+      request.mockImplementation(async (body) => ({
+        segments: body.segments.map((segment) => ({ id: segment.id, text: segment.text, cached: false })),
+      }))
+
+      await translator.translateDocument(parse('<p>Fresh</p>'), 0)
+
+      expect(request).toHaveBeenCalledTimes(1)
+      expect(request.mock.calls[0]![0]).toMatchObject({ bookFileId: 12, targetLang: 'vi', segments: [{ text: 'Fresh' }] })
+      expect(generate).not.toHaveBeenCalled()
+    })
+
+    it('shows what the server already has for the book and leaves the rest as written', async () => {
+      const { translator, request } = readerSetup()
+      request.mockImplementation(async (body) => ({
+        segments: body.segments.map((segment) => ({ id: segment.id, text: `[vi] ${segment.text}`, cached: segment.text === 'Shared' })),
+      }))
+      const doc = parse('<p>Shared</p><p>Fresh</p>')
+
+      await translator.translateDocument(doc, 0)
+
+      expect([...doc.querySelectorAll('p')].map((p) => p.textContent)).toEqual(['[vi] Shared', 'Fresh'])
+      expect(doc.querySelectorAll(`[${SEGMENT_STATE_ATTR}]`)).toHaveLength(0)
+      expect(translator.sharedMissing.value).toBe(true)
+      expect(translator.error.value).toBeNull()
+    })
+
+    it('treats a refusal as nothing shared yet, not as an error, and does not ask again for the same text', async () => {
+      const { translator, request } = readerSetup()
+      request.mockRejectedValue(new ApiError('forbidden', 403, null, null))
+      const doc = parse('<p>Fresh</p>')
+
+      await translator.translateDocument(doc, 0)
+      await translator.translateDocument(parse('<p>Fresh</p>'), 1)
+
+      expect(doc.querySelector('p')!.textContent).toBe('Fresh')
+      expect(translator.error.value).toBeNull()
+      expect(translator.sharedMissing.value).toBe(true)
+      expect(request).toHaveBeenCalledTimes(1)
+    })
+
+    it('still reports other failures', async () => {
+      const { translator, request } = readerSetup()
+      request.mockRejectedValue(new ApiError('boom', 500, null, null))
+
+      await translator.translateDocument(parse('<p>Fresh</p>'), 0)
+
+      expect(translator.error.value).toBeInstanceOf(ApiError)
+    })
+
+    it('asks again after the language or permission changes', async () => {
+      const { translator, request } = readerSetup()
+      request.mockRejectedValue(new ApiError('forbidden', 403, null, null))
+      await translator.translateDocument(parse('<p>Fresh</p>'), 0)
+      translator.resetUnavailable()
+      expect(translator.sharedMissing.value).toBe(false)
+      await translator.translateDocument(parse('<p>Fresh</p>'), 0)
+      expect(request).toHaveBeenCalledTimes(2)
+    })
+  })
+
+  it('applies new translations for a reader allowed to translate, cached or not', async () => {
+    const { translator, request } = setup()
+    request.mockImplementation(async (body) => fakeTranslate(body))
+    const doc = parse('<p>Fresh</p>')
+    await translator.translateDocument(doc, 0)
+    expect(doc.querySelector('p')!.textContent).toBe('[vi] Fresh')
+    expect(translator.sharedMissing.value).toBe(false)
   })
 })

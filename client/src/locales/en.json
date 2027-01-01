@@ -3018,6 +3018,7 @@
         "fonts": "Fonts"
       }
     },
+    "orderImages": "Order images",
     "hoaThienLien": {
       "title": "Hoa thiêng liêng",
       "viewer": {
@@ -3682,7 +3683,7 @@
         "libraries": "Scan paths, watched folders, and ingest rules.",
         "fileNaming": "Folder and filename patterns for stored files.",
         "hoaThienLien": "Upload images shown to everyone on the home page.",
-        "images": "Upload pictures shown on the home page, in a card next to Hoa thiêng liêng.",
+        "images": "Manage Order images and Hoa thiêng liêng on the home page.",
         "maintenance": "Rescans, duplicates, orphans, and cache rebuilds.",
         "kobo": "Sync endpoint, store proxy, and shelf mapping.",
         "koreader": "Progress sync and document matching.",
@@ -12361,6 +12362,7 @@
   "titles": {
     "dashboard": "Dashboard",
     "intro": "About the Order",
+    "introEdit": "Edit About the Order",
     "images": "Images",
     "libraries": "Libraries",
     "podcastLibraries": "Podcast Libraries",
@@ -12543,6 +12545,101 @@
       "generic": "TTS error"
     }
   },
+  "translationFiles": {
+    "title": "Translation files",
+    "attach": "Attach translation",
+    "description": "Published translations of this book (EPUB or PDF) to read beside the original, keeping their own layout.",
+    "loading": "Loading translation files…",
+    "retry": "Try again",
+    "empty": "No translation files yet.",
+    "emptyCanUpload": "No translation files yet. Attach a published EPUB or PDF translation to read it beside the original.",
+    "openParallel": "Read side by side",
+    "chooseOriginal": "Open beside which original?",
+    "noOriginal": "This book has no EPUB or PDF file to read beside",
+    "download": "Download translation file",
+    "delete": "Delete translation file",
+    "deleteTitle": "Delete this translation file?",
+    "deleteDescription": "{name} will be removed for everyone who reads this book. The original book files are not affected.",
+    "deleted": "Translation file deleted",
+    "attached": "{name} translation attached",
+    "errors": {
+      "DUPLICATE": "This file is already attached to the book.",
+      "TOO_LARGE": "The file is larger than the {size} limit. Choose a smaller file.",
+      "FORMAT_MISMATCH": "Only EPUB or PDF files are accepted, and the content must match the extension.",
+      "INVALID_DOCUMENT": "The file could not be read as a valid EPUB or PDF. Check the file and try again.",
+      "PROTECTED_DOCUMENT": "The file is password-protected or DRM-locked. Remove the protection and try again.",
+      "FORBIDDEN": "You do not have permission for this action in this library.",
+      "NOT_FOUND": "The translation file no longer exists. Refresh the list.",
+      "NETWORK": "The server could not be reached. Check the connection and try again.",
+      "ABORTED": "Upload cancelled.",
+      "UNKNOWN": "The action did not complete. Try again in a moment."
+    },
+    "modal": {
+      "title": "Attach a translation file",
+      "dropzone": "Choose or drop an EPUB or PDF file",
+      "hint": "One file, up to {size}",
+      "language": "Translation language",
+      "label": "Edition name",
+      "labelPlaceholder": "e.g. 2024 edition",
+      "sharing": "Everyone who can read this book in the library will see and read this translation. Only attach an edition of the same work that you are allowed to share.",
+      "uploading": "Uploading and checking the file…",
+      "cancelUpload": "Cancel upload",
+      "submit": "Attach",
+      "retry": "Try again"
+    },
+    "source": {
+      "menuLabel": "Translation source",
+      "title": "Translation source",
+      "subtitle": "Read the original alone, with an AI translation, or beside an attached translation file.",
+      "off": "Off",
+      "ai": "AI translation",
+      "aiUnavailable": "AI translation is not set up for this library",
+      "file": "Translation file",
+      "fileEmpty": "No translation file attached to this book",
+      "language": "Language",
+      "edition": "Edition",
+      "single": "{language} · {edition}",
+      "manage": "Manage translation files",
+      "attachInFiles": "Attach a translation file in the Files tab"
+    },
+    "pane": {
+      "label": "Translation: {title}",
+      "toolbar": "Translation controls",
+      "estimated": "Estimated",
+      "estimatedHint": "Chapters could not be matched, so the position follows the percentage of the book.",
+      "lock": "Follow the original",
+      "unlock": "Read the translation freely",
+      "alignHere": "Align here",
+      "alignHereHint": "Use the two pages on screen as the reference point and follow the original from here",
+      "reset": "Reset",
+      "resetHint": "Drop the manual alignment",
+      "offsetMinus": "Translation one page back",
+      "offsetPlus": "Translation one page forward",
+      "offsetLabel": "Page offset",
+      "ratioMode": "Follow by percentage instead of page number",
+      "ratioSuggested": "The page counts differ a lot. Following by percentage may match better.",
+      "samePercent": "Go to same %",
+      "samePercentHint": "Jump the translation once to the same point as the original",
+      "toc": "Translation contents",
+      "tocHint": "Choosing a chapter stops following the original",
+      "untitled": "Untitled",
+      "previous": "Previous page of the translation",
+      "next": "Next page of the translation",
+      "loading": "Opening translation file…"
+    },
+    "paneErrors": {
+      "OPEN_FAILED": "The translation file could not be opened. The original stays open.",
+      "UNSAFE": "The translation file was not opened because it could not be isolated safely.",
+      "NOT_FOUND": "The translation file was removed. The original stays open.",
+      "FORBIDDEN": "You no longer have access to this translation file."
+    },
+    "aiShared": {
+      "menuHint": "You are reading AI translations already made for this book. Passages nobody has translated yet stay in the original.",
+      "paneMissing": "Some passages have no shared AI translation yet and stay in the original.",
+      "panelNote": "Shared with everyone who can read this book.",
+      "panelEmpty": "No AI translation has been made for this book yet."
+    }
+  },
   "contentSearch": {
     "tabs": {
       "label": "Search type",
@@ -12618,35 +12715,77 @@
     }
   },
   "intro": {
+    "title": "About the Order",
     "breadcrumb": "Breadcrumb",
     "breadcrumbHome": "Home",
-    "sectionNav": "Page sections",
+    "sectionNav": "On this page",
     "heroActions": "Jump to a section",
-    "milestones": "Key dates",
+    "milestones": "Milestones",
+    "anchors": {
+      "history": "History",
+      "spirituality": "Spirituality",
+      "vietnam": "In Vietnam",
+      "saints": "Saints",
+      "media": "Pictures & spiritual flowers"
+    },
+    "edit": "Edit content",
+    "editDenied": "You do not have permission to edit the About page.",
+    "loading": "Loading the About page",
+    "retry": "Try again",
     "vietnam": {
-      "filterLabel": "Filter communities",
+      "filterLabel": "Filter communities by branch",
       "all": "All ({count})",
-      "empty": "No community in this group yet."
+      "empty": "No community in this group yet.",
+      "details": "View details",
+      "kinds": {
+        "nu": "Nuns' monasteries",
+        "nam": "Friars",
+        "dongBa": "Secular Order"
+      }
+    },
+    "community": {
+      "founded": "Founded",
+      "patron": "Patron",
+      "diocese": "Diocese",
+      "history": "History & mission",
+      "schedule": "Typical liturgy hours",
+      "contact": "Address & contact",
+      "close": "Close",
+      "closeDialog": "Close dialog",
+      "loading": "Loading details…"
     },
     "saints": {
       "seeAll": "See all {count}",
-      "dialogTitle": "Saints and Blesseds of Carmel",
-      "dialogDescription": "From the Hoa thiêng liêng slides sent by the Order.",
+      "dialogTitle": "Carmelite Saints & Blesseds",
       "saints": "Saints",
-      "blesseds": "Blesseds and religious",
-      "feast": "Feast day {date}"
+      "blesseds": "Blesseds & religious",
+      "feast": "Feast {date}"
     },
     "gallery": {
-      "source": "Order library",
-      "empty": "No pictures in the library yet.",
-      "loadFailed": "Pictures could not be loaded.",
-      "open": "Open picture {title}"
+      "loading": "Gallery pictures are loading.",
+      "empty": "No pictures yet in Settings → Images.",
+      "failed": "The pictures from Settings → Images could not be loaded.",
+      "defaultAlt": "Monastery picture"
     },
     "flower": {
-      "subtitle": "Daily meditation",
       "shuffle": "Change flower",
-      "fallbackNote": "From the Order slides",
-      "open": "Open the full picture"
+      "feast": "Feast {date}",
+      "number": "Spiritual flower #{n}"
+    },
+    "errors": {
+      "generic": "Something went wrong with the About page.",
+      "invalid": "Some content is not valid. Check the highlighted fields.",
+      "forbidden": "You do not have permission for this action.",
+      "notFound": "This content no longer exists or is hidden.",
+      "conflict": "Someone else saved the About page first. Reload to compare before saving again.",
+      "duplicateId": "Two entries share the same id.",
+      "tooLarge": "The file or content is too large.",
+      "unsupportedType": "This file type is not supported. Use JPEG, PNG or WebP.",
+      "unprocessable": "The image could not be processed or is no longer available.",
+      "rateLimited": "Too many uploads. Wait a minute and try again.",
+      "unavailable": "The server is temporarily unavailable. Try again shortly.",
+      "loadFailed": "Could not load the About page.",
+      "communityFailed": "Could not load this community's details."
     }
   }
 }

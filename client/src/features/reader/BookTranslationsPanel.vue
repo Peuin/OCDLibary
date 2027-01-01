@@ -22,32 +22,43 @@ import {
 import { useBookTranslationJobs } from './parallel/composables/useBookTranslationJobs'
 import { availableJobLanguages, estimateBookCharacters, isActiveJob, isReadableJob, jobProgressPercent } from './parallel/lib/book-translation'
 
-const props = defineProps<{
-  bookId: number
-  fileId: number
-  pageCount?: number | null
-  sizeBytes?: number | null
-  /** Passed by the reader, which already knows them; the book page loads them itself. */
-  languages?: TranslationLanguage[]
-}>()
+const props = withDefaults(
+  defineProps<{
+    bookId: number
+    fileId: number
+    pageCount?: number | null
+    sizeBytes?: number | null
+    /** Passed by the reader, which already knows them; the book page loads them itself. */
+    languages?: TranslationLanguage[]
+    /** Passed by the reader with the languages: whether an AI provider is configured for new jobs. */
+    providerEnabled?: boolean
+  }>(),
+  { providerEnabled: true },
+)
 
 const { t, n } = useI18n()
 const router = useRouter()
 const { hasPermission } = usePermissions()
 
+// Translations already made for this book are shared with everyone who can read it, so listing,
+// reading and downloading them needs no AI permission. Starting, cancelling or deleting a job spends
+// or removes provider work, so those stay behind the AI permission and a configured provider.
 const canTranslate = computed(() => hasPermission(Permission.ReaderAiTranslate))
-const translationEnabled = ref(props.languages !== undefined)
+const inReader = props.languages !== undefined
+const translationEnabled = ref(inReader && props.providerEnabled)
 const loadedLanguages = shallowRef<TranslationLanguage[]>([])
 const languageList = computed(() => props.languages ?? loadedLanguages.value)
 
-// Hidden entirely, jobs included, unless this user may translate and the server has it switched on.
-const allowed = computed(() => canTranslate.value && translationEnabled.value)
+const canGenerate = computed(() => canTranslate.value && translationEnabled.value)
 
 const { jobs, loading, loadFailed, busyJobId, creating, refresh, create, remove } = useBookTranslationJobs(
   () => props.bookId,
   () => props.fileId,
-  { enabled: () => allowed.value },
 )
+
+/** A reader without the AI permission has no use for failed, outdated or other unreadable jobs. */
+const visibleJobs = computed(() => (canTranslate.value ? jobs.value : jobs.value.filter((job) => isReadableJob(job) || isActiveJob(job))))
+const loaded = ref(false)
 
 const selectableLanguages = computed(() => availableJobLanguages(languageList.value, jobs.value))
 const selectedLang = ref('')
@@ -57,8 +68,10 @@ const serverEstimate = shallowRef<TranslationJobEstimate | null>(null)
 const pendingRemoval = ref<BookTranslationJob | null>(null)
 
 const estimate = computed(() => estimateBookCharacters({ pageCount: props.pageCount, sizeBytes: props.sizeBytes }))
-const canCreate = computed(() => allowed.value && selectableLanguages.value.length > 0)
-const visible = allowed
+const canCreate = computed(() => canGenerate.value && selectableLanguages.value.length > 0)
+// On the book page a reader only sees the panel when there is something to read. In the reader it
+// was opened on purpose, so it always answers, even if only to say nothing is shared yet.
+const visible = computed(() => canGenerate.value || visibleJobs.value.length > 0 || (inReader && loaded.value))
 
 watch(
   selectableLanguages,
@@ -69,17 +82,19 @@ watch(
 )
 
 onMounted(async () => {
-  if (!canTranslate.value) return
-  if (props.languages === undefined) {
-    try {
-      const status = await getTranslationStatus()
-      translationEnabled.value = status.enabled
-      loadedLanguages.value = status.languages
-    } catch {
-      translationEnabled.value = false
-    }
-  }
-  if (allowed.value) await refresh()
+  const statusLoad = inReader
+    ? Promise.resolve()
+    : getTranslationStatus().then(
+        (status) => {
+          translationEnabled.value = status.enabled
+          loadedLanguages.value = status.languages
+        },
+        () => {
+          translationEnabled.value = false
+        },
+      )
+  await Promise.all([statusLoad, refresh()])
+  loaded.value = true
 })
 
 function languageName(code: string): string {
@@ -237,8 +252,12 @@ const removalTitle = computed(() =>
       <Button size="sm" variant="outline" @click="handleRetryLoad">{{ t('common.retry') }}</Button>
     </div>
 
-    <ul v-if="jobs.length > 0" class="mt-3 divide-y divide-border" data-testid="book-translation-jobs">
-      <li v-for="job in jobs" :key="job.id" class="py-2.5">
+    <p v-if="!canTranslate && visibleJobs.length > 0" class="mt-2 text-xs text-muted-foreground" data-testid="book-translation-shared-note">
+      {{ t('translationFiles.aiShared.panelNote') }}
+    </p>
+
+    <ul v-if="visibleJobs.length > 0" class="mt-3 divide-y divide-border" data-testid="book-translation-jobs">
+      <li v-for="job in visibleJobs" :key="job.id" class="py-2.5">
         <div class="flex items-center justify-between gap-2">
           <p class="flex min-w-0 items-center gap-1.5 text-sm font-medium text-foreground">
             <span class="truncate">{{ languageName(job.targetLang) }}</span>
@@ -292,7 +311,9 @@ const removalTitle = computed(() =>
         </div>
       </li>
     </ul>
-    <p v-else-if="!loading && !loadFailed" class="mt-3 text-xs text-muted-foreground">{{ t('reader.bookTranslations.empty') }}</p>
+    <p v-else-if="!loading && !loadFailed" class="mt-3 text-xs text-muted-foreground" data-testid="book-translation-empty">
+      {{ canGenerate ? t('reader.bookTranslations.empty') : t('translationFiles.aiShared.panelEmpty') }}
+    </p>
 
     <ConfirmDialog
       :open="confirmOpen"

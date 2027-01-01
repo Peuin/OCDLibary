@@ -157,32 +157,90 @@ describe('BookTranslationsPanel', () => {
     expect(badges[0]!.text()).toBe('Automatic')
   })
 
-  it('shows nothing, existing jobs included, without the translate permission', async () => {
-    permissions.granted = new Set()
-    const list = vi.spyOn(translationApi, 'listBookTranslationJobs').mockResolvedValue([job()])
-    const status = vi.spyOn(translationApi, 'getTranslationStatus').mockResolvedValue({ enabled: true, languages: LANGUAGES })
-    const wrapper = await mountPanel({ languages: undefined })
+  describe('for a reader who may read the book but not translate with AI', () => {
+    beforeEach(() => {
+      permissions.granted = new Set()
+    })
 
-    expect(list).not.toHaveBeenCalled()
-    expect(status).not.toHaveBeenCalled()
-    expect(wrapper.find('[data-testid="book-translations-panel"]').exists()).toBe(false)
+    it('lists the shared translation and lets them read and download it, on the book page', async () => {
+      const list = vi.spyOn(translationApi, 'listBookTranslationJobs').mockResolvedValue([job()])
+      vi.spyOn(translationApi, 'getTranslationStatus').mockResolvedValue({ enabled: true, languages: LANGUAGES })
+      const create = vi.spyOn(translationApi, 'createBookTranslationJob')
+      const wrapper = await mountPanel({ languages: undefined })
+
+      expect(list).toHaveBeenCalledWith(3, 12)
+      expect(wrapper.find('[data-testid="book-translations-panel"]').exists()).toBe(true)
+      expect(wrapper.find('[data-testid="book-translation-shared-note"]').exists()).toBe(true)
+      await wrapper.get('[data-testid="book-translation-read"]').trigger('click')
+      expect(routerPush).toHaveBeenCalledWith({ name: 'reader', params: { bookId: 3, fileId: 12 }, query: { format: 'epub', translation: '5' } })
+      const downloadButton = wrapper.findAll('button').find((button) => button.text() === 'Download')
+      await downloadButton?.trigger('click')
+      expect(download).toHaveBeenCalledWith('/api/v1/books/3/files/12/translations/5/download', 'translation-vi.epub')
+      expect(create).not.toHaveBeenCalled()
+    })
+
+    it('offers no way to start, cancel or delete a translation', async () => {
+      vi.spyOn(translationApi, 'listBookTranslationJobs').mockResolvedValue([
+        job(),
+        job({ id: 6, targetLang: 'fr', status: 'processing', doneSegments: 20 }),
+      ])
+      const estimate = vi.spyOn(translationApi, 'estimateBookTranslation')
+      const wrapper = await mountPanel()
+
+      expect(wrapper.find('[data-testid="book-translation-create"]').exists()).toBe(false)
+      expect(wrapper.text()).not.toMatch(/Delete|Cancel translation/)
+      expect(estimate).not.toHaveBeenCalled()
+    })
+
+    it('still reads shared translations when the server has AI translation switched off', async () => {
+      vi.spyOn(translationApi, 'listBookTranslationJobs').mockResolvedValue([job()])
+      vi.spyOn(translationApi, 'getTranslationStatus').mockResolvedValue({ enabled: false, languages: [] })
+      const wrapper = await mountPanel({ languages: undefined })
+
+      expect(wrapper.find('[data-testid="book-translation-read"]').exists()).toBe(true)
+    })
+
+    it('hides failed and outdated jobs it could not read anyway', async () => {
+      vi.spyOn(translationApi, 'listBookTranslationJobs').mockResolvedValue([
+        job({ id: 7, status: 'failed', errorCode: 'PROVIDER' }),
+        job({ id: 8, targetLang: 'fr', stale: true }),
+      ])
+      vi.spyOn(translationApi, 'getTranslationStatus').mockResolvedValue({ enabled: true, languages: LANGUAGES })
+      const wrapper = await mountPanel({ languages: undefined })
+
+      expect(wrapper.find('[data-testid="book-translations-panel"]').exists()).toBe(false)
+    })
+
+    it('says nothing is shared yet when opened from the reader', async () => {
+      vi.spyOn(translationApi, 'listBookTranslationJobs').mockResolvedValue([])
+      const wrapper = await mountPanel()
+
+      expect(wrapper.get('[data-testid="book-translation-empty"]').text()).toBe('No AI translation has been made for this book yet.')
+    })
   })
 
-  it('shows nothing, existing jobs included, when the server has translation switched off', async () => {
-    const list = vi.spyOn(translationApi, 'listBookTranslationJobs').mockResolvedValue([job()])
+  it('keeps creation off, but shared jobs readable, when the server has translation switched off', async () => {
+    vi.spyOn(translationApi, 'listBookTranslationJobs').mockResolvedValue([job()])
     vi.spyOn(translationApi, 'getTranslationStatus').mockResolvedValue({ enabled: false, languages: [] })
     const wrapper = await mountPanel({ languages: undefined })
 
-    expect(list).not.toHaveBeenCalled()
-    expect(wrapper.find('[data-testid="book-translations-panel"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="book-translation-create"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="book-translation-read"]').exists()).toBe(true)
   })
 
-  it('shows nothing when the translation status cannot be loaded', async () => {
-    const list = vi.spyOn(translationApi, 'listBookTranslationJobs').mockResolvedValue([job()])
+  it('keeps creation off in the reader while no provider is configured, with shared jobs still readable', async () => {
+    vi.spyOn(translationApi, 'listBookTranslationJobs').mockResolvedValue([job()])
+    const wrapper = await mountPanel({ providerEnabled: false })
+
+    expect(wrapper.find('[data-testid="book-translation-create"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="book-translation-read"]').exists()).toBe(true)
+  })
+
+  it('keeps creation off when the translation status cannot be loaded', async () => {
+    vi.spyOn(translationApi, 'listBookTranslationJobs').mockResolvedValue([])
     vi.spyOn(translationApi, 'getTranslationStatus').mockRejectedValue(new Error('offline'))
     const wrapper = await mountPanel({ languages: undefined })
 
-    expect(list).not.toHaveBeenCalled()
     expect(wrapper.find('[data-testid="book-translations-panel"]').exists()).toBe(false)
   })
 

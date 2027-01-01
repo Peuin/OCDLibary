@@ -137,21 +137,23 @@ describe('home page image widgets', () => {
     expect(links).toEqual(linked ? ['settings-hoa-thien-lien', 'settings-images'] : [])
   })
 
-  it('shows the title, date and description in both cards', async () => {
+  it('keeps the full photo in Hoa thiêng liêng and the profile in Images', async () => {
     pictures = [11]
     details = { title: 'Test Saint', date: '1 May · 1500-1550', description: 'A short life.\n\nBe kind.' }
     await mountWidget()
-    for (const card of ['hoa-thien-lien-widget"] [data-testid="hoa-thien-lien-quote', 'images-widget"] [data-testid="hoa-thien-lien-profile']) {
-      const text = wrapper.get(`[data-testid="${card}"]`).text()
-      for (const part of ['Test Saint', '1 May · 1500-1550', 'A short life.', 'Be kind.']) expect(text).toContain(part)
-    }
+    const photo = wrapper.get('[data-testid="hoa-thien-lien-widget"]')
+    expect(photo.get('img').attributes('alt')).toBe('Test Saint')
+    expect(photo.get('img').classes()).toContain('object-contain')
+    expect(photo.text()).toBe('')
+    const text = wrapper.get('[data-testid="hoa-thien-lien-profile"]').text()
+    for (const part of ['Test Saint', '1 May · 1500-1550', 'A short life.', 'Be kind.']) expect(text).toContain(part)
   })
 
   it('keeps the picture alone in Hoa thiêng liêng when only a title is set', async () => {
     pictures = [11]
     details = { title: 'Test Saint' }
     await mountWidget()
-    expect(wrapper.find('[data-testid="hoa-thien-lien-quote"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="hoa-thien-lien-widget"] img').exists()).toBe(true)
     expect(wrapper.find('[data-testid="hoa-thien-lien-profile"]').exists()).toBe(true)
   })
 
@@ -159,7 +161,7 @@ describe('home page image widgets', () => {
     details = { description: 'Be kind.' }
     await mountWidget()
     await vi.advanceTimersByTimeAsync(4000)
-    await wrapper.get('[data-testid="hoa-thien-lien-quote"] button').trigger('click')
+    await wrapper.get('[data-testid="hoa-thien-lien-shuffle"]').trigger('click')
     await flushPromises()
     expect(randomCalls().at(-1)).toContain('excludeId=1')
     await vi.advanceTimersByTimeAsync(4000)
@@ -168,17 +170,17 @@ describe('home page image widgets', () => {
 
   it('shows only the picture when no text is set', async () => {
     await mountWidget()
-    expect(wrapper.find('[data-testid="hoa-thien-lien-quote"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="hoa-thien-lien-widget"] img').exists()).toBe(true)
     expect(wrapper.find('[data-testid="hoa-thien-lien-profile"]').exists()).toBe(false)
   })
 
-  it('sizes each card to its picture or its texts', async () => {
+  it('sizes the photo by aspect ratio even with a description', async () => {
     await mountWidget()
     expect(wrapper.get('[data-testid="hoa-thien-lien-widget"]').attributes('style')).toContain('width: 309px')
     wrapper.unmount()
     details = { description: 'Be kind.' }
     await mountWidget()
-    expect(wrapper.get('[data-testid="hoa-thien-lien-widget"]').attributes('style')).toContain('width: 240px')
+    expect(wrapper.get('[data-testid="hoa-thien-lien-widget"]').attributes('style')).toContain('width: 309px')
   })
 
   it('enlarges the picture in place and closes again', async () => {
@@ -285,7 +287,7 @@ describe('home page image widgets', () => {
       expect(api).toHaveBeenLastCalledWith(`/api/v1/hoa-thien-lien/${id}`, expect.objectContaining({ method: 'PATCH', body: JSON.stringify(body) }))
       expect(dialog().querySelector('h2')?.textContent).toBe('Rose')
       expect(dialog().querySelector('p')?.textContent).toBe(body.description)
-      expect(wrapper.get(`[data-testid="${card}"]`).text()).toContain('Rose')
+      expect(wrapper.get(`[data-testid="${card}"] img`).attributes('alt')).toBe('Rose')
       await click('Next image')
       await click('Previous image')
       expect(dialog().querySelector('h2')?.textContent).toBe('Rose')
@@ -336,7 +338,7 @@ describe('home page image widgets', () => {
     })
 
     it.each([
-      ['hoa-thien-lien-quote', 'p:last-child', 'hoa-thien-lien', 1],
+      ['hoa-thien-lien-widget', 'img', 'hoa-thien-lien', 1],
       ['hoa-thien-lien-profile', 'p:last-child', 'hinh-anh', 11],
       ['hoa-thien-lien-profile', 'img', 'hinh-anh', 11],
     ] as const)('opens %s via %s and freezes both widgets', async (card, selector, folder, id) => {

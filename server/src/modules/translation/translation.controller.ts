@@ -23,4 +23,9 @@ export class TranslationController {
   batch(@CurrentUser() user: RequestUser, @Body() dto: BatchDto) {
     return this.service.translateBatch(user, dto);
   }
+  @Post('batch/reuse')
+  @HttpCode(200)
+  reuse(@CurrentUser() user: RequestUser, @Body() dto: BatchDto) {
+    return this.service.reuseBatch(user, dto);
+  }
 }

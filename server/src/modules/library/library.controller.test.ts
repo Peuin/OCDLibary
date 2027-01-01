@@ -1,6 +1,11 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ExecutionContext, ForbiddenException } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
+import { Permission } from '@bookorbit/types';
 import type { Mock } from 'vitest';
 
+import { LibraryAccessGuard } from '../../common/guards/library-access.guard';
+import { PermissionGuard } from '../../common/guards/permission.guard';
+import { PermissionService } from '../../common/services/permission.service';
 import { LibraryController } from './library.controller';
 
 describe('LibraryController', () => {
@@ -34,6 +39,71 @@ describe('LibraryController', () => {
 
   beforeEach(() => {
     vi.resetAllMocks();
+  });
+
+  it('create passes the library input and caller through to the service', async () => {
+    const dto = { name: 'Main', icon: 'BookOpen', folders: ['/books'] } as any;
+    const user = { id: 42, isSuperuser: false } as any;
+    libraryService.create.mockResolvedValue({ id: 5 });
+
+    await controller.create(dto, user);
+
+    expect(libraryService.create).toHaveBeenCalledWith(dto, user);
+  });
+
+  type OwnerControlledMethod = 'update' | 'grantAccess' | 'updateAccess' | 'revokeAccess';
+  const ownerControlledMethods: OwnerControlledMethod[] = ['update', 'grantAccess', 'updateAccess', 'revokeAccess'];
+
+  function makeGuardContext(method: OwnerControlledMethod, user: unknown): ExecutionContext {
+    const params = method === 'update' ? { id: '5' } : { libraryId: '5', userId: '42' };
+    return {
+      getHandler: () => LibraryController.prototype[method],
+      getClass: () => LibraryController,
+      switchToHttp: () => ({
+        getRequest: () => ({ user, params }),
+      }),
+    } as unknown as ExecutionContext;
+  }
+
+  async function activateOwnerControlledMethod(
+    method: OwnerControlledMethod,
+    user: unknown,
+    row?: { accessLevel: 'viewer' | 'editor' | 'owner' },
+  ): Promise<boolean> {
+    const context = makeGuardContext(method, user);
+    const reflector = new Reflector();
+    const permissionGuard = new PermissionGuard(reflector, new PermissionService());
+    const db = {
+      query: {
+        userLibraryAccess: {
+          findFirst: vi.fn().mockResolvedValue(row),
+        },
+      },
+    };
+    const libraryAccessGuard = new LibraryAccessGuard(reflector, db as never);
+
+    permissionGuard.canActivate(context);
+    return libraryAccessGuard.canActivate(context);
+  }
+
+  it.each(['viewer', 'editor'] as const)('denies library %s access with manage_libraries on owner-controlled mutations', async (accessLevel) => {
+    const user = { id: 7, isSuperuser: false, permissions: [Permission.ManageLibraries] };
+
+    for (const method of ownerControlledMethods) {
+      await expect(activateOwnerControlledMethod(method, user, { accessLevel })).rejects.toThrow(ForbiddenException);
+    }
+  });
+
+  it.each(ownerControlledMethods)('allows a library owner with manage_libraries for %s', async (method) => {
+    const user = { id: 7, isSuperuser: false, permissions: [Permission.ManageLibraries] };
+
+    await expect(activateOwnerControlledMethod(method, user, { accessLevel: 'owner' })).resolves.toBe(true);
+  });
+
+  it.each(ownerControlledMethods)('allows a superuser for %s without a library access row', async (method) => {
+    const user = { id: 1, isSuperuser: true, permissions: [] };
+
+    await expect(activateOwnerControlledMethod(method, user)).resolves.toBe(true);
   });
 
   it('getOverview passes the caller through so the service can scope the result', async () => {

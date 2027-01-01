@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
-import { Loader2 } from '@lucide/vue'
+import { Info, Loader2 } from '@lucide/vue'
 import type { EpubReaderSettings } from '@bookorbit/types'
 import { useFoliate, type FoliateRenderer, type RelocateDetail } from '../epub/composables/useFoliate'
 import { useSectionTranslator } from './composables/useSectionTranslator'
@@ -16,6 +16,8 @@ const props = defineProps<{
   initialCfi: string | null
   targetLang: string
   sourceLang?: string
+  /** A reader without the AI permission sees only translations the server already has for this book. */
+  reuseOnly?: boolean
   layout: 'split' | 'tabs'
   splitRatio: number
   visible: boolean
@@ -68,6 +70,7 @@ const translator = useSectionTranslator({
   bookFileId: () => props.fileId,
   targetLang: () => props.targetLang,
   sourceLang: () => props.sourceLang,
+  reuseOnly: () => props.reuseOnly === true,
   onApplied: scheduleReanchor,
 })
 
@@ -200,8 +203,14 @@ watch(
   () => props.targetLang,
   () => {
     translator.abortAll()
+    translator.resetUnavailable()
     void openPane(lastCfi)
   },
+)
+
+watch(
+  () => props.reuseOnly,
+  () => translator.resetUnavailable(),
 )
 
 watch(
@@ -295,6 +304,15 @@ function handleDividerKeydown(event: KeyboardEvent) {
       <Loader2 class="size-3 animate-spin" aria-hidden="true" />
       {{ t('reader.parallel.translating') }}
     </div>
+    <p
+      v-else-if="reuseOnly && translator.sharedMissing.value"
+      role="status"
+      class="absolute bottom-3 left-3 right-3 z-10 flex items-start gap-1.5 rounded-lg border border-border bg-background/95 px-2.5 py-1.5 text-[11px] leading-snug text-muted-foreground shadow-sm"
+      data-testid="parallel-shared-missing"
+    >
+      <Info class="mt-px size-3 shrink-0" aria-hidden="true" />
+      {{ t('translationFiles.aiShared.paneMissing') }}
+    </p>
 
     <div
       v-if="layout === 'split'"

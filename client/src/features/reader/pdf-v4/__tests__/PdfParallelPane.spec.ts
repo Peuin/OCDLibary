@@ -1,7 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { translateBatch } from '../../parallel/api/translation.api'
+import { reuseTranslationBatch, translateBatch } from '../../parallel/api/translation.api'
 import { clearTranslationSessionCache } from '../../parallel/composables/useSectionTranslator'
 import PdfParallelPane from '../components/PdfParallelPane.vue'
 
@@ -13,10 +13,13 @@ vi.mock('@embedpdf/core/vue', () => ({
   useRegistry: () => ({ registry: ref({ getEngine: () => ({ extractText, getPageTextRuns }) }) }),
 }))
 
-vi.mock('../../parallel/api/translation.api', () => ({ translateBatch: vi.fn() }))
+vi.mock('../../parallel/api/translation.api', () => ({
+  translateBatch: vi.fn<typeof translateBatch>(),
+  reuseTranslationBatch: vi.fn<typeof reuseTranslationBatch>(),
+}))
 
-function mountPane() {
-  return mount(PdfParallelPane, { props: { documentId: 'pdf', bookFileId: 9, page: 1, targetLang: 'vi' } })
+function mountPane(extra: { reuseOnly?: boolean } = {}) {
+  return mount(PdfParallelPane, { props: { documentId: 'pdf', bookFileId: 9, page: 1, targetLang: 'vi', ...extra } })
 }
 
 describe('PdfParallelPane', () => {
@@ -61,6 +64,23 @@ describe('PdfParallelPane', () => {
     await wrapper.setProps({ targetLang: 'fr' })
     await flushPromises()
     expect(wrapper.text()).toContain('fr: Second page')
+    wrapper.unmount()
+  })
+
+  it('shows a shared translation to a reader without the AI permission and keeps unshared text as written', async () => {
+    vi.mocked(reuseTranslationBatch).mockResolvedValueOnce({ segments: [{ id: '0.0', text: 'Trang đầu', cached: true }] })
+    const wrapper = mountPane({ reuseOnly: true })
+    await flushPromises()
+    expect(wrapper.text()).toContain('Trang đầu')
+    expect(wrapper.find('[data-testid="parallel-shared-missing"]').exists()).toBe(false)
+
+    vi.mocked(reuseTranslationBatch).mockResolvedValueOnce({ segments: [{ id: '0.0', text: 'Second page', cached: false }] })
+    await wrapper.setProps({ page: 2 })
+    await flushPromises()
+    expect(wrapper.text()).toContain('Second page')
+    expect(translateBatch).not.toHaveBeenCalled()
+    expect(wrapper.find('[data-testid="parallel-shared-missing"]').exists()).toBe(true)
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
     wrapper.unmount()
   })
 

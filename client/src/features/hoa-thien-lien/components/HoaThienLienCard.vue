@@ -107,6 +107,8 @@ const transition = computed(() => ({
       </div>
     </div>
 
+    <slot v-if="item && !loadFailed" name="controls" />
+
     <button
       v-if="item && canRotate && !loadFailed"
       type="button"

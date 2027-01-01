@@ -50,6 +50,20 @@ describe('GlobalExceptionFilter', () => {
     expect(send).toHaveBeenCalledWith(expect.objectContaining({ errorCode: 'READING_INSIGHTS_PRIVATE' }));
   });
 
+  it.each([
+    [409, 'DUPLICATE'],
+    [413, 'TOO_LARGE'],
+    [415, 'FORMAT_MISMATCH'],
+    [422, 'INVALID_DOCUMENT'],
+    [422, 'PROTECTED_DOCUMENT'],
+  ])('preserves translation file errorCode %s/%s through the HTTP filter', (statusCode, errorCode) => {
+    const filter = new GlobalExceptionFilter();
+    const { host, status, send } = makeHost();
+    filter.catch(new HttpException({ message: errorCode, errorCode }, statusCode), host);
+    expect(status).toHaveBeenCalledWith(statusCode);
+    expect(send).toHaveBeenCalledWith(expect.objectContaining({ statusCode, errorCode }));
+  });
+
   /**
    * A code without its parameters is a sentence a client cannot finish. "You can have {limit} in
    * flight at once" translated with no `limit` renders the placeholder empty, which is how the
@@ -65,6 +79,27 @@ describe('GlobalExceptionFilter', () => {
     );
 
     expect(send).toHaveBeenCalledWith(expect.objectContaining({ errorCode: 'SUBMIT_SELF_SERVE_LIMIT', errorMeta: { limit: 10 } }));
+  });
+
+  it('passes through the conflict code and currentRevision intro clients resolve merges with', () => {
+    const filter = new GlobalExceptionFilter();
+    const { host, send } = makeHost();
+
+    filter.catch(
+      new HttpException({ message: 'conflict', code: 'INTRO_CONFLICT', errorCode: 'INTRO_CONFLICT', currentRevision: 8 }, HttpStatus.CONFLICT),
+      host,
+    );
+
+    expect(send).toHaveBeenCalledWith(expect.objectContaining({ code: 'INTRO_CONFLICT', errorCode: 'INTRO_CONFLICT', currentRevision: 8 }));
+  });
+
+  it('omits code and currentRevision when the thrower did not raise them', () => {
+    const filter = new GlobalExceptionFilter();
+    const { host, send } = makeHost();
+
+    filter.catch(new BadRequestException('plain'), host);
+
+    expect(send).toHaveBeenCalledWith(expect.not.objectContaining({ code: expect.anything(), currentRevision: expect.anything() }));
   });
 
   it('keeps only the scalars a translation could use, so an error body cannot carry internals', () => {

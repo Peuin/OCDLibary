@@ -53,9 +53,8 @@ describe('LibraryService', () => {
     findByIds: vi.fn(),
     findFoldersByLibrary: vi.fn(),
     findByName: vi.fn(),
-    insert: vi.fn(),
     insertFolders: vi.fn(),
-    insertPodcastSettings: vi.fn(),
+    createWithOwnerAccess: vi.fn(),
     findPodcastMediaFiles: vi.fn(),
     findPodcastCleanupJobs: vi.fn(),
     findPodcastIds: vi.fn(),
@@ -96,6 +95,8 @@ describe('LibraryService', () => {
   };
 
   let service: LibraryService;
+  const creator = { id: 42 } as any;
+  const createLibrary = (dto: any) => service.create(dto, creator);
 
   beforeEach(() => {
     vi.resetAllMocks();
@@ -111,6 +112,13 @@ describe('LibraryService', () => {
       scanScheduler as any,
     );
 
+    libraryRepo.createWithOwnerAccess.mockImplementation(
+      (data: Record<string, unknown>, _ownerUserId: number, folders: Array<{ path: string; role: string }>) =>
+        Promise.resolve({
+          library: { id: 5, ...data },
+          folders: folders.map((folder, index) => ({ id: 11 + index, path: folder.path })),
+        }),
+    );
     libraryRepo.findPodcastIds.mockResolvedValue([]);
     libraryRepo.findById.mockResolvedValue([{ id: 1, type: 'books' }]);
     libraryRepo.findByIds.mockImplementation((ids: number[]) => Promise.resolve(ids.map((id) => ({ id }))));
@@ -128,7 +136,7 @@ describe('LibraryService', () => {
   });
 
   it('findAll uses scoped folder query for non-superusers', async () => {
-    libraryRepo.findAllForUser.mockResolvedValue([{ id: 10, name: 'A', coverAspectRatio: '1/1', fileRenameEnabled: true }]);
+    libraryRepo.findAllForUser.mockResolvedValue([{ id: 10, name: 'A', accessLevel: 'viewer', coverAspectRatio: '1/1', fileRenameEnabled: true }]);
     libraryRepo.findFoldersByLibraryIds.mockResolvedValue([{ id: 1, libraryId: 10, path: '/a', createdAt: new Date() }]);
 
     const result = await service.findAll({ id: 7, isSuperuser: false, contentFilters: EMPTY_CONTENT_FILTER_RULES } as any);
@@ -139,6 +147,16 @@ describe('LibraryService', () => {
     expect(result[0].folders).toEqual([{ id: 1, path: '/a', createdAt: expect.any(Date) }]);
     expect(result[0].coverAspectRatio).toBe('1/1');
     expect(result[0].fileRenameEnabled).toBe(true);
+    expect(result[0].accessLevel).toBe('viewer');
+  });
+
+  it('findAll returns owner access level for superusers', async () => {
+    libraryRepo.findAll.mockResolvedValue([{ id: 10, name: 'A' }]);
+    libraryRepo.findFoldersByLibraryIds.mockResolvedValue([]);
+
+    const result = await service.findAll({ id: 1, isSuperuser: true, contentFilters: EMPTY_CONTENT_FILTER_RULES } as any);
+
+    expect(result[0]).toMatchObject({ id: 10, accessLevel: 'owner' });
   });
 
   it('passes contentFilters to findAllForUser for non-superuser and skips for superuser', async () => {
@@ -202,15 +220,10 @@ describe('LibraryService', () => {
 
   it('create applies defaults, inserts folders, and starts an async scan', async () => {
     libraryRepo.findByName.mockResolvedValue([]);
-    libraryRepo.insert.mockResolvedValue([{ id: 5, type: 'books', name: 'Sci-Fi', icon: 'BookOpen' }]);
-    libraryRepo.insertFolders.mockResolvedValue([
-      { id: 11, path: '/a' },
-      { id: 12, path: '/b' },
-    ]);
 
-    const result = await service.create({ name: 'Sci-Fi', icon: 'BookOpen', folders: ['/a', '/b'] } as any);
+    const result = await createLibrary({ name: 'Sci-Fi', icon: 'BookOpen', folders: ['/a', '/b'] } as any);
 
-    expect(libraryRepo.insert).toHaveBeenCalledWith(
+    expect(libraryRepo.createWithOwnerAccess).toHaveBeenCalledWith(
       expect.objectContaining({
         name: 'Sci-Fi',
         icon: 'BookOpen',
@@ -221,13 +234,14 @@ describe('LibraryService', () => {
         organizationMode: 'book_per_folder',
         coverAspectRatio: '2/3',
       }),
+      42,
+      [
+        { path: '/a', role: 'downloads' },
+        { path: '/b', role: 'downloads' },
+      ],
     );
     expect(scannerService.startScanAsync).toHaveBeenCalledWith(5);
     expect(fileWatcherService.startWatcher).not.toHaveBeenCalled();
-    expect(libraryRepo.insertFolders).toHaveBeenCalledWith([
-      { libraryId: 5, path: '/a', role: 'downloads' },
-      { libraryId: 5, path: '/b', role: 'downloads' },
-    ]);
     expect(result.folders).toEqual([
       { id: 11, path: '/a' },
       { id: 12, path: '/b' },
@@ -236,12 +250,10 @@ describe('LibraryService', () => {
 
   it('create passes file write defaults to insert', async () => {
     libraryRepo.findByName.mockResolvedValue([]);
-    libraryRepo.insert.mockResolvedValue([{ id: 5, type: 'books', name: 'Sci-Fi', icon: 'BookOpen' }]);
-    libraryRepo.insertFolders.mockResolvedValue([{ id: 11, path: '/a' }]);
 
-    await service.create({ name: 'Sci-Fi', icon: 'BookOpen', folders: ['/a'] } as any);
+    await createLibrary({ name: 'Sci-Fi', icon: 'BookOpen', folders: ['/a'] } as any);
 
-    expect(libraryRepo.insert).toHaveBeenCalledWith(
+    expect(libraryRepo.createWithOwnerAccess).toHaveBeenCalledWith(
       expect.objectContaining({
         fileWriteEnabled: false,
         fileWriteWriteCover: true,
@@ -255,48 +267,53 @@ describe('LibraryService', () => {
         fileWriteAudioMaxFileSizeMb: 500,
         fileRenameEnabled: false,
       }),
+      42,
+      [{ path: '/a', role: 'downloads' }],
     );
   });
 
   it('create starts watcher immediately when watch is enabled', async () => {
     libraryRepo.findByName.mockResolvedValue([]);
-    libraryRepo.insert.mockResolvedValue([{ id: 6, type: 'books', name: 'Watched', icon: 'BookOpen', watch: true }]);
-    libraryRepo.insertFolders.mockResolvedValue([
-      { id: 21, path: '/watch-a' },
-      { id: 22, path: '/watch-b' },
-    ]);
 
-    await service.create({ name: 'Watched', icon: 'BookOpen', folders: ['/watch-a', '/watch-b'], watch: true } as any);
+    await createLibrary({ name: 'Watched', icon: 'BookOpen', folders: ['/watch-a', '/watch-b'], watch: true } as any);
 
-    expect(fileWatcherService.startWatcher).toHaveBeenCalledWith(6, ['/watch-a', '/watch-b']);
-    expect(scannerService.startScanAsync).toHaveBeenCalledWith(6);
+    expect(fileWatcherService.startWatcher).toHaveBeenCalledWith(5, ['/watch-a', '/watch-b']);
+    expect(scannerService.startScanAsync).toHaveBeenCalledWith(5);
   });
 
   it('create registers the configured scan schedule', async () => {
     libraryRepo.findByName.mockResolvedValue([]);
-    libraryRepo.insert.mockResolvedValue([{ id: 6, name: 'Scheduled', icon: 'BookOpen', watch: false }]);
-    libraryRepo.insertFolders.mockResolvedValue([{ id: 21, path: '/scheduled' }]);
 
-    await service.create({
+    await createLibrary({
       name: 'Scheduled',
       icon: 'BookOpen',
       folders: ['/scheduled'],
       autoScanCronExpression: '0 4 * * *',
     } as any);
 
-    expect(scanScheduler.syncSchedule).toHaveBeenCalledWith(6, '0 4 * * *');
+    expect(scanScheduler.syncSchedule).toHaveBeenCalledWith(5, '0 4 * * *');
+  });
+
+  it('create does not start post-create work when the owner access transaction fails', async () => {
+    libraryRepo.findByName.mockResolvedValue([]);
+    libraryRepo.createWithOwnerAccess.mockRejectedValueOnce(new Error('owner grant failed'));
+
+    await expect(createLibrary({ name: 'Sci-Fi', icon: 'BookOpen', folders: ['/a'] } as any)).rejects.toThrow('owner grant failed');
+
+    expect(scannerService.startScanAsync).not.toHaveBeenCalled();
+    expect(fileWatcherService.startWatcher).not.toHaveBeenCalled();
+    expect(scanScheduler.syncSchedule).not.toHaveBeenCalled();
   });
 
   it('create enables local-folder watching for podcasts without starting book scanning', async () => {
     libraryRepo.findByName.mockResolvedValue([]);
-    libraryRepo.insert.mockResolvedValue([{ id: 7, type: 'podcasts', name: 'Podcasts', icon: 'Podcast', watch: false, watchLocalFolders: true }]);
-    libraryRepo.insertFolders.mockResolvedValue([{ id: 23, path: '/podcasts', role: 'downloads' }]);
 
-    await service.create({ type: 'podcasts', name: 'Podcasts', icon: 'Podcast', folders: ['/podcasts'] } as any);
+    await createLibrary({ type: 'podcasts', name: 'Podcasts', icon: 'Podcast', folders: ['/podcasts'] } as any);
 
-    expect(libraryRepo.insertPodcastSettings).toHaveBeenCalledWith(7);
-    expect(libraryRepo.insert).toHaveBeenCalledWith(
+    expect(libraryRepo.createWithOwnerAccess).toHaveBeenCalledWith(
       expect.objectContaining({ watch: false, watchLocalFolders: true, coverAspectRatio: '1/1', fileWriteEnabled: false }),
+      42,
+      [{ path: '/podcasts', role: 'downloads' }],
     );
     expect(scannerService.startScanAsync).not.toHaveBeenCalled();
     expect(fileWatcherService.startWatcher).not.toHaveBeenCalled();
@@ -304,52 +321,45 @@ describe('LibraryService', () => {
 
   it('create rejects book-only settings for podcast libraries', async () => {
     await expect(
-      service.create({ type: 'podcasts', name: 'Podcasts', icon: 'Podcast', folders: ['/podcasts'], autoScanCronExpression: '0 * * * *' } as any),
+      createLibrary({ type: 'podcasts', name: 'Podcasts', icon: 'Podcast', folders: ['/podcasts'], autoScanCronExpression: '0 * * * *' } as any),
     ).rejects.toThrow('autoScanCronExpression is only supported for book libraries');
 
-    expect(libraryRepo.insert).not.toHaveBeenCalled();
+    expect(libraryRepo.createWithOwnerAccess).not.toHaveBeenCalled();
   });
 
   it('create rejects podcast-only watcher settings for book libraries', async () => {
-    await expect(service.create({ name: 'Books', icon: 'BookOpen', folders: ['/books'], watchLocalFolders: true } as any)).rejects.toThrow(
+    await expect(createLibrary({ name: 'Books', icon: 'BookOpen', folders: ['/books'], watchLocalFolders: true } as any)).rejects.toThrow(
       'watchLocalFolders is only supported for podcast libraries',
     );
 
-    expect(libraryRepo.insert).not.toHaveBeenCalled();
+    expect(libraryRepo.createWithOwnerAccess).not.toHaveBeenCalled();
   });
 
   it('create rejects podcast libraries with more than one storage folder', async () => {
     libraryRepo.findByName.mockResolvedValue([]);
 
     await expect(
-      service.create({ type: 'podcasts', name: 'Podcasts', icon: 'Podcast', folders: ['/podcasts-a', '/podcasts-b'] } as any),
+      createLibrary({ type: 'podcasts', name: 'Podcasts', icon: 'Podcast', folders: ['/podcasts-a', '/podcasts-b'] } as any),
     ).rejects.toThrow('Podcast libraries require exactly one storage folder');
 
-    expect(libraryRepo.insert).not.toHaveBeenCalled();
+    expect(libraryRepo.createWithOwnerAccess).not.toHaveBeenCalled();
   });
 
   it('create stores podcast local folders alongside the downloads root', async () => {
     libraryRepo.findByName.mockResolvedValue([]);
-    libraryRepo.insert.mockResolvedValue([{ id: 7, type: 'podcasts', name: 'Podcasts', icon: 'Podcast', watch: false }]);
-    libraryRepo.insertFolders.mockResolvedValue([
-      { id: 23, path: '/podcasts', role: 'downloads' },
-      { id: 24, path: '/archive', role: 'local' },
-    ]);
 
-    await service.create({ type: 'podcasts', name: 'Podcasts', icon: 'Podcast', folders: ['/podcasts'], localFolders: ['/archive'] } as any);
+    await createLibrary({ type: 'podcasts', name: 'Podcasts', icon: 'Podcast', folders: ['/podcasts'], localFolders: ['/archive'] } as any);
 
-    expect(libraryRepo.insertFolders).toHaveBeenCalledWith([
-      { libraryId: 7, path: '/podcasts', role: 'downloads' },
-      { libraryId: 7, path: '/archive', role: 'local' },
+    expect(libraryRepo.createWithOwnerAccess).toHaveBeenCalledWith(expect.objectContaining({ type: 'podcasts' }), 42, [
+      { path: '/podcasts', role: 'downloads' },
+      { path: '/archive', role: 'local' },
     ]);
   });
 
   it('create allows podcast local-folder watching to be disabled', async () => {
     libraryRepo.findByName.mockResolvedValue([]);
-    libraryRepo.insert.mockResolvedValue([{ id: 7, type: 'podcasts', name: 'Podcasts', icon: 'Podcast', watchLocalFolders: false }]);
-    libraryRepo.insertFolders.mockResolvedValue([{ id: 23, path: '/podcasts', role: 'downloads' }]);
 
-    await service.create({
+    await createLibrary({
       type: 'podcasts',
       name: 'Podcasts',
       icon: 'Podcast',
@@ -357,22 +367,22 @@ describe('LibraryService', () => {
       watchLocalFolders: false,
     } as any);
 
-    expect(libraryRepo.insert).toHaveBeenCalledWith(expect.objectContaining({ watchLocalFolders: false }));
+    expect(libraryRepo.createWithOwnerAccess).toHaveBeenCalledWith(expect.objectContaining({ watchLocalFolders: false }), 42, expect.any(Array));
   });
 
   it('create rejects duplicate library names', async () => {
     libraryRepo.findByName.mockResolvedValue([{ id: 9 }]);
 
-    await expect(service.create({ name: 'Dup', icon: 'BookOpen', folders: ['/x'] } as any)).rejects.toBeInstanceOf(ConflictException);
+    await expect(createLibrary({ name: 'Dup', icon: 'BookOpen', folders: ['/x'] } as any)).rejects.toBeInstanceOf(ConflictException);
   });
 
   it('create rejects folders outside the configured browse root before inserting the library', async () => {
     libraryRepo.findByName.mockResolvedValue([]);
     pathPolicy.assertWithinBrowseRoot.mockRejectedValue(new ForbiddenException('outside root'));
 
-    await expect(service.create({ name: 'Sci-Fi', icon: 'BookOpen', folders: ['/outside'] } as any)).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(createLibrary({ name: 'Sci-Fi', icon: 'BookOpen', folders: ['/outside'] } as any)).rejects.toBeInstanceOf(ForbiddenException);
 
-    expect(libraryRepo.insert).not.toHaveBeenCalled();
+    expect(libraryRepo.createWithOwnerAccess).not.toHaveBeenCalled();
     expect(libraryRepo.insertFolders).not.toHaveBeenCalled();
   });
 
@@ -384,20 +394,20 @@ describe('LibraryService', () => {
     });
 
     await expect(
-      service.create({ type: 'podcasts', name: 'Podcasts', icon: 'Podcast', folders: ['/podcasts'], localFolders: ['/outside-local'] } as any),
+      createLibrary({ type: 'podcasts', name: 'Podcasts', icon: 'Podcast', folders: ['/podcasts'], localFolders: ['/outside-local'] } as any),
     ).rejects.toBeInstanceOf(ForbiddenException);
 
     expect(pathPolicy.assertWithinBrowseRoot).toHaveBeenCalledWith('/podcasts');
     expect(pathPolicy.assertWithinBrowseRoot).toHaveBeenCalledWith('/outside-local');
-    expect(libraryRepo.insert).not.toHaveBeenCalled();
+    expect(libraryRepo.createWithOwnerAccess).not.toHaveBeenCalled();
     expect(libraryRepo.insertFolders).not.toHaveBeenCalled();
   });
 
   it('create rejects missing icons', async () => {
     libraryRepo.findByName.mockResolvedValue([]);
 
-    await expect(service.create({ name: 'Sci-Fi', folders: ['/a'] } as any)).rejects.toBeInstanceOf(BadRequestException);
-    expect(libraryRepo.insert).not.toHaveBeenCalled();
+    await expect(createLibrary({ name: 'Sci-Fi', folders: ['/a'] } as any)).rejects.toBeInstanceOf(BadRequestException);
+    expect(libraryRepo.createWithOwnerAccess).not.toHaveBeenCalled();
   });
 
   it('update synchronizes folder additions and removals', async () => {

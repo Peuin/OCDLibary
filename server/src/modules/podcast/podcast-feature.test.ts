@@ -29,9 +29,9 @@ describe('podcast feature flag', () => {
     const collectionService = Object.create(CollectionService.prototype) as CollectionService;
     const smartScopeService = Object.create(SmartScopeService.prototype) as SmartScopeService;
 
-    await expect(libraryService.create({ type: 'podcasts', name: 'Podcasts', icon: 'Podcast', folders: ['/podcasts'] } as never)).rejects.toThrow(
-      'Podcast libraries are not available',
-    );
+    await expect(
+      libraryService.create({ type: 'podcasts', name: 'Podcasts', icon: 'Podcast', folders: ['/podcasts'] } as never, { id: 1 } as never),
+    ).rejects.toThrow('Podcast libraries are not available');
     await expect(collectionService.create({ name: 'Podcasts', icon: 'Podcast', mediaType: 'podcasts' }, {} as never)).rejects.toThrow(
       'Podcast collections are not available',
     );

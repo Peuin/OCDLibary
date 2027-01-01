@@ -110,7 +110,9 @@ export class SmartScopeService {
   }
 
   private assertWriteAccess(smartScope: SmartScope, user: RequestUser, action: 'modify' | 'delete'): void {
-    if (smartScope.userId !== user.id && !user.isSuperuser) {
+    const isOwner = smartScope.userId === user.id;
+    const canWrite = action === 'modify' ? isOwner : isOwner || user.isSuperuser;
+    if (!canWrite) {
       const message = action === 'modify' ? 'Cannot modify this smartScope' : 'Cannot delete this smartScope';
       throw new ForbiddenException(message);
     }

@@ -57,6 +57,15 @@ export function translateBatch(request: TranslationBatchRequest, signal?: AbortS
   return apiJson<TranslationBatchResponse>(`${BASE}/batch`, { ...jsonBody('POST', request), signal }, 'reader.parallel.errors.translateFailed')
 }
 
+/**
+ * Shared AI translations only: the server answers from its cache for this book file and never calls
+ * the provider, so a reader with book access but without the AI permission may use it. Text with no
+ * shared translation comes back unchanged with `cached: false`.
+ */
+export function reuseTranslationBatch(request: TranslationBatchRequest, signal?: AbortSignal): Promise<TranslationBatchResponse> {
+  return apiJson<TranslationBatchResponse>(`${BASE}/batch/reuse`, { ...jsonBody('POST', request), signal }, 'reader.parallel.errors.translateFailed')
+}
+
 export function listTranslationProviders(): Promise<TranslationProvider[]> {
   return apiJson<TranslationProvider[]>(ADMIN_BASE, undefined, 'settings.admin.translation.loadFailed')
 }

@@ -1,20 +1,18 @@
 <script setup lang="ts">
-import type { Component } from 'vue'
+import { computed } from 'vue'
 
-defineProps<{ number: number; title: string; subtitle: string; icon: Component }>()
+const props = defineProps<{ number: number; title: string; subtitle?: string | null }>()
+
+/** The component owns the "n." prefix, so a title saved with one does not end up numbered twice. */
+const heading = computed(() => `${props.number}. ${props.title.replace(/^\s*\d+\.\s*/, '')}`)
 </script>
 
 <template>
-  <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-    <div class="flex min-w-0 items-start gap-3">
-      <component :is="icon" class="mt-1.5 size-5 shrink-0 text-(--intro-accent)" aria-hidden="true" />
-      <div class="min-w-0">
-        <h2 class="font-serif text-xl font-semibold leading-tight text-foreground sm:text-2xl">{{ number }}. {{ title }}</h2>
-        <p class="mt-1 text-sm text-muted-foreground">{{ subtitle }}</p>
-      </div>
+  <div class="folio-rule intro-section-header flex flex-wrap items-end justify-between gap-x-4 gap-y-2 border-b">
+    <div class="min-w-0">
+      <h2 class="intro-font-headline intro-text-headline-sm intro-on-surface" tabindex="-1" data-intro-heading>{{ heading }}</h2>
+      <p v-if="subtitle" class="intro-font-body intro-text-body-sm intro-on-surface-variant mt-1 text-pretty">{{ subtitle }}</p>
     </div>
-    <div v-if="$slots.default" class="flex shrink-0 flex-wrap gap-2">
-      <slot />
-    </div>
+    <slot />
   </div>
 </template>

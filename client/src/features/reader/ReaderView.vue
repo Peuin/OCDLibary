@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { breakpointsTailwind, useBreakpoints } from '@vueuse/core'
@@ -53,6 +53,22 @@ import { useParallelReader } from './parallel/composables/useParallelReader'
 import { relocateAnchorCfi, type CfiResolver } from './parallel/lib/segment-extractor'
 import { driveViewToPosition, relocateFraction, type PositionView } from './parallel/lib/parallel-sync'
 import { bookTranslationDownloadUrl } from './parallel/api/translation.api'
+import TranslationFilePane from './translation-file/components/TranslationFilePane.vue'
+import TranslationSourceMenu from './translation-file/components/TranslationSourceMenu.vue'
+import {
+  bindExclusiveSources,
+  currentSource,
+  switchTranslationSource,
+  useTranslationFileReader,
+  type AiSourceControls,
+  type TranslationSource,
+} from './translation-file/composables/useTranslationFileReader'
+import { flattenToc, type FoliateTocItem } from './translation-file/lib/foliate-safe-book'
+import { reserveReaderHeaderSpace } from './translation-file/lib/reader-header-inset'
+import { resolveOutline } from './translation-file/lib/secondary-view'
+import type { OutlineEntry } from './translation-file/lib/translation-sync'
+import type { SyncLocator } from './translation-file/lib/translation-sync-coordinator'
+import { useAuth } from '@/features/auth/composables/useAuth'
 import type { ReaderState } from './epub/composables/useReaderState'
 import type { FoliateLocationContext, FoliateRenderer, ReaderContextMenuDetail } from './epub/composables/useFoliate'
 import type { BookDetail, EpubMediaOverlayPlaylist, EpubReaderSettings } from '@bookorbit/types'
@@ -897,6 +913,10 @@ function onRelocateHandler(detail: RelocateDetail) {
     fraction: relocateFraction(detail),
     cfi: relocateAnchorCfi(detail, foliateView.value as CfiResolver | null),
   })
+  // SCRUM-136: the attached translation follows the original; a TOC jump syncs without debounce.
+  lastPrimaryLocator = { fraction: relocateFraction(detail) }
+  translationFilePane.value?.notifyPrimary(lastPrimaryLocator, { immediate: pendingTocSync })
+  pendingTocSync = false
   if (initialOpenCompleted && !mediaOverlay.isActive.value && !isTtsRelocating.value && pendingManualNavigationClearsMediaOverlay) {
     progress.clearMediaOverlayProgress()
     pendingManualNavigationClearsMediaOverlay = false
@@ -1040,6 +1060,7 @@ const {
   showTabs: parallelShowTabs,
   paneVisible: parallelPaneVisible,
   languages: parallelLanguages,
+  reuseOnly: parallelReuseOnly,
   toggle: toggleParallel,
   setLayout: setParallelLayout,
   setTargetLang: setParallelTargetLang,
@@ -1050,9 +1071,61 @@ const {
   onSecondaryRelocate: onParallelPaneRelocate,
 } = parallelReader
 const parallelPaneLayout = computed(() => (parallelEffectiveLayout.value === 'split' ? 'split' : 'tabs'))
-const primaryPaneStyle = computed(() =>
-  parallelShowPane.value && parallelEffectiveLayout.value === 'split' ? { right: `${(1 - parallelSplitRatio.value) * 100}%` } : undefined,
+
+// SCRUM-136: "Tệp dịch" source. Independent of AI providers and AI permission.
+const { user: authUser } = useAuth()
+const initialTranslationFileId = typeof route.query.translationFile === 'string' ? route.query.translationFile : null
+const translationFileReader = useTranslationFileReader({
+  bookId,
+  sourceFileId: fileId,
+  originalFormat: 'epub',
+  supported: () => normalizedFileFormat === 'epub' && translationJobId === null && !isPeekMode.value,
+  isDesktop: isParallelDesktop,
+  initialFileId: initialTranslationFileId,
+  userId: () => authUser.value?.id,
+  sourceVersion: () => bookMeta.value?.files?.find((file) => file.id === fileId)?.sizeBytes ?? null,
+})
+const aiSourceControls: AiSourceControls = { available: parallelAvailable, enabled: parallelEnabled, toggle: () => toggleParallel() }
+bindExclusiveSources(aiSourceControls, translationFileReader)
+const translationSource = computed(() => currentSource(aiSourceControls, translationFileReader))
+const translationFilePane = ref<InstanceType<typeof TranslationFilePane> | null>(null)
+const translationPaneHeaderInset = computed(() =>
+  reserveReaderHeaderSpace({ isPinned: isPinned.value, headerVisible: headerVisible.value, tapZonesOpen: showTapZones.value }),
 )
+const primaryOutline = shallowRef<OutlineEntry[]>([])
+let lastPrimaryLocator: SyncLocator | null = null
+let pendingTocSync = false
+
+function setTranslationSource(next: TranslationSource) {
+  switchTranslationSource(next, aiSourceControls, translationFileReader)
+}
+
+function handleTranslationFileFailed(code: string) {
+  translationFileReader.deactivate()
+  toast.error(t(`translationFiles.paneErrors.${code}`))
+}
+
+/** The original's TOC resolved to fractions, for chapter matching only; the sidebar tree is untouched. */
+async function loadPrimaryOutline() {
+  const entries = flattenToc(getChapters() as FoliateTocItem[])
+  if (!entries.length) return
+  primaryOutline.value = await resolveOutline(entries, async (href) => (await getLocationContext(href)).fraction)
+}
+
+watch(
+  () => translationFileReader.showPane.value,
+  (open) => {
+    if (open && primaryOutline.value.length === 0 && !loading.value) void loadPrimaryOutline()
+  },
+)
+
+const primaryPaneStyle = computed(() => {
+  if (parallelShowPane.value && parallelEffectiveLayout.value === 'split') return { right: `${(1 - parallelSplitRatio.value) * 100}%` }
+  if (translationFileReader.showPane.value && translationFileReader.layout.value === 'split') {
+    return { right: `${(1 - translationFileReader.splitRatio.value) * 100}%` }
+  }
+  return undefined
+})
 const parallelPaneBackground = computed(() => (shouldApplyStyles.value ? activeMode.value.bg : '#ffffff'))
 // The pane renders with the same settings as the original; these keys tell it when to follow.
 const parallelStyleRevision = ref(0)
@@ -1201,6 +1274,7 @@ onMounted(async () => {
   ])
 
   void parallelReader.init()
+  void translationFileReader.init()
   await customFonts.fetchAllFonts()
   await refreshFontFaces()
 
@@ -1543,6 +1617,9 @@ function navigateAnnotationChapterFromSidebar(chapterIndex: number) {
 }
 
 function navigateChapterFromSidebar(href: string) {
+  // The main TOC always belongs to the original: show it, then let a locked translation follow at once.
+  pendingTocSync = true
+  if (translationFileReader.showTabs.value) translationFileReader.setActiveTab('original')
   void navigateFromSidebar(href)
 }
 
@@ -1613,8 +1690,23 @@ onUnmounted(() => {
           @togglePin="togglePinned"
           @toggleTapZones="showTapZones = !showTapZones"
         >
-          <template v-if="parallelAvailable" #extraActions>
+          <template v-if="parallelAvailable || translationFileReader.menuAvailable.value" #extraActions>
+            <TranslationSourceMenu
+              v-if="translationFileReader.menuAvailable.value"
+              :book-id="bookId"
+              :source="translationSource"
+              :ai-available="parallelAvailable"
+              :files="translationFileReader.files.items.value"
+              :can-upload="translationFileReader.files.canUpload.value"
+              :selected-id="translationFileReader.selectedId.value"
+              :show-tabs="translationFileReader.showTabs.value"
+              :active-tab="translationFileReader.activeTab.value"
+              @update:source="setTranslationSource"
+              @select="translationFileReader.select"
+              @update:active-tab="translationFileReader.setActiveTab"
+            />
             <ParallelReaderMenu
+              v-if="parallelAvailable && translationSource !== 'file'"
               :book-id="bookId"
               :file-id="fileId"
               :enabled="parallelEnabled"
@@ -1627,6 +1719,8 @@ onUnmounted(() => {
               :active-tab="parallelActiveTab"
               :page-count="bookMeta?.pageCount ?? null"
               :size-bytes="currentFileSizeBytes"
+              :reuse-only="parallelReuseOnly"
+              :provider-enabled="parallelReader.status.value?.enabled === true"
               @toggle="toggleParallel"
               @update:layout="setParallelLayout"
               @update:target-lang="setParallelTargetLang"
@@ -1678,6 +1772,7 @@ onUnmounted(() => {
             :file-id="fileId"
             :initial-cfi="cfi"
             :target-lang="parallelTargetLang"
+            :reuse-only="parallelReuseOnly"
             :layout="parallelPaneLayout"
             :split-ratio="parallelSplitRatio"
             :visible="parallelPaneVisible"
@@ -1689,6 +1784,23 @@ onUnmounted(() => {
             @relocate="onParallelPaneRelocate"
             @ready="registerParallelPane"
             @update:split-ratio="setParallelSplitRatio"
+          />
+          <TranslationFilePane
+            v-if="translationFileReader.showPane.value && translationFileReader.selectedFile.value && !loading"
+            ref="translationFilePane"
+            :key="translationFileReader.selectedFile.value.id"
+            :book-id="bookId"
+            :file="translationFileReader.selectedFile.value"
+            original-format="epub"
+            :initial-primary="lastPrimaryLocator"
+            :primary-outline="primaryOutline"
+            :alignment-key="translationFileReader.alignmentKey(translationFileReader.selectedFile.value)"
+            :layout="translationFileReader.layout.value"
+            :split-ratio="translationFileReader.splitRatio.value"
+            :visible="translationFileReader.paneVisible.value"
+            :header-inset="translationPaneHeaderInset"
+            @update:split-ratio="translationFileReader.setSplitRatio"
+            @failed="handleTranslationFileFailed"
           />
           <div
             v-if="isNavigationLocked"

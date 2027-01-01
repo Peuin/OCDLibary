@@ -241,6 +241,14 @@ describe('Library admin workflows (e2e)', { timeout: SCENARIO_TIMEOUT_MS }, () =
       const imported = await ctx.app.inject({ method: 'POST', url, headers: authHeader(manager.accessToken) });
       expect(imported.statusCode).toBe(400);
       expect(imported.json().errorCode).toBe('ADDED_AT_SOURCE_IMPORTED');
+      const nonOwnerLibraryUpdate = await ctx.app.inject({
+        method: 'PATCH',
+        url: `/api/v1/libraries/${library.libraryId}`,
+        headers: authHeader(manager.accessToken),
+        payload: { addedAtSource: 'file_modified', icon: 'BookOpen' },
+      });
+      expect(nonOwnerLibraryUpdate.statusCode).toBe(403);
+      await grantLibraryAccess(ctx, manager.userId, library.libraryId, 'owner');
       const update = await ctx.app.inject({
         method: 'PATCH',
         url: `/api/v1/libraries/${library.libraryId}`,
@@ -484,7 +492,7 @@ describe('Library admin workflows (e2e)', { timeout: SCENARIO_TIMEOUT_MS }, () =
   });
 
   describe('create library and manage access', () => {
-    it('creates a library with the requested settings, requires explicit access rows, and reflects grant/update/revoke changes', async () => {
+    it('creates a library with the requested settings, grants the creator owner access, and reflects grant/update/revoke changes', async () => {
       const { body: createdLibrary } = await createLibraryViaApi(ctx, manager.accessToken, {
         name: `library-contract-${randomUUID()}`,
       });
@@ -509,21 +517,38 @@ describe('Library admin workflows (e2e)', { timeout: SCENARIO_TIMEOUT_MS }, () =
 
       await waitForNoRunningScans(ctx, createdLibrary.id);
 
-      const managerLibrariesBeforeGrant = await ctx.app.inject({
+      const initialAccessResponse = await ctx.app.inject({
+        method: 'GET',
+        url: `/api/v1/libraries/${createdLibrary.id}/access`,
+        headers: authHeader(manager.accessToken),
+      });
+      expect(initialAccessResponse.statusCode).toBe(200);
+      expect(initialAccessResponse.json()).toEqual([
+        {
+          userId: manager.userId,
+          accessLevel: 'owner',
+          username: manager.username,
+          name: expect.any(String),
+        },
+      ]);
+
+      const managerLibrariesResponse = await ctx.app.inject({
         method: 'GET',
         url: '/api/v1/libraries',
         headers: authHeader(manager.accessToken),
       });
-      expect(managerLibrariesBeforeGrant.statusCode).toBe(200);
-      const visibleLibraryIdsBeforeGrant = (managerLibrariesBeforeGrant.json() as Array<{ id: number }>).map((library) => library.id);
-      expect(visibleLibraryIdsBeforeGrant).not.toContain(createdLibrary.id);
+      expect(managerLibrariesResponse.statusCode).toBe(200);
+      const managerLibrary = (managerLibrariesResponse.json() as Array<{ id: number; accessLevel?: string | null }>).find(
+        (library) => library.id === createdLibrary.id,
+      );
+      expect(managerLibrary).toMatchObject({ accessLevel: 'owner' });
 
-      const managerStatsBeforeGrant = await ctx.app.inject({
+      const scopedStatsBeforeGrant = await ctx.app.inject({
         method: 'GET',
         url: `/api/v1/libraries/${createdLibrary.id}/stats`,
-        headers: authHeader(manager.accessToken),
+        headers: authHeader(scopedUser.accessToken),
       });
-      expectError(managerStatsBeforeGrant, 403, 'No library access');
+      expectError(scopedStatsBeforeGrant, 403, 'No library access');
 
       const forbiddenAccessLookup = await ctx.app.inject({
         method: 'GET',
@@ -531,17 +556,6 @@ describe('Library admin workflows (e2e)', { timeout: SCENARIO_TIMEOUT_MS }, () =
         headers: authHeader(noPermissionUser.accessToken),
       });
       expect(forbiddenAccessLookup.statusCode).toBe(403);
-
-      const selfGrantResponse = await ctx.app.inject({
-        method: 'POST',
-        url: `/api/v1/libraries/${createdLibrary.id}/access`,
-        headers: authHeader(manager.accessToken),
-        payload: {
-          userId: manager.userId,
-          accessLevel: 'owner',
-        },
-      });
-      expect(selfGrantResponse.statusCode).toBe(201);
 
       const scopedGrantResponse = await ctx.app.inject({
         method: 'POST',
@@ -576,6 +590,46 @@ describe('Library admin workflows (e2e)', { timeout: SCENARIO_TIMEOUT_MS }, () =
           },
         ]),
       );
+
+      const editorManager = await createUserAndLogin(ctx, { permissions: [Permission.ManageLibraries] });
+      const editorManagerGrantResponse = await ctx.app.inject({
+        method: 'POST',
+        url: `/api/v1/libraries/${createdLibrary.id}/access`,
+        headers: authHeader(manager.accessToken),
+        payload: {
+          userId: editorManager.userId,
+          accessLevel: 'editor',
+        },
+      });
+      expect(editorManagerGrantResponse.statusCode).toBe(201);
+
+      const nonOwnerGrantResponse = await ctx.app.inject({
+        method: 'POST',
+        url: `/api/v1/libraries/${createdLibrary.id}/access`,
+        headers: authHeader(editorManager.accessToken),
+        payload: {
+          userId: noPermissionUser.userId,
+          accessLevel: 'owner',
+        },
+      });
+      expect(nonOwnerGrantResponse.statusCode).toBe(403);
+
+      const nonOwnerUpdateAccessResponse = await ctx.app.inject({
+        method: 'PATCH',
+        url: `/api/v1/libraries/${createdLibrary.id}/access/${scopedUser.userId}`,
+        headers: authHeader(editorManager.accessToken),
+        payload: {
+          accessLevel: 'owner',
+        },
+      });
+      expect(nonOwnerUpdateAccessResponse.statusCode).toBe(403);
+
+      const nonOwnerRevokeAccessResponse = await ctx.app.inject({
+        method: 'DELETE',
+        url: `/api/v1/libraries/${createdLibrary.id}/access/${scopedUser.userId}`,
+        headers: authHeader(editorManager.accessToken),
+      });
+      expect(nonOwnerRevokeAccessResponse.statusCode).toBe(403);
 
       const updateAccessResponse = await ctx.app.inject({
         method: 'PATCH',

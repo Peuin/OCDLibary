@@ -7,7 +7,7 @@ vi.mock('drizzle-orm', () => ({
   sql: vi.fn((strings: TemplateStringsArray, ...values: unknown[]) => ({ op: 'sql', text: strings.join(''), values })),
 }));
 
-import { books, libraries, libraryFolders } from '../../db/schema';
+import { books, libraries, libraryFolders, podcastLibrarySettings, userLibraryAccess } from '../../db/schema';
 import { LIBRARY_BOOK_STATUS_PRESENT } from './library.constants';
 import { LibraryRepository } from './library.repository';
 
@@ -15,13 +15,16 @@ describe('LibraryRepository', () => {
   const txUpdateWhere = vi.fn();
   const txUpdateSet = vi.fn();
   const txUpdate = vi.fn(() => ({ set: txUpdateSet }));
+  const txInsert = vi.fn();
   const tx = {
     update: txUpdate,
+    insert: txInsert,
   };
 
   const db = {
     update: vi.fn(),
     select: vi.fn(),
+    insert: vi.fn(),
     transaction: vi.fn(),
     query: {
       userLibraryAccess: {
@@ -36,7 +39,7 @@ describe('LibraryRepository', () => {
     vi.resetAllMocks();
     repo = new LibraryRepository(db as any);
 
-    db.transaction.mockImplementation(async (callback: (transaction: typeof tx) => Promise<void>) => callback(tx));
+    db.transaction.mockImplementation(async (callback: (transaction: typeof tx) => Promise<unknown>) => callback(tx));
     txUpdate.mockImplementation(() => ({ set: txUpdateSet }));
     txUpdateSet.mockReturnValue({ where: txUpdateWhere });
     txUpdateWhere.mockResolvedValue(undefined);
@@ -72,6 +75,7 @@ describe('LibraryRepository', () => {
       ],
     });
     expect(where).toHaveBeenCalledWith({ op: 'eq', left: libraries.type, right: 'books' });
+    expect(db.select.mock.calls[0][0]).not.toHaveProperty('accessLevel');
   });
 
   it('findAllForUser includes file rename eligibility and counts only present books', async () => {
@@ -225,6 +229,88 @@ describe('LibraryRepository', () => {
   it('getStatsForLibraries issues no query for an empty id list', async () => {
     await expect(repo.getStatsForLibraries([])).resolves.toEqual(new Map());
     expect(db.select).not.toHaveBeenCalled();
+  });
+
+  function mockCreateInsertChains(options: { accessError?: Error; libraryType?: 'books' | 'podcasts' } = {}) {
+    const libraryType = options.libraryType ?? 'podcasts';
+    const libraryReturning = vi.fn().mockResolvedValue([{ id: 3, name: 'Main', type: libraryType }]);
+    const libraryValues = vi.fn().mockReturnValue({ returning: libraryReturning });
+    const accessConflict = options.accessError ? vi.fn().mockRejectedValue(options.accessError) : vi.fn().mockResolvedValue(undefined);
+    const accessValues = vi.fn().mockReturnValue({ onConflictDoUpdate: accessConflict });
+    const folderReturning = vi.fn().mockResolvedValue([{ id: 9, libraryId: 3, path: '/books', role: 'downloads' }]);
+    const folderValues = vi.fn().mockReturnValue({ returning: folderReturning });
+    const settingsConflict = vi.fn().mockResolvedValue(undefined);
+    const settingsValues = vi.fn().mockReturnValue({ onConflictDoNothing: settingsConflict });
+
+    txInsert.mockImplementation((table: unknown) => {
+      if (table === libraries) return { values: libraryValues };
+      if (table === userLibraryAccess) return { values: accessValues };
+      if (table === libraryFolders) return { values: folderValues };
+      if (table === podcastLibrarySettings) return { values: settingsValues };
+      throw new Error('unexpected table');
+    });
+
+    return { libraryReturning, libraryValues, accessConflict, accessValues, folderReturning, folderValues, settingsConflict, settingsValues };
+  }
+
+  it('createWithOwnerAccess writes the library, owner access, folders, and podcast settings in one transaction', async () => {
+    const chains = mockCreateInsertChains();
+
+    const result = await repo.createWithOwnerAccess({ name: 'Main', type: 'podcasts' }, 7, [{ path: '/books', role: 'downloads' }]);
+
+    expect(db.transaction).toHaveBeenCalledTimes(1);
+    expect(txInsert).toHaveBeenNthCalledWith(1, libraries);
+    expect(txInsert).toHaveBeenNthCalledWith(2, userLibraryAccess);
+    expect(txInsert).toHaveBeenNthCalledWith(3, libraryFolders);
+    expect(txInsert).toHaveBeenNthCalledWith(4, podcastLibrarySettings);
+    expect(chains.libraryValues).toHaveBeenCalledWith({ name: 'Main', type: 'podcasts' });
+    expect(chains.accessValues).toHaveBeenCalledWith({ libraryId: 3, userId: 7, accessLevel: 'owner' });
+    expect(chains.accessConflict).toHaveBeenCalledWith({
+      target: [userLibraryAccess.libraryId, userLibraryAccess.userId],
+      set: { accessLevel: 'owner' },
+    });
+    expect(chains.folderValues).toHaveBeenCalledWith([{ libraryId: 3, path: '/books', role: 'downloads' }]);
+    expect(chains.settingsValues).toHaveBeenCalledWith({ libraryId: 3 });
+    expect(result).toEqual({
+      library: { id: 3, name: 'Main', type: 'podcasts' },
+      folders: [{ id: 9, libraryId: 3, path: '/books', role: 'downloads' }],
+    });
+    expect(db.insert).not.toHaveBeenCalled();
+  });
+
+  it('createWithOwnerAccess does not write podcast settings for a book library', async () => {
+    mockCreateInsertChains({ libraryType: 'books' });
+
+    await repo.createWithOwnerAccess({ name: 'Main', type: 'books' }, 7, [{ path: '/books', role: 'downloads' }]);
+
+    expect(txInsert).toHaveBeenCalledTimes(3);
+    expect(txInsert).not.toHaveBeenCalledWith(podcastLibrarySettings);
+  });
+
+  it('createWithOwnerAccess aborts the single transaction when owner access fails', async () => {
+    mockCreateInsertChains({ accessError: new Error('owner grant failed') });
+
+    await expect(repo.createWithOwnerAccess({ name: 'Main' }, 7, [{ path: '/books', role: 'downloads' }])).rejects.toThrow('owner grant failed');
+
+    expect(db.transaction).toHaveBeenCalledTimes(1);
+    expect(txInsert).toHaveBeenCalledTimes(2);
+    expect(txInsert).not.toHaveBeenCalledWith(libraryFolders);
+    expect(txInsert).not.toHaveBeenCalledWith(podcastLibrarySettings);
+    expect(db.insert).not.toHaveBeenCalled();
+  });
+
+  it('grantAccess upserts the user library access row', async () => {
+    const onConflictDoUpdate = vi.fn().mockResolvedValue(undefined);
+    const values = vi.fn().mockReturnValue({ onConflictDoUpdate });
+    db.insert.mockReturnValue({ values });
+
+    await repo.grantAccess(3, 7, 'owner');
+
+    expect(values).toHaveBeenCalledWith({ libraryId: 3, userId: 7, accessLevel: 'owner' });
+    expect(onConflictDoUpdate).toHaveBeenCalledWith({
+      target: [userLibraryAccess.libraryId, userLibraryAccess.userId],
+      set: { accessLevel: 'owner' },
+    });
   });
 
   it('hasUserAccess returns false when no access row exists', async () => {

@@ -128,6 +128,12 @@ describe('sidebar nav registry', () => {
     expect(entry('tools').isActive(makeRoute('dashboard'))).toBe(false)
   })
 
+  it('marks About the Order active on the read page and on its editor', () => {
+    expect(entry('intro').isActive(makeRoute('intro'))).toBe(true)
+    expect(entry('intro').isActive(makeRoute('intro-edit'))).toBe(true)
+    expect(entry('intro').isActive(makeRoute('dashboard'))).toBe(false)
+  })
+
   it('marks Authors active on the author detail route', () => {
     expect(entry('authors').isActive(makeRoute('author-detail', { id: '4' }))).toBe(true)
   })

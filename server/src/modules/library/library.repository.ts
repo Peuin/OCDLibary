@@ -21,6 +21,7 @@ import {
 import { LIBRARY_BOOK_STATUS_PRESENT } from './library.constants';
 
 type Db = NodePgDatabase<typeof schema>;
+type LibraryInsertExecutor = Pick<Db, 'insert'>;
 
 const visibleLibraryCondition = APP_FEATURES.podcasts ? undefined : eq(libraries.type, 'books');
 
@@ -41,7 +42,6 @@ export class LibraryRepository {
     return this.db
       .select({
         ...getTableColumns(libraries),
-        accessLevel: sql<AccessLevel | null>`null`,
         bookCount: sql<number>`count(${books.id})::int`,
         podcastCount: podcastShowCount,
       })
@@ -154,8 +154,29 @@ export class LibraryRepository {
       .orderBy(libraries.displayOrder, libraries.name, libraryFolders.createdAt, libraryFolders.id);
   }
 
-  insert(data: typeof libraries.$inferInsert) {
-    return this.db.insert(libraries).values(data).returning();
+  insert(data: typeof libraries.$inferInsert, executor: LibraryInsertExecutor = this.db) {
+    return executor.insert(libraries).values(data).returning();
+  }
+
+  /**
+   * Owner access and folders are part of creation: if either write fails, the library row must
+   * roll back with them rather than remain present without an owner or usable roots.
+   */
+  async createWithOwnerAccess(
+    data: typeof libraries.$inferInsert,
+    ownerUserId: number,
+    folderInputs: Pick<typeof libraryFolders.$inferInsert, 'path' | 'role'>[],
+  ) {
+    return this.db.transaction(async (tx) => {
+      const [library] = await this.insert(data, tx);
+      await this.grantAccess(library.id, ownerUserId, 'owner', tx);
+      const folderRows = folderInputs.map(({ path, role }) => ({ libraryId: library.id, path, role }));
+      const folders = folderRows.length === 0 ? [] : await this.insertFolders(folderRows, tx);
+      if (library.type === 'podcasts') {
+        await this.insertPodcastSettings(library.id, tx);
+      }
+      return { library, folders };
+    });
   }
 
   update(id: number, data: Partial<typeof libraries.$inferInsert>) {
@@ -166,12 +187,12 @@ export class LibraryRepository {
       .returning();
   }
 
-  insertFolders(data: (typeof libraryFolders.$inferInsert)[]) {
-    return this.db.insert(libraryFolders).values(data).returning();
+  insertFolders(data: (typeof libraryFolders.$inferInsert)[], executor: LibraryInsertExecutor = this.db) {
+    return executor.insert(libraryFolders).values(data).returning();
   }
 
-  insertPodcastSettings(libraryId: number) {
-    return this.db.insert(podcastLibrarySettings).values({ libraryId }).onConflictDoNothing();
+  insertPodcastSettings(libraryId: number, executor: LibraryInsertExecutor = this.db) {
+    return executor.insert(podcastLibrarySettings).values({ libraryId }).onConflictDoNothing();
   }
 
   /**
@@ -377,9 +398,8 @@ export class LibraryRepository {
   /**
    * Which of these users can open this library, answered in one query rather than one per user.
    *
-   * A superuser holds no row in the access table and reaches every library anyway, so the flag is
-   * read alongside the grants: filtering on grants alone would report an administrator as having
-   * access to nothing.
+   * A superuser reaches every library even without an access row, so the flag is read alongside
+   * the grants: filtering on grants alone would report an administrator as having access to nothing.
    */
   findUserIdsWithAccess(libraryId: number, userIds: number[]) {
     return this.db
@@ -481,8 +501,8 @@ export class LibraryRepository {
     });
   }
 
-  async grantAccess(libraryId: number, userId: number, accessLevel: AccessLevel) {
-    await this.db
+  async grantAccess(libraryId: number, userId: number, accessLevel: AccessLevel, executor: LibraryInsertExecutor = this.db) {
+    await executor
       .insert(schema.userLibraryAccess)
       .values({ libraryId, userId, accessLevel })
       .onConflictDoUpdate({

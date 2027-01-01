@@ -49,3 +49,5 @@ export * from './dashboard-quotes';
 export * from './content-index';
 export * from './pdf-conversion';
 export * from './hoa-thien-lien';
+export * from './intro';
+export * from './translation-files';

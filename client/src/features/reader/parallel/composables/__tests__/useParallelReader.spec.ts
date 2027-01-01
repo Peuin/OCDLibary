@@ -60,22 +60,87 @@ describe('useParallelReader', () => {
     scope.stop()
   })
 
-  it('stays hidden without the ReaderAiTranslate permission and never calls the API', async () => {
+  it('lets a reader without the ReaderAiTranslate permission read shared translations only', async () => {
     permissions.granted = new Set()
     const { reader, scope } = setup()
     await reader.init()
-    expect(reader.available.value).toBe(false)
-    expect(translationApi.getTranslationStatus).not.toHaveBeenCalled()
+    expect(translationApi.getTranslationStatus).toHaveBeenCalledTimes(1)
+    expect(reader.available.value).toBe(true)
+    expect(reader.canTranslate.value).toBe(false)
+    expect(reader.reuseOnly.value).toBe(true)
+    reader.toggle()
+    expect(reader.enabled.value).toBe(true)
+    expect(reader.showPane.value).toBe(true)
     scope.stop()
   })
 
-  it('stays hidden when the server reports translation disabled', async () => {
-    vi.mocked(translationApi.getTranslationStatus).mockResolvedValue({ enabled: false, languages: [] })
+  it('lets a permitted reader ask for new translations', async () => {
+    const { reader, scope } = setup()
+    await reader.init()
+    expect(reader.reuseOnly.value).toBe(false)
+    expect(reader.canGenerate.value).toBe(true)
+    scope.stop()
+  })
+
+  it('interleaves only shared text for a reader without the permission, leaving the rest as written', async () => {
+    permissions.granted = new Set()
+    const doc = new DOMParser().parseFromString('<html><body><p>Shared line</p><p>New line</p></body></html>', 'text/html')
+    const generate = vi.spyOn(translationApi, 'translateBatch')
+    const batch = vi.spyOn(translationApi, 'reuseTranslationBatch').mockImplementation(async (request) => ({
+      segments: request.segments.map((segment) => ({ id: segment.id, text: `[vi] ${segment.text}`, cached: segment.text === 'Shared line' })),
+    }))
+    vi.mocked(translationApi.getTranslationPreferences).mockResolvedValue({ targetLang: 'vi', layout: 'interleaved', syncScroll: true })
+    const { reader, scope } = setup({ contents: [{ doc, index: 0 }] })
+    await reader.init()
+    reader.toggle()
+    await nextTick()
+    await vi.waitFor(() => expect(batch).toHaveBeenCalled())
+    await vi.waitFor(() => expect(doc.querySelectorAll(`[${TRANSLATION_ATTR}]`)).toHaveLength(1))
+    expect(doc.querySelector(`[${TRANSLATION_ATTR}]`)?.textContent).toBe('[vi] Shared line')
+    expect(reader.interleaveSharedMissing.value).toBe(true)
+    expect(generate).not.toHaveBeenCalled()
+    scope.stop()
+  })
+
+  it('reads shared translations only while the provider is switched off, even with the AI permission', async () => {
+    vi.mocked(translationApi.getTranslationStatus).mockResolvedValue({ ...STATUS, enabled: false })
+    const doc = new DOMParser().parseFromString('<html><body><p>Shared line</p><p>New line</p></body></html>', 'text/html')
+    const generate = vi.spyOn(translationApi, 'translateBatch')
+    const reuse = vi.spyOn(translationApi, 'reuseTranslationBatch').mockImplementation(async (request) => ({
+      segments: request.segments.map((segment) => ({ id: segment.id, text: `[vi] ${segment.text}`, cached: segment.text === 'Shared line' })),
+    }))
+    vi.mocked(translationApi.getTranslationPreferences).mockResolvedValue({ targetLang: 'vi', layout: 'interleaved', syncScroll: true })
+    const { reader, scope } = setup({ contents: [{ doc, index: 0 }] })
+    await reader.init()
+
+    expect(reader.available.value).toBe(true)
+    expect(reader.canTranslate.value).toBe(true)
+    expect(reader.canGenerate.value).toBe(false)
+    expect(reader.reuseOnly.value).toBe(true)
+    reader.toggle()
+    expect(reader.enabled.value).toBe(true)
+    await vi.waitFor(() => expect(doc.querySelectorAll(`[${TRANSLATION_ATTR}]`)).toHaveLength(1))
+    expect(doc.querySelector(`[${TRANSLATION_ATTR}]`)?.textContent).toBe('[vi] Shared line')
+    expect(reuse).toHaveBeenCalled()
+    expect(generate).not.toHaveBeenCalled()
+    scope.stop()
+  })
+
+  it('stays hidden when the translation status cannot be loaded', async () => {
+    vi.mocked(translationApi.getTranslationStatus).mockRejectedValue(new Error('offline'))
     const { reader, scope } = setup()
     await reader.init()
     expect(reader.available.value).toBe(false)
     reader.toggle()
     expect(reader.enabled.value).toBe(false)
+    scope.stop()
+  })
+
+  it('stays hidden when the server offers no language', async () => {
+    vi.mocked(translationApi.getTranslationStatus).mockResolvedValue({ enabled: false, languages: [] })
+    const { reader, scope } = setup()
+    await reader.init()
+    expect(reader.available.value).toBe(false)
     scope.stop()
   })
 

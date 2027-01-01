@@ -99,7 +99,7 @@ export const SIDEBAR_NAV_REGISTRY: readonly SidebarNavEntry[] = [
     icon: Info,
     zone: 'primary',
     to: { name: 'intro' },
-    isActive: (route) => route.name === 'intro',
+    isActive: (route) => route.name === 'intro' || route.name === 'intro-edit',
   },
   {
     id: 'book-dock',

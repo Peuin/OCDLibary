@@ -16,9 +16,14 @@ import { EpubTranslatorService } from './epub-translator.service';
 import { TranslationAutoController } from './translation-auto.controller';
 import { TranslationAutoRepository } from './translation-auto.repository';
 import { TranslationAutoService } from './translation-auto.service';
+import { AppSettingsModule } from '../app-settings/app-settings.module';
+import { TranslationFileController } from './translation-file.controller';
+import { TranslationFileService } from './translation-file.service';
+import { TranslationFileGcWorker } from './translation-file-gc.worker';
+import { CommonModule } from '../../common/common.module';
 @Module({
-  imports: [BookModule, AuthModule],
-  controllers: [TranslationAdminController, TranslationAutoController, TranslationController, TranslationJobController],
+  imports: [BookModule, AuthModule, AppSettingsModule, CommonModule],
+  controllers: [TranslationAdminController, TranslationAutoController, TranslationController, TranslationJobController, TranslationFileController],
   providers: [
     TranslationAdminService,
     TranslationService,
@@ -26,6 +31,8 @@ import { TranslationAutoService } from './translation-auto.service';
     TranslationJobWorker,
     TranslationAutoService,
     TranslationAutoRepository,
+    TranslationFileService,
+    TranslationFileGcWorker,
     EpubTranslatorService,
     OpenAiTranslationProvider,
     LibreTranslateProvider,

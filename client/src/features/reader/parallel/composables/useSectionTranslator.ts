@@ -1,5 +1,6 @@
 import { onScopeDispose, ref, toValue, type MaybeRefOrGetter } from 'vue'
-import { translateBatch, type TranslationBatchRequest, type TranslationBatchResponse } from '../api/translation.api'
+import { ApiError } from '@/lib/api-json'
+import { reuseTranslationBatch, translateBatch, type TranslationBatchRequest, type TranslationBatchResponse } from '../api/translation.api'
 import {
   appendInterleavedTranslation,
   applySegmentTranslation,
@@ -19,7 +20,16 @@ export interface SectionTranslatorOptions {
   bookFileId: MaybeRefOrGetter<number>
   targetLang: MaybeRefOrGetter<string>
   sourceLang?: MaybeRefOrGetter<string | undefined>
+  /** Asks the provider for new text. Used only when `reuseOnly` is false. */
   request?: BatchRequester
+  /** Reads shared translations from the server cache. Used only when `reuseOnly` is true. */
+  reuseRequest?: BatchRequester
+  /**
+   * True for a reader who may read the book but not start AI translation. Only translations the
+   * server already has for this book are shown; anything it would have to translate stays as the
+   * original text, and a refusal for those is not an error.
+   */
+  reuseOnly?: MaybeRefOrGetter<boolean>
   /** Called whenever translated text replaced original text in a rendered section, e.g. to re-anchor after the reflow. */
   onApplied?: (doc: Document, sectionIndex: number) => void
 }
@@ -45,6 +55,10 @@ export function clearTranslationSessionCache() {
   sessionCache.clear()
 }
 
+function isForbidden(error: unknown): boolean {
+  return error instanceof ApiError && (error.status === 401 || error.status === 403)
+}
+
 function isAbortError(error: unknown): boolean {
   return error instanceof DOMException ? error.name === 'AbortError' : (error as { name?: string } | null)?.name === 'AbortError'
 }
@@ -56,9 +70,17 @@ interface InFlight {
 }
 
 export function useSectionTranslator(options: SectionTranslatorOptions) {
-  const request = options.request ?? translateBatch
+  const generateRequest = options.request ?? translateBatch
+  const reuseRequest = options.reuseRequest ?? reuseTranslationBatch
   const pendingSections = ref(0)
   const error = ref<unknown>(null)
+  /** Set once a reuse-only reader meets text that has no shared translation yet. */
+  const sharedMissing = ref(false)
+  /** Text a reuse-only reader cannot get translated, so it is not asked for again on every page. */
+  const unavailable = new Set<string>()
+  const reuseOnly = () => toValue(options.reuseOnly ?? false)
+  // A reader without the AI permission never reaches the provider endpoint, only the cache-only one.
+  const request: BatchRequester = (body, signal) => (reuseOnly() ? reuseRequest(body, signal) : generateRequest(body, signal))
   const inFlight = new Set<InFlight>()
   let prefetchController: AbortController | null = null
   const prefetched = new Set<string>()
@@ -73,7 +95,10 @@ export function useSectionTranslator(options: SectionTranslatorOptions) {
    */
   async function translateTexts(texts: string[], signal: AbortSignal, onText?: (text: string, translated: string) => void) {
     const targetLang = toValue(options.targetLang)
-    const missing = [...new Set(texts)].filter((text) => !sessionCache.has(cacheKey(targetLang, text)))
+    const missing = [...new Set(texts)].filter((text) => {
+      const key = cacheKey(targetLang, text)
+      return !sessionCache.has(key) && !unavailable.has(key)
+    })
     if (missing.length === 0) return
 
     const pieces = new Map<string, { text: string; parts: (string | null)[] }>()
@@ -84,28 +109,51 @@ export function useSectionTranslator(options: SectionTranslatorOptions) {
       parts.forEach((part, partIndex) => items.push({ id: `${textIndex}.${partIndex}`, text: part }))
     })
 
+    const markUnavailable = (ids: Iterable<string>) => {
+      for (const id of ids) {
+        const entry = pieces.get(id.split('.')[0] ?? '')
+        if (entry) unavailable.add(cacheKey(targetLang, entry.text))
+      }
+      sharedMissing.value = true
+    }
+
     for (const batch of chunkForRequests(items)) {
       signal.throwIfAborted()
-      const response = await request(
-        {
-          bookFileId: toValue(options.bookFileId),
-          targetLang,
-          ...(toValue(options.sourceLang) ? { sourceLang: toValue(options.sourceLang) } : {}),
-          segments: batch,
-        },
-        signal,
-      )
+      let response: TranslationBatchResponse
+      try {
+        response = await request(
+          {
+            bookFileId: toValue(options.bookFileId),
+            targetLang,
+            ...(toValue(options.sourceLang) ? { sourceLang: toValue(options.sourceLang) } : {}),
+            segments: batch,
+          },
+          signal,
+        )
+      } catch (reason) {
+        if (!reuseOnly() || !isForbidden(reason)) throw reason
+        markUnavailable(batch.map((item) => item.id))
+        continue
+      }
+      const answered = new Set<string>()
       for (const result of response.segments) {
         const [textIndex, partIndex] = result.id.split('.')
         const entry = textIndex !== undefined ? pieces.get(textIndex) : undefined
         const part = Number(partIndex)
         if (!entry || !Number.isInteger(part) || part < 0 || part >= entry.parts.length) continue
+        // A reuse-only reader shows shared translations only, never text the server made up for them.
+        if (reuseOnly() && result.cached !== true) continue
+        answered.add(result.id)
         entry.parts[part] = result.text
         if (entry.parts.every((value) => value !== null)) {
           const translated = entry.parts.join(' ')
           remember(cacheKey(targetLang, entry.text), translated)
           onText?.(entry.text, translated)
         }
+      }
+      if (reuseOnly()) {
+        const unanswered = batch.filter((item) => !answered.has(item.id)).map((item) => item.id)
+        if (unanswered.length > 0) markUnavailable(unanswered)
       }
     }
   }
@@ -192,7 +240,13 @@ export function useSectionTranslator(options: SectionTranslatorOptions) {
     prefetched.clear()
   }
 
+  /** Forgets what was unavailable, e.g. after the reader's permissions or language changed. */
+  function resetUnavailable() {
+    unavailable.clear()
+    sharedMissing.value = false
+  }
+
   onScopeDispose(abortAll)
 
-  return { translateDocument, prefetch, translateTexts, lookup, abortAll, pendingSections, error }
+  return { translateDocument, prefetch, translateTexts, lookup, abortAll, resetUnavailable, pendingSections, error, sharedMissing }
 }

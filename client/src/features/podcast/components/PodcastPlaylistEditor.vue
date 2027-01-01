@@ -33,6 +33,7 @@ const props = defineProps<{
   libraryId: number
   playlist: PodcastPlaylistOption | null
   saving: boolean
+  hideDelete?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -375,7 +376,7 @@ function confirmDelete() {
 
     <template #footer-start>
       <Button
-        v-if="isEditing"
+        v-if="isEditing && !hideDelete"
         variant="outline"
         class="border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
         :disabled="saving"

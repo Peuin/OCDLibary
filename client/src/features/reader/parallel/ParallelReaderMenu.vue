@@ -11,21 +11,28 @@ import TranslationLanguagePicker from './TranslationLanguagePicker.vue'
 import type { ParallelLayout, TranslationLanguage } from './api/translation.api'
 import type { ParallelTab } from './composables/useParallelReader'
 
-defineProps<{
-  bookId: number
-  fileId: number
-  enabled: boolean
-  layout: ParallelLayout
-  isDesktop: boolean
-  targetLang: string
-  syncScroll: boolean
-  languages: TranslationLanguage[]
-  showTabs: boolean
-  activeTab: ParallelTab
-  pageCount?: number | null
-  sizeBytes?: number | null
-  pagedSource?: boolean
-}>()
+withDefaults(
+  defineProps<{
+    bookId: number
+    fileId: number
+    enabled: boolean
+    layout: ParallelLayout
+    isDesktop: boolean
+    targetLang: string
+    syncScroll: boolean
+    languages: TranslationLanguage[]
+    showTabs: boolean
+    activeTab: ParallelTab
+    pageCount?: number | null
+    sizeBytes?: number | null
+    pagedSource?: boolean
+    /** The reader may read shared AI translations but not ask the provider for new ones. */
+    reuseOnly?: boolean
+    /** False while no AI provider is configured: shared translations stay readable, new ones cannot start. */
+    providerEnabled?: boolean
+  }>(),
+  { providerEnabled: true },
+)
 
 const emit = defineEmits<{
   toggle: []
@@ -127,6 +134,10 @@ function setBookTranslationsOpen(open: boolean) {
           <ToggleSwitch :model-value="enabled" :aria-label="t('reader.parallel.toggle')" @update:model-value="handleToggle" />
         </div>
 
+        <p v-if="reuseOnly" class="rounded-md bg-muted/60 px-2.5 py-2 text-xs leading-snug text-muted-foreground" data-testid="parallel-reuse-only">
+          {{ t('translationFiles.aiShared.menuHint') }}
+        </p>
+
         <TranslationLanguagePicker
           id="parallel-target-language"
           :model-value="targetLang"
@@ -159,7 +170,14 @@ function setBookTranslationsOpen(open: boolean) {
           <SheetDescription>{{ t('reader.bookTranslations.subtitle') }}</SheetDescription>
         </SheetHeader>
         <div class="px-4 pb-6">
-          <BookTranslationsPanel :book-id="bookId" :file-id="fileId" :page-count="pageCount" :size-bytes="sizeBytes" :languages="languages" />
+          <BookTranslationsPanel
+            :book-id="bookId"
+            :file-id="fileId"
+            :page-count="pageCount"
+            :size-bytes="sizeBytes"
+            :languages="languages"
+            :provider-enabled="providerEnabled"
+          />
         </div>
       </SheetContent>
     </Sheet>

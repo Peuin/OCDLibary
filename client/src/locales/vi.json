@@ -3018,6 +3018,7 @@
         "fonts": "Phông chữ"
       }
     },
+    "orderImages": "Hình ảnh dòng",
     "hoaThienLien": {
       "title": "Hoa thiêng liêng",
       "viewer": {
@@ -3682,7 +3683,7 @@
         "libraries": "Đường dẫn quét, thư mục theo dõi và quy tắc tiếp nhận.",
         "fileNaming": "Mẫu thư mục và tên cho tệp được lưu.",
         "hoaThienLien": "Tải lên hình ảnh hiển thị cho mọi người ở trang chủ.",
-        "images": "Tải lên hình ảnh hiện ở trang chủ, trong thẻ cạnh Hoa thiêng liêng.",
+        "images": "Quản lý Hình ảnh dòng và Hoa thiêng liêng trên trang chủ.",
         "maintenance": "Quét lại, trùng lặp, mục mồ côi và tạo lại bộ nhớ đệm.",
         "kobo": "Điểm cuối đồng bộ, proxy cửa hàng và ánh xạ kệ sách.",
         "koreader": "Đồng bộ tiến độ và đối chiếu tài liệu.",
@@ -12361,6 +12362,7 @@
   "titles": {
     "dashboard": "Tổng quan",
     "intro": "Giới thiệu Dòng",
+    "introEdit": "Biên tập Trang Giới thiệu",
     "images": "Hình ảnh",
     "libraries": "Thư viện",
     "podcastLibraries": "Thư viện podcast",
@@ -12543,6 +12545,101 @@
       "generic": "Lỗi TTS"
     }
   },
+  "translationFiles": {
+    "title": "Tệp dịch",
+    "attach": "Đính kèm tệp dịch",
+    "description": "Bản dịch đã xuất bản của sách này (EPUB hoặc PDF) để đọc song song cạnh bản gốc, giữ nguyên bố cục riêng.",
+    "loading": "Đang tải danh sách tệp dịch…",
+    "retry": "Thử lại",
+    "empty": "Chưa có tệp dịch nào.",
+    "emptyCanUpload": "Chưa có tệp dịch nào. Đính kèm bản dịch EPUB hoặc PDF đã xuất bản để đọc song song cạnh bản gốc.",
+    "openParallel": "Đọc song song",
+    "chooseOriginal": "Đọc cạnh bản gốc nào?",
+    "noOriginal": "Sách này chưa có tệp EPUB hoặc PDF để đọc song song",
+    "download": "Tải tệp dịch xuống",
+    "delete": "Xoá tệp dịch",
+    "deleteTitle": "Xoá tệp dịch này?",
+    "deleteDescription": "{name} sẽ bị gỡ với mọi người đọc cuốn sách này. Các tệp sách gốc không bị ảnh hưởng.",
+    "deleted": "Đã xoá tệp dịch",
+    "attached": "Đã đính kèm bản dịch {name}",
+    "errors": {
+      "DUPLICATE": "Tệp này đã được đính kèm vào sách.",
+      "TOO_LARGE": "Tệp lớn hơn giới hạn {size}. Hãy chọn tệp nhỏ hơn.",
+      "FORMAT_MISMATCH": "Chỉ nhận tệp EPUB hoặc PDF, và nội dung phải khớp với đuôi tệp.",
+      "INVALID_DOCUMENT": "Không đọc được tệp như một EPUB hoặc PDF hợp lệ. Kiểm tra lại tệp rồi thử lại.",
+      "PROTECTED_DOCUMENT": "Tệp đang có mật khẩu hoặc DRM. Gỡ bảo vệ rồi thử lại.",
+      "FORBIDDEN": "Bạn không có quyền thực hiện thao tác này trong thư viện.",
+      "NOT_FOUND": "Tệp dịch không còn tồn tại. Hãy tải lại danh sách.",
+      "NETWORK": "Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.",
+      "ABORTED": "Đã huỷ tải lên.",
+      "UNKNOWN": "Thao tác chưa hoàn tất. Thử lại sau giây lát."
+    },
+    "modal": {
+      "title": "Đính kèm tệp dịch",
+      "dropzone": "Chọn hoặc thả tệp EPUB hoặc PDF",
+      "hint": "Một tệp, tối đa {size}",
+      "language": "Ngôn ngữ bản dịch",
+      "label": "Tên ấn bản",
+      "labelPlaceholder": "Ví dụ: Ấn bản 2024",
+      "sharing": "Mọi người có quyền đọc cuốn sách này trong thư viện sẽ thấy và đọc được bản dịch này. Chỉ đính kèm ấn bản của cùng tác phẩm mà bạn được phép chia sẻ.",
+      "uploading": "Đang tải lên và kiểm tra tệp…",
+      "cancelUpload": "Huỷ tải lên",
+      "submit": "Đính kèm",
+      "retry": "Thử lại"
+    },
+    "source": {
+      "menuLabel": "Nguồn bản dịch",
+      "title": "Nguồn bản dịch",
+      "subtitle": "Đọc riêng bản gốc, kèm bản dịch AI, hoặc song song với tệp dịch đã đính kèm.",
+      "off": "Tắt",
+      "ai": "Dịch bằng AI",
+      "aiUnavailable": "Thư viện chưa thiết lập dịch bằng AI",
+      "file": "Tệp dịch",
+      "fileEmpty": "Sách này chưa có tệp dịch đính kèm",
+      "language": "Ngôn ngữ",
+      "edition": "Ấn bản",
+      "single": "{language} · {edition}",
+      "manage": "Quản lý tệp dịch",
+      "attachInFiles": "Đính kèm tệp dịch ở tab Tệp"
+    },
+    "pane": {
+      "label": "Bản dịch: {title}",
+      "toolbar": "Điều khiển bản dịch",
+      "estimated": "Ước lượng",
+      "estimatedHint": "Không ghép được chương nên vị trí đi theo phần trăm của sách.",
+      "lock": "Bám theo bản gốc",
+      "unlock": "Đọc bản dịch tự do",
+      "alignHere": "Căn tại đây",
+      "alignHereHint": "Lấy hai trang đang hiển thị làm mốc rồi bám theo bản gốc từ đây",
+      "reset": "Đặt lại",
+      "resetHint": "Bỏ mốc căn chỉnh thủ công",
+      "offsetMinus": "Lùi bản dịch một trang",
+      "offsetPlus": "Tiến bản dịch một trang",
+      "offsetLabel": "Độ lệch trang",
+      "ratioMode": "Bám theo phần trăm thay vì số trang",
+      "ratioSuggested": "Số trang hai bản chênh nhiều. Bám theo phần trăm có thể khớp hơn.",
+      "samePercent": "Đến cùng %",
+      "samePercentHint": "Đưa bản dịch tới cùng vị trí với bản gốc một lần",
+      "toc": "Mục lục bản dịch",
+      "tocHint": "Chọn một mục sẽ ngừng bám theo bản gốc",
+      "untitled": "Chưa có tên",
+      "previous": "Trang trước của bản dịch",
+      "next": "Trang sau của bản dịch",
+      "loading": "Đang mở tệp dịch…"
+    },
+    "paneErrors": {
+      "OPEN_FAILED": "Không mở được tệp dịch. Bản gốc vẫn đang mở.",
+      "UNSAFE": "Không mở tệp dịch vì không cách ly được an toàn.",
+      "NOT_FOUND": "Tệp dịch đã bị gỡ. Bản gốc vẫn đang mở.",
+      "FORBIDDEN": "Bạn không còn quyền truy cập tệp dịch này."
+    },
+    "aiShared": {
+      "menuHint": "Bạn đang đọc các bản dịch AI đã có sẵn của sách này. Đoạn chưa ai dịch sẽ giữ nguyên bản gốc.",
+      "paneMissing": "Một số đoạn chưa có bản dịch AI dùng chung nên đang giữ nguyên bản gốc.",
+      "panelNote": "Dùng chung cho mọi người có quyền đọc sách này.",
+      "panelEmpty": "Sách này chưa có bản dịch AI nào."
+    }
+  },
   "contentSearch": {
     "tabs": {
       "label": "Loại tìm kiếm",
@@ -12618,35 +12715,77 @@
     }
   },
   "intro": {
-    "breadcrumb": "Đường dẫn trang",
+    "title": "Giới thiệu Dòng",
+    "breadcrumb": "Đường dẫn",
     "breadcrumbHome": "Trang chủ",
     "sectionNav": "Mục lục trang",
     "heroActions": "Đi nhanh tới mục",
     "milestones": "Các mốc thời gian",
+    "anchors": {
+      "history": "Lịch sử",
+      "spirituality": "Linh đạo",
+      "vietnam": "Tại Việt Nam",
+      "saints": "Các Thánh",
+      "media": "Hình ảnh & Hoa thiêng"
+    },
+    "edit": "Chỉnh sửa nội dung",
+    "editDenied": "Bạn không có quyền chỉnh sửa Trang Giới thiệu.",
+    "loading": "Đang tải Trang Giới thiệu",
+    "retry": "Thử lại",
     "vietnam": {
-      "filterLabel": "Lọc cộng đoàn",
+      "filterLabel": "Lọc cộng đoàn theo nhánh",
       "all": "Tất cả ({count})",
-      "empty": "Chưa có cộng đoàn trong nhóm này."
+      "empty": "Chưa có cộng đoàn trong nhóm này.",
+      "details": "Xem chi tiết",
+      "kinds": {
+        "nu": "Đan viện Nữ",
+        "nam": "Tu viện Nam",
+        "dongBa": "Dòng Ba Tại Thế"
+      }
+    },
+    "community": {
+      "founded": "Năm thành lập",
+      "patron": "Bổn mạng",
+      "diocese": "Giáo phận",
+      "history": "Đôi nét lịch sử & Sứ vụ",
+      "schedule": "Giờ Phụng vụ tiêu biểu",
+      "contact": "Địa chỉ & Liên hệ",
+      "close": "Đóng",
+      "closeDialog": "Đóng hộp thoại",
+      "loading": "Đang tải chi tiết…"
     },
     "saints": {
       "seeAll": "Xem trọn bộ {count} vị",
       "dialogTitle": "Các Thánh & Chân phước Dòng Cát Minh",
-      "dialogDescription": "Theo bộ slide Hoa thiêng liêng do Dòng gửi.",
       "saints": "Các Thánh",
       "blesseds": "Chân phước & Tu sĩ",
       "feast": "Mừng kính {date}"
     },
     "gallery": {
-      "source": "Thư viện của Dòng",
-      "empty": "Thư viện chưa có hình ảnh.",
-      "loadFailed": "Không tải được hình ảnh.",
-      "open": "Mở ảnh {title}"
+      "loading": "Đang tải hình ảnh.",
+      "empty": "Chưa có hình ảnh trong Cài đặt → Hình ảnh.",
+      "failed": "Không tải được hình ảnh từ Cài đặt → Hình ảnh.",
+      "defaultAlt": "Hình ảnh đan viện"
     },
     "flower": {
-      "subtitle": "Suy niệm mỗi ngày",
       "shuffle": "Đổi hoa",
-      "fallbackNote": "Trích bộ slide của Dòng",
-      "open": "Mở ảnh đầy đủ"
+      "feast": "Mừng kính {date}",
+      "number": "Hoa thiêng #{n}"
+    },
+    "errors": {
+      "generic": "Trang Giới thiệu gặp lỗi.",
+      "invalid": "Một số nội dung chưa hợp lệ. Kiểm tra các trường được đánh dấu.",
+      "forbidden": "Bạn không có quyền thực hiện thao tác này.",
+      "notFound": "Nội dung này không còn hoặc đang bị ẩn.",
+      "conflict": "Người khác đã lưu Trang Giới thiệu trước. Tải lại để đối chiếu rồi lưu lại.",
+      "duplicateId": "Có hai mục trùng mã định danh.",
+      "tooLarge": "Tệp hoặc nội dung quá lớn.",
+      "unsupportedType": "Định dạng tệp không được hỗ trợ. Dùng JPEG, PNG hoặc WebP.",
+      "unprocessable": "Không xử lý được ảnh hoặc ảnh không còn.",
+      "rateLimited": "Tải lên quá nhiều. Chờ một phút rồi thử lại.",
+      "unavailable": "Máy chủ tạm thời không phản hồi. Thử lại sau ít phút.",
+      "loadFailed": "Không tải được Trang Giới thiệu.",
+      "communityFailed": "Không tải được chi tiết cộng đoàn."
     }
   }
 }

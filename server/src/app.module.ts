@@ -33,6 +33,7 @@ import { AnnotationModule } from './modules/annotation/annotation.module';
 import { DashboardModule } from './modules/dashboard/dashboard.module';
 import { HealthModule } from './modules/health/health.module';
 import { AppSettingsModule } from './modules/app-settings/app-settings.module';
+import { IntroModule } from './modules/intro/intro.module';
 import { CollectionModule } from './modules/collection/collection.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { CbzModule } from './modules/reader/cbz/cbz.module';
@@ -138,6 +139,7 @@ import { PdfConversionModule } from './modules/pdf-conversion/pdf-conversion.mod
     SeedModule,
     AuthModule,
     AppSettingsModule,
+    IntroModule,
     UserModule,
     AuthorsModule,
     BookMetadataFetchModule,

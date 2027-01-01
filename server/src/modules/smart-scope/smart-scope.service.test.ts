@@ -597,14 +597,14 @@ describe('SmartScopeService', () => {
     await expect(service.update(5, { name: 'Rename' }, makeUser({ id: 12, isSuperuser: false }))).rejects.toThrow(ForbiddenException);
   });
 
-  it('update permits superuser edits and uses smartScope owner for repository write guard', async () => {
+  it('update permits owner edits and uses smartScope owner for repository write guard', async () => {
     const { service, smartScopeRepo } = makeService();
     const existing = makeSmartScope({ id: 9, userId: 77 });
     const updated = { ...existing, name: 'Renamed' };
     smartScopeRepo.findById.mockResolvedValue([existing]);
     smartScopeRepo.update.mockResolvedValue([updated]);
 
-    const result = await service.update(9, { name: 'Renamed' }, makeUser({ id: 1, isSuperuser: true }));
+    const result = await service.update(9, { name: 'Renamed' }, makeUser({ id: 77, isSuperuser: false }));
 
     expect(smartScopeRepo.update).toHaveBeenCalledWith(9, 77, {
       name: 'Renamed',
@@ -613,7 +613,15 @@ describe('SmartScopeService', () => {
       defaultSort: undefined,
       isPublic: undefined,
     });
-    expect(result).toEqual({ ...updated, isOwner: false, koboSyncEnabled: false });
+    expect(result).toEqual({ ...updated, isOwner: true, koboSyncEnabled: false });
+  });
+
+  it('update blocks superuser changes for another user smartScope', async () => {
+    const { service, smartScopeRepo } = makeService();
+    smartScopeRepo.findById.mockResolvedValue([makeSmartScope({ id: 9, userId: 77 })]);
+
+    await expect(service.update(9, { name: 'Renamed' }, makeUser({ id: 1, isSuperuser: true }))).rejects.toThrow(ForbiddenException);
+    expect(smartScopeRepo.update).not.toHaveBeenCalled();
   });
 
   describe('sharing an existing smartScope (issue #805)', () => {
@@ -667,19 +675,13 @@ describe('SmartScopeService', () => {
       expect(result).toEqual(expect.objectContaining({ isPublic: true, syncToKobo: true, koboSyncEnabled: true }));
     });
 
-    it('update lets a superuser share another user smartScope against the owner row', async () => {
+    it('update blocks a superuser sharing another user smartScope', async () => {
       const { service, smartScopeRepo } = makeService();
       const existing = makeSmartScope({ id: 4, userId: 77, isPublic: false });
-      const shared = { ...existing, isPublic: true };
       smartScopeRepo.findById.mockResolvedValue([existing]);
-      smartScopeRepo.update.mockResolvedValue([shared]);
-      smartScopeRepo.findKoboSubscribedScopeIds.mockResolvedValue([]);
 
-      const result = await service.update(4, { isPublic: true }, makeUser({ id: 1, isSuperuser: true }));
-
-      expect(smartScopeRepo.update).toHaveBeenCalledWith(4, 77, expect.objectContaining({ isPublic: true }));
-      // The superuser is not the owner, so the owner Kobo flag must not leak into their own sync state.
-      expect(result).toEqual(expect.objectContaining({ isOwner: false, koboSyncEnabled: false }));
+      await expect(service.update(4, { isPublic: true }, makeUser({ id: 1, isSuperuser: true }))).rejects.toThrow(ForbiddenException);
+      expect(smartScopeRepo.update).not.toHaveBeenCalled();
     });
 
     it('update rejects a non-owner sharing someone else smartScope', async () => {
@@ -690,17 +692,16 @@ describe('SmartScopeService', () => {
       expect(smartScopeRepo.update).not.toHaveBeenCalled();
     });
 
-    it('update reports the shared scope Kobo opt-in of the caller, not the owner flag', async () => {
+    it('update reports the owner Kobo flag when the owner edits a shared scope', async () => {
       const { service, smartScopeRepo } = makeService();
       const existing = makeSmartScope({ id: 6, userId: 77, isPublic: true, syncToKobo: true });
       smartScopeRepo.findById.mockResolvedValue([existing]);
       smartScopeRepo.update.mockResolvedValue([existing]);
-      smartScopeRepo.findKoboSubscribedScopeIds.mockResolvedValue([6]);
 
-      const result = await service.update(6, { name: 'Renamed by admin' }, makeUser({ id: 1, isSuperuser: true }));
+      const result = await service.update(6, { name: 'Renamed by owner' }, makeUser({ id: 77 }));
 
-      expect(smartScopeRepo.findKoboSubscribedScopeIds).toHaveBeenCalledWith(1, [6]);
-      expect(result).toEqual(expect.objectContaining({ isOwner: false, koboSyncEnabled: true }));
+      expect(smartScopeRepo.findKoboSubscribedScopeIds).not.toHaveBeenCalled();
+      expect(result).toEqual(expect.objectContaining({ isOwner: true, koboSyncEnabled: true }));
     });
   });
 

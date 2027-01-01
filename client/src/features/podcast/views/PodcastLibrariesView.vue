@@ -24,7 +24,7 @@ const canManageLibraries = computed(() => hasPermission(Permission.ManageLibrari
 const podcastLibraries = computed(() => libraries.value.filter((library) => library.type === 'podcasts'))
 
 function isLibraryEditable(item: EntityIndexItem): boolean {
-  return item.accessLevel === 'owner'
+  return canManageLibraries.value && item.accessLevel === 'owner'
 }
 
 function openCreate() {
@@ -52,7 +52,7 @@ function closeEditor() {
 function handleLibraryContextMenu(item: EntityIndexItem, event: MouseEvent) {
   event.preventDefault()
   const library = libraries.value.find((candidate) => candidate.id === item.id) ?? null
-  if (library?.accessLevel !== 'owner') {
+  if (!canManageLibraries.value || library?.accessLevel !== 'owner') {
     closeContextMenu()
     return
   }

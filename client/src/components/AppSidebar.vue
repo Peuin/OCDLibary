@@ -4,8 +4,21 @@ import { entityMenuPosition } from '@/components/entity-index/entity-menu-positi
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { Aperture, BookCopy, FolderOpen, Podcast } from '@lucide/vue'
+import { toast } from 'vue-sonner'
+import PodcastPlaylistEditor from '@/features/podcast/components/PodcastPlaylistEditor.vue'
+import { normalizePlaylistRules } from '@/features/podcast/lib/podcast-playlist-rules'
 import AppLogo from '@/components/AppLogo.vue'
-import { APP_FEATURES, Permission, type Collection, type Library, type LibraryType, type MediaType, type SmartScope } from '@bookorbit/types'
+import {
+  APP_FEATURES,
+  Permission,
+  podcastScopeRules,
+  type PodcastScopeRules,
+  type Collection,
+  type Library,
+  type LibraryType,
+  type MediaType,
+  type SmartScope,
+} from '@bookorbit/types'
 import { formatCompactNumber, formatNumber } from '@/i18n/formatters'
 import { entityCount } from '@/lib/entity-count'
 import { Sidebar, SidebarContent, SidebarHeader, SidebarRail, SidebarSeparator, useSidebar } from '@/components/ui/sidebar'
@@ -47,7 +60,7 @@ const router = useRouter()
 const { state, isMobile, setOpenMobile } = useSidebar()
 const { mode, setMode, syncModeFromRoute } = useMediaMode()
 const { libraries, fetchLibraries, refreshLibraries, reorderLibraries } = useLibraries()
-const { bookScopes, podcastScopes, fetchSmartScopes, reorderSmartScopes } = useSmartScopes()
+const { bookScopes, podcastScopes, fetchSmartScopes, updateSmartScope, reorderSmartScopes } = useSmartScopes()
 const { bookCollections, podcastCollections, fetchCollections, reorderCollections } = useCollections()
 const { hasPermission } = usePermissions()
 const { subscribeLibrary, getProgress } = useScanProgress()
@@ -137,7 +150,7 @@ function isOwnerEntity(item: { isOwner?: boolean }): boolean {
 }
 
 function isOwnedLibrary(item: { accessLevel?: string | null }): boolean {
-  return item.accessLevel === 'owner'
+  return canManageLibraries.value && item.accessLevel === 'owner'
 }
 
 const libraryContextMenu = ref<Library | null>(null)
@@ -166,7 +179,7 @@ function handleLibraryContextMenu(item: { id: number }, event: MouseEvent) {
   closeCollectionContextMenu()
   closeScopeContextMenu()
   const library = libraries.value.find((candidate) => candidate.id === item.id) ?? null
-  if (library?.accessLevel !== 'owner') {
+  if (!library || !isOwnedLibrary(library)) {
     closeLibraryContextMenu()
     return
   }
@@ -177,6 +190,27 @@ function handleLibraryContextMenu(item: { id: number }, event: MouseEvent) {
 function closeScopeContextMenu() {
   scopeContextMenu.value = null
   scopeContextMenuPosition.value = null
+}
+
+const savingPlaylist = ref(false)
+const playlist = computed(() => {
+  const scope = editingScope.value
+  if (scope?.mediaType !== 'podcasts') return null
+  return { id: String(scope.id), name: scope.name, builtIn: false, rules: normalizePlaylistRules(podcastScopeRules(scope) ?? {}) }
+})
+
+async function savePlaylist(payload: { name: string; rules: PodcastScopeRules }) {
+  const scope = editingScope.value
+  if (scope?.mediaType !== 'podcasts' || !isOwnerEntity(scope) || savingPlaylist.value) return
+  savingPlaylist.value = true
+  try {
+    await updateSmartScope(scope.id, { name: payload.name, filter: payload.rules })
+    closeScopeEditor()
+  } catch {
+    toast.error(t('views.podcastScope.saveFailed'))
+  } finally {
+    savingPlaylist.value = false
+  }
 }
 
 function openScopeEditor() {
@@ -192,8 +226,8 @@ function handleSmartScopeContextMenu(item: { id: number }, event: MouseEvent) {
   event.preventDefault()
   closeCollectionContextMenu()
   closeLibraryContextMenu()
-  const scope = bookScopes.value.find((candidate) => candidate.id === item.id) ?? null
-  if (!scope?.isOwner) {
+  const scope = bookScopes.value.find((candidate) => candidate.id === item.id) ?? podcastScopes.value.find((candidate) => candidate.id === item.id)
+  if (!scope || !isOwnerEntity(scope)) {
     closeScopeContextMenu()
     return
   }
@@ -573,6 +607,8 @@ onUnmounted(() => stopLibraryUploadListener())
                 :see-all-label="t('components.sidebar.seeAllPlaylists', { count: formatNumber(podcastScopes.length) })"
                 :can-add="showModeSwitch"
                 :add-label="t('components.sidebar.newPlaylist')"
+                :item-editable="isOwnerEntity"
+                @item-contextmenu="handleSmartScopeContextMenu"
                 @add="openCreatePodcastScope"
                 @navigate="handleNavigate"
               />
@@ -737,6 +773,8 @@ onUnmounted(() => stopLibraryUploadListener())
             :add-label="t('components.sidebar.newPlaylist')"
             can-reorder
             :persist-order="persistPodcastScopeOrder"
+            :item-editable="isOwnerEntity"
+            @item-contextmenu="handleSmartScopeContextMenu"
             @add="openCreatePodcastScope"
             @navigate="handleNavigate"
           />
@@ -782,7 +820,17 @@ onUnmounted(() => stopLibraryUploadListener())
     @edit="openLibraryEditor"
     @close="closeLibraryContextMenu"
   />
-  <SmartScopeEditorPanel :open="!!editingScope" :smart-scope="editingScope" @close="closeScopeEditor" @saved="onScopeEdited" />
+  <PodcastPlaylistEditor
+    v-if="playlist && editingScope?.libraryId != null"
+    open
+    hide-delete
+    :library-id="editingScope.libraryId"
+    :playlist="playlist"
+    :saving="savingPlaylist"
+    @update:open="!$event && closeScopeEditor()"
+    @save="savePlaylist"
+  />
+  <SmartScopeEditorPanel v-else-if="!playlist" :open="!!editingScope" :smart-scope="editingScope" @close="closeScopeEditor" @saved="onScopeEdited" />
   <EntityContextMenu
     :position="scopeContextMenuPosition"
     :label="t('views.smartScope.edit')"

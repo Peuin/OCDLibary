@@ -116,9 +116,10 @@ describe('provider reliability', () => {
   });
 });
 function fixture() {
-  const rows = [{ hash: createHash('sha256').update('hello world').digest('hex'), text: 'cached' }];
+  const rows = [{ hash: createHash('sha256').update('42:\0\0hello world').digest('hex'), text: 'cached' }];
+  const cacheQuery = Object.assign(Promise.resolve(rows), { orderBy: () => Promise.resolve(rows) });
   const db = {
-    select: vi.fn(() => ({ from: () => ({ where: () => Promise.resolve(rows) }) })),
+    select: vi.fn(() => ({ from: () => ({ where: () => cacheQuery }) })),
     insert: vi.fn(() => ({ values: () => ({ onConflictDoNothing: vi.fn().mockResolvedValue(undefined) }) })),
   };
   const books = { verifyFileAccess: vi.fn().mockResolvedValue({ bookId: 3 }) };
@@ -129,6 +130,7 @@ function fixture() {
     service: new TranslationService(db as never, books as never, admin as never, provider as never, quota as never),
     db,
     books,
+    admin,
     provider,
     quota,
   };
@@ -170,6 +172,28 @@ describe('reader translation', () => {
     expect(f.db.select).not.toHaveBeenCalled();
     expect(f.quota.increment).not.toHaveBeenCalled();
   });
+  it('lets an authorized read-only user reuse existing same-file translations without selecting or calling a provider', async () => {
+    const f = fixture();
+    const readerB = { id: 88 } as RequestUser;
+    expect(await f.service.reuseBatch(readerB, dto)).toEqual({
+      segments: [
+        { id: '0', text: 'cached', cached: true },
+        { id: '1', text: 'new', cached: false },
+        { id: '2', text: 'new', cached: false },
+      ],
+    });
+    expect(f.books.verifyFileAccess).toHaveBeenCalledWith(42, readerB);
+    expect(f.admin.resolve).not.toHaveBeenCalled();
+    expect(f.provider.translate).not.toHaveBeenCalled();
+    expect(f.quota.increment).not.toHaveBeenCalled();
+  });
+  it('blocks an unauthorized reader before probing shared translation cache', async () => {
+    const f = fixture();
+    f.books.verifyFileAccess.mockRejectedValue(new ForbiddenException());
+    await expect(f.service.reuseBatch({ id: 99 } as RequestUser, dto)).rejects.toBeInstanceOf(ForbiddenException);
+    expect(f.db.select).not.toHaveBeenCalled();
+    expect(f.provider.translate).not.toHaveBeenCalled();
+  });
   it('applies per-user rate limits even for cached work', async () => {
     const f = fixture();
     f.quota.increment.mockResolvedValue({ isBlocked: true });
@@ -194,6 +218,7 @@ describe('reader translation', () => {
       TranslationJobController.prototype.remove,
     ])
       expect(Reflect.getMetadata(PERMISSION_KEY, method)).toBe(Permission.ReaderAiTranslate);
+    expect(Reflect.getMetadata(PERMISSION_KEY, TranslationController.prototype.reuse)).toBeUndefined();
   });
   it('does not reveal a stored provider key on listing', async () => {
     const db = { select: () => ({ from: () => ({ orderBy: () => [{ ...p, apiKey: 'fixture' }] }) }) };
@@ -244,6 +269,14 @@ describe('reader translation', () => {
       { appDataPath: '/unused' } as never,
     );
     expect(await s.list(3, 42, user)).toMatchObject([{ id: 1, stale: true }]);
+  });
+  it('shares the first AI translation job with another user who can read the same book', async () => {
+    const db = { select: () => ({ from: () => ({ where: () => ({ orderBy: () => Promise.resolve([jobRow]) }) }) }) };
+    const verifyFileAccess = vi.fn().mockResolvedValue({ bookId: 3, fileHash: 'old' });
+    const s = new TranslationJobService(db as never, { verifyFileAccess } as never, {} as never, {} as never, { appDataPath: '/unused' } as never);
+    const readerTwo = { id: 99 } as RequestUser;
+    expect(await s.list(3, 42, readerTwo)).toMatchObject([{ id: 1, status: 'ready', stale: false }]);
+    expect(verifyFileAccess).toHaveBeenCalledWith(42, readerTwo);
   });
   it('estimates from the same EPUB parser without creating a job', async () => {
     const file = { bookId: 3, role: 'content', format: 'EPUB', fileHash: 'hash', absolutePath: '/books/a.epub' };

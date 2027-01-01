@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, toRaw, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Loader2 } from '@lucide/vue'
+import { Info, Loader2 } from '@lucide/vue'
 import { PdfErrorCode, PdfPermissionFlag } from '@embedpdf/models'
 import { useDocumentState, useRegistry } from '@embedpdf/core/vue'
 import { errorMessage } from '@/lib/api-json'
@@ -14,10 +14,12 @@ const props = withDefaults(
     bookFileId: number
     page: number
     targetLang: string
+    /** A reader without the AI permission sees only translations the server already has for this book. */
+    reuseOnly?: boolean
     layout?: 'split' | 'tabs'
     splitRatio?: number
   }>(),
-  { layout: 'split', splitRatio: 0.5 },
+  { layout: 'split', splitRatio: 0.5, reuseOnly: false },
 )
 
 const emit = defineEmits<{ 'update:splitRatio': [ratio: number] }>()
@@ -32,7 +34,13 @@ const KEYBOARD_RATIO_STEP = 0.02
 const { t } = useI18n()
 const { registry } = useRegistry()
 const documentState = useDocumentState(() => props.documentId)
-const translator = useSectionTranslator({ bookFileId: () => props.bookFileId, targetLang: () => props.targetLang })
+const translator = useSectionTranslator({
+  bookFileId: () => props.bookFileId,
+  targetLang: () => props.targetLang,
+  reuseOnly: () => props.reuseOnly,
+})
+
+watch([() => props.targetLang, () => props.reuseOnly], () => translator.resetUnavailable())
 const paragraphs = ref<Paragraph[]>([])
 const extracting = ref(false)
 const translating = ref(false)
@@ -214,6 +222,15 @@ function handleDividerKeydown(event: KeyboardEvent) {
       <Loader2 class="size-3 animate-spin" aria-hidden="true" />
       {{ t('reader.parallel.translating') }}
     </div>
+    <p
+      v-else-if="reuseOnly && translator.sharedMissing.value"
+      role="status"
+      class="absolute bottom-3 left-3 right-3 z-10 flex items-start gap-1.5 rounded-lg border border-border bg-background/95 px-2.5 py-1.5 text-[11px] leading-snug text-muted-foreground shadow-sm"
+      data-testid="parallel-shared-missing"
+    >
+      <Info class="mt-px size-3 shrink-0" aria-hidden="true" />
+      {{ t('translationFiles.aiShared.paneMissing') }}
+    </p>
 
     <div
       v-if="layout === 'split'"
